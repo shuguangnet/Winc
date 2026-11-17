@@ -230,6 +230,22 @@ impl App {
                 if !self.git.my_email.is_empty() {
                     items.push(LogChoice::Me(self.git.my_email.clone()));
                 }
+                // 选择器后台读取仓库的完整作者名单；状态里已读到的作者先补上，筛选过日期、
+                // 路径或等待后台返回时也不只剩当前提交列表里的作者。
+                let recent = self.git.authors.iter().map(|author| {
+                    author
+                        .rsplit_once(" <")
+                        .map_or(author.as_str(), |a| a.0)
+                        .to_owned()
+                });
+                items.extend(recent.filter(|name| !name.is_empty()).map(LogChoice::Value));
+                items.extend(
+                    view.commits
+                        .iter()
+                        .map(|commit| commit.author.clone())
+                        .take(AUTHOR_MENU_MAX)
+                        .map(LogChoice::Value),
+                );
                 view.query.authors.clone()
             }
             LogPill::Path => view.query.paths.clone(),

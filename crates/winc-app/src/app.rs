@@ -853,6 +853,13 @@ enum Drag {
     /// 拖动调用树与预览之间的分隔线，保留按下点相对分隔线的横向偏移。
     CallDivider {
         grab: f32,
+    /// 上下拖动提交图的上沿，调整图占的高度（`App::drag_graph_resize`）。
+    ///
+    /// `start_y` 是按下时的纵坐标，`height` 是按下时图的高度。
+    GraphResize {
+        start_y: f32,
+        height: f32,
+    },
     /// 上下拖动提交视图底部的提交图（`App::drag_graph`）。
     ///
     /// `start` 是按下时的坐标，`scroll` 是按下时内容的滚动位置，`row` 是按下的那一行（空白处

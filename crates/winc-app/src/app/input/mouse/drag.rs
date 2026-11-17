@@ -234,6 +234,7 @@ impl App {
             }
             Drag::Picture { at } => self.drag_picture(x, y, at),
             Drag::GraphPan { start, scroll, .. } => self.drag_graph(start, scroll, y),
+            Drag::GraphResize { start_y, height } => self.drag_graph_resize(start_y, height, y),
             Drag::TerminalSelect | Drag::TerminalMouse(_) => self.terminal_mouse_drag(x, y),
             Drag::None if self.terminal_group_focused_at(x, y) => self.terminal_mouse_hover(x, y),
             Drag::Select { by_word, origin } => self.drag_select(x, y, by_word, origin),

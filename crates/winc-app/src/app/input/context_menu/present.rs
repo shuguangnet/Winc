@@ -886,10 +886,6 @@ impl App {
             MenuTarget::StashRow(i) => {
                 crate::app::git::branch::stash_ops(*i, self.git.branch.running.is_some())
             }
-            MenuTarget::StashList => {
-                let busy = self.git.branch.running.is_some();
-                crate::app::git::branch::stash_menu(&self.git.stashes, busy)
-            }
             MenuTarget::CommitButton => self.commit_button_menu(),
             MenuTarget::LastCommit => self.last_commit_menu(),
             MenuTarget::SearchTools => {

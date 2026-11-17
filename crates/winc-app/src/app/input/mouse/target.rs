@@ -302,12 +302,12 @@ impl App {
                     crate::app::workspace::search_dialog::DialogPart::CallDivider,
                 );
             }
+            // 拖动提交图时内容跟着走，指针下面那一行不再高亮。
+            Drag::GraphPan { .. } | Drag::GraphResize { .. } => return Hover::None,
             _ if self.tree_dragging().is_some()
                 || self.commit_dragging().is_some()
                 || self.tab_dragging() =>
             {
-            // 拖动提交图时内容跟着走，指针下面那一行不再高亮。
-            Drag::GraphPan { .. } => return Hover::None,
                 return Hover::None;
             }
             _ => {}

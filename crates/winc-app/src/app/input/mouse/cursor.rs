@@ -370,11 +370,21 @@ impl App {
         } else if matches!(self.pointer.drag, Drag::GraphPan { .. }) {
             // 拖动提交图：内容跟着指针走，指针显示抓取中。
             CursorIcon::Grabbing
+        } else if matches!(self.pointer.drag, Drag::GraphResize { .. })
+            || matches!(
+                self.pointer.hover,
+                Hover::Commit(crate::app::CommitTarget::GraphDivider)
+            )
+        {
+            // 提交图的上沿可以按住上下拉，调整图的高度。
+            CursorIcon::RowResize
         } else if matches!(
             self.pointer.hover,
-            Hover::Commit(crate::app::CommitTarget::GraphRow(_))
+            Hover::Commit(
+                crate::app::CommitTarget::GraphRow(_) | crate::app::CommitTarget::GraphBlank
+            )
         ) {
-            // 提交图上的行可以按住上下拖动。
+            // 提交图上的行、行下面的空白处可以按住上下拖动。
             CursorIcon::Grab
         } else if matches!(self.pointer.drag, Drag::Picture { .. }) {
             CursorIcon::Grabbing

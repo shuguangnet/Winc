@@ -34,6 +34,9 @@ impl App {
         match target {
             CommitTarget::History(target) => self.press_history(target),
             CommitTarget::GraphRow(index) => self.begin_graph_pan(Some(index)),
+            // 空白处按下也能拖：不用先找一行才开始滚。
+            CommitTarget::GraphBlank => self.begin_graph_pan(None),
+            CommitTarget::GraphDivider => self.begin_graph_resize(),
             CommitTarget::Stashes
             | CommitTarget::StashDropAll
             | CommitTarget::Stash(_)
@@ -362,14 +365,6 @@ impl App {
                     return;
                 };
                 self.open_context_menu(MenuTarget::StashRow(i), menu_below(rect));
-            }
-            CommitTarget::StashMore => {
-                let Some(&(rect, _)) =
-                    (self.hits.commit.iter()).find(|(_, t)| *t == CommitTarget::StashMore)
-                else {
-                    return;
-                };
-                self.open_context_menu(MenuTarget::StashList, (rect.x + 8.0, rect.bottom()));
             }
             // 其余目标由 [`Self::press_commit`] 交给别的函数。
             _ => {}

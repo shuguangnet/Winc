@@ -13,7 +13,18 @@ use super::*;
 use crate::app::git::log::LogConfirmed;
 use peek::PeekFiles;
 
-/// 储藏一组展开时最多占几行（行），连同「还有 N 条」：再多会把上面的改动列表挤得太矮。
+/// 储藏一组里露出各行的范围：标题下面到这一组的下沿，下面留出与上沿相同的空隙。
+pub(crate) fn stash_body(area: Rect) -> Rect {
+    let top = area.y + STASH_GAP + COMMIT_ROW;
+    Rect::new(
+        area.x,
+        top,
+        area.w,
+        (area.bottom() - top - STASH_GAP).max(0.0),
+    )
+}
+
+/// 储藏一组展开时最多露出几行（行）：再多就把上面的改动列表挤得太矮，改为在组内滚动。
 pub(crate) const STASH_ROWS: usize = 5;
 
 /// 储藏一组展开时标题下面的一行。
@@ -25,8 +36,6 @@ pub(crate) enum StashLine {
     File(usize),
     /// 正在查看的储藏里没有列出的文件个数。
     MoreFiles(usize),
-    /// 没有列出的储藏条数。
-    MoreStashes(usize),
 }
 
 /// 储藏一组上下各留的空隙（逻辑像素）：列表间隔（`SIDEBAR_LIST_GAP`）的一半。这一组上下都是
@@ -80,7 +89,7 @@ impl App {
         let shown = self.shown_stashes();
         let open = self.listed_peek();
         let mut lines = Vec::new();
-        for (i, stash) in shown.iter().enumerate() {
+        for (i, stash) in self.git.stashes.iter().enumerate() {
             lines.push(StashLine::Stash(i));
             let Some(view) = open.filter(|view| view.oid == stash.oid) else {
                 continue;
@@ -90,10 +99,6 @@ impl App {
             if rest > 0 {
                 lines.push(StashLine::MoreFiles(rest));
             }
-        }
-        let rest = self.git.stashes.len() - shown.len();
-        if rest > 0 {
-            lines.push(StashLine::MoreStashes(rest));
         }
         lines
     }

@@ -18,6 +18,12 @@ fn last_message(repo: &Path) -> String {
     git_output(repo, &["log", "-1", "--format=%B"])
 }
 
+/// 只关心改动列表几何的用例先把提交图收到最小，让列表拿到最多空间：提交图自己的几何另有
+/// 用例（见 `graph` 模块）。
+fn shrink_graph(app: &mut App) {
+    app.git.graph.height = Some(crate::app::git::graph::GRAPH_MIN);
+}
+
 #[test]
 fn focus_changes_opens_the_list_and_keeps_preview_navigation_there() {
     use winc_keymap::{Custom, KeyCode, Mods, Preset, Stroke, install};

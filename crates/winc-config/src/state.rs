@@ -211,6 +211,8 @@ pub struct State {
     pub recent_languages: Vec<String>,
     /// 侧栏宽度（逻辑像素）；`None` 表示没有调整过。所有视图、窗口和仓库共用，下次启动沿用。
     pub panel_width: Option<f32>,
+    /// 提交视图里提交图的高度（逻辑像素）；`None` 表示没有调整过。所有窗口和仓库共用，下次启动沿用。
+    pub graph_height: Option<f32>,
     /// 插件面板的宽度（逻辑像素），`None` 表示没有调整过。所有窗口共用，下次启动沿用。
     pub plugin_panel_width: Option<f32>,
     /// 调整过的插件收缩栏高度（逻辑像素）。所有窗口和目录共用，下次启动沿用。
@@ -769,6 +771,10 @@ impl State {
         state.plugin_panel_width = widths::read(root, "pluginPanelWidth");
         state.section_heights = sections::read_heights(root.get("sectionHeights"));
         state.panel_sizes = PanelSizes::read(root);
+        state.graph_height = root
+            .get("graphHeight")
+            .and_then(Json::as_number)
+            .map(|height| height as f32);
         state.window = root
             .get("window")
             .and_then(Json::as_object)
@@ -1042,6 +1048,9 @@ impl State {
             let modes = self.preview_modes.iter();
             let modes = modes.map(|(kind, mode)| (kind.clone(), Json::String(mode.clone())));
             fields.push(("previewMode", Json::Object(modes.collect())));
+        if let Some(height) = self.graph_height {
+            fields.push(("graphHeight", Json::Number(f64::from(height))));
+        }
         }
         if let Some(version) = &self.version {
             fields.push(("version", Json::String(version.clone())));

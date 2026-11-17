@@ -208,6 +208,10 @@ impl App {
         if let Drag::GraphPan { start, row, .. } = self.pointer.drag {
             self.release_graph_pan(start, row);
         }
+        // 拉过提交图的上沿：把新的高度记进状态文件，下次启动沿用。
+        if matches!(self.pointer.drag, Drag::GraphResize { .. }) {
+            self.remember_graph_height();
+        }
         self.end_pointer_drag();
         if button == MouseButton::Left
             && let Drag::AltClick { origin, pos, shift } = text_drag

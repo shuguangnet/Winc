@@ -625,12 +625,19 @@ pub enum CommitTarget {
     GraphPush,
     /// 提交图标题行的对比控件：弹出换基准的菜单。
     GraphCompare,
+    /// 提交图上沿的分隔线：按住上下拖动，调整图占的高度。
+    GraphDivider,
+    /// 提交图里的空白处（最后一行下面的部分）：按住同样能上下拖动，不用先找一行。
+    GraphBlank,
     /// 固定在列表顶部的组或目录：列表先滚到它真正那一行停在固定的位置（画面不动），再收起或
     /// 展开。
     ///
     /// 参数是它在各行里的下标和固定在第几层。
     Sticky(usize, usize),
 }
+
+/// 按下后上下移动不到这么多像素，松开时算点击而不是拖动（逻辑像素）：提交图和储藏列表都是这样。
+pub(crate) const DRAG_SLOP: f32 = 3.0;
 
 /// 提交视图各组里文件的排序方式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

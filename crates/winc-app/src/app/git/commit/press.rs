@@ -33,6 +33,7 @@ impl App {
         }
         match target {
             CommitTarget::History(target) => self.press_history(target),
+            CommitTarget::GraphRow(index) => self.press_graph_row(index),
             CommitTarget::Stashes
             | CommitTarget::StashDropAll
             | CommitTarget::Stash(_)
@@ -106,6 +107,7 @@ impl App {
             CommitTarget::Refresh => {
                 self.git.commit.refreshed = Some(Instant::now());
                 self.git_refresh();
+                self.reload_graph();
             }
             CommitTarget::CollapseAll => {
                 self.set_all_commit_collapsed(!self.commit_all_collapsed());

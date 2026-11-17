@@ -9,8 +9,8 @@ type CardButtons = (Rect, Rect, Option<Rect>, Option<Rect>, Rect);
 impl App {
     /// 计算提交视图的布局。
     ///
-    /// 自上而下依次为标题行、分支行、说明条（有进行中的操作时）、改动列表、提交历史、工作树、
-    /// 储藏、提交卡片和尚未推送的上一次提交。
+    /// 自上而下依次为标题行、分支行、说明条（有进行中的操作时）、改动列表、提交图、提交历史、
+    /// 工作树、储藏、提交卡片和尚未推送的上一次提交。提交图固定在改动列表下面，不随提交卡片伸缩。
     pub(crate) fn commit_parts(&self) -> CommitParts {
         let s = self.layout.sidebar;
         let panel = Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0));
@@ -106,7 +106,14 @@ impl App {
         let h = self.history_section_height().min(room);
         let history =
             (h > 0.0 && room >= DRAWER_CLOSED).then(|| Rect::new(panel.x, bottom - h, panel.w, h));
-        let list_end = (history.or(worktrees).or(stashes)).map_or(above, |rect| rect.y);
+        let mut list_end = (history.or(worktrees).or(stashes)).map_or(above, |rect| rect.y);
+        // 提交图固定在改动列表下面、提交历史上面。
+        let graph = self
+            .graph_section_height(list_end - list_y)
+            .map(|h| Rect::new(panel.x, list_end - h, panel.w, h));
+        if let Some(rect) = graph {
+            list_end = rect.y;
+        }
         let list = Rect::new(panel.x, list_y, panel.w, (list_end - list_y).max(0.0));
         CommitParts {
             header,
@@ -127,6 +134,7 @@ impl App {
             stashes,
             worktrees,
             history,
+            graph,
             list,
         }
     }

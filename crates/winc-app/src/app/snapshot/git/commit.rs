@@ -7,6 +7,7 @@ use crate::app::SyncState;
 mod actions;
 mod checks;
 mod compose;
+mod graph;
 mod others;
 mod staging;
 mod stash;

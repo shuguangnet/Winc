@@ -9,7 +9,7 @@ mod badges;
 mod branches;
 mod details;
 pub(in crate::view) mod files;
-mod graph;
+pub(in crate::view::git) mod graph;
 mod refs_popover;
 
 use badges::*;
@@ -59,9 +59,9 @@ const CORNER_STEPS: usize = 6;
 /// 选中提交时，不在选中提交所在线上的线和圆点保留的不透明度（0 到 1）。
 ///
 /// 取自调参：淡化后仍可辨认走向和颜色，同时选中的线更突出。
-const GRAPH_FADED: f32 = 0.55;
+pub(in crate::view::git) const GRAPH_FADED: f32 = 0.55;
 /// 提交图最多绘制的车道数（条）：超出的车道压缩在最右侧，避免提交说明的可用宽度被占满。
-const MAX_LANES: usize = 10;
+pub(in crate::view::git) const MAX_LANES: usize = 10;
 /// 时间一列中时间左边的留白（逻辑像素），与作者一列隔开。
 const DATE_PAD: f32 = 12.0;
 /// 一行徽章放不下全名时单个引用徽章的最小上限（逻辑像素）；列表宽且空间足够时按全名绘制。

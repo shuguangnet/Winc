@@ -43,6 +43,8 @@ pub(crate) enum ScrollTarget {
     CommitStashes,
     /// 文件视图顶部的「已打开的编辑器」列表。
     OpenEditors,
+    /// 提交视图底部的提交图。
+    Graph,
     /// 文件视图底部的大纲列表。
     Outline,
     /// 调试面板的一个列表。
@@ -95,6 +97,7 @@ impl ScrollTarget {
             Self::Picker
                 | Self::Tabs
                 | Self::Commit
+                | Self::Graph
                 | Self::CommitHistory
                 | Self::CommitWorktrees
                 | Self::CommitStashes
@@ -215,6 +218,12 @@ impl App {
             ScrollTarget::Tabs
         } else if self.commit_shown() && self.commit_parts().message.contains(x, y) {
             ScrollTarget::CommitMessage
+        } else if self
+            .commit_parts()
+            .graph
+            .is_some_and(|graph| graph.contains(x, y))
+        {
+            ScrollTarget::Graph
         } else if self.commit_shown() && in_list(self) {
             ScrollTarget::Commit
         } else if self.commit_shown()
@@ -406,6 +415,7 @@ impl App {
             ScrollTarget::Editor(id) => self.scroll_editor_by_pixels(id, sx, sy),
             ScrollTarget::GitPanel => self.scroll_panel_log(dy),
             ScrollTarget::Picker
+            | ScrollTarget::Graph
             | ScrollTarget::Commit
             | ScrollTarget::CommitHistory
             | ScrollTarget::CommitWorktrees
@@ -457,6 +467,7 @@ impl App {
             ScrollTarget::CommitWorktrees => Some(self.git.commit.worktrees.scroll),
             ScrollTarget::CommitStashes => Some(self.git.commit.stashes.scroll),
             ScrollTarget::OpenEditors => Some(self.panels.open_editors.scroll),
+            ScrollTarget::Graph => Some(self.git.graph.scroll),
             ScrollTarget::Outline => Some(self.panels.outline.scroll),
             ScrollTarget::Debug(pane) => Some(self.debug_scroll(pane)),
             ScrollTarget::Problems => Some(self.problems_scroll()),
@@ -493,6 +504,10 @@ impl App {
             ScrollTarget::CommitWorktrees => self.worktree_max_scroll(),
             ScrollTarget::CommitStashes => self.stash_max_scroll(),
             ScrollTarget::OpenEditors => self.open_editors_max_scroll(),
+            ScrollTarget::Graph => self
+                .commit_parts()
+                .graph
+                .map_or(0.0, |area| self.graph_scroll_max(area)),
             ScrollTarget::Outline => self.outline_max_scroll(),
             ScrollTarget::Debug(pane) => self.debug_max_scroll(pane),
             ScrollTarget::Problems => self.problems_max_scroll(),
@@ -537,6 +552,7 @@ impl App {
             ScrollTarget::CommitWorktrees => self.git.commit.worktrees.scroll = scroll,
             ScrollTarget::CommitStashes => self.git.commit.stashes.scroll = scroll,
             ScrollTarget::OpenEditors => self.panels.open_editors.scroll = scroll,
+            ScrollTarget::Graph => self.git.graph.scroll = scroll,
             ScrollTarget::Outline => self.panels.outline.scroll = scroll,
             ScrollTarget::Debug(pane) => self.set_debug_scroll(pane, scroll),
             ScrollTarget::Problems => self.lsp.panel.scroll = scroll,

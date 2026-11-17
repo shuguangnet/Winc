@@ -71,6 +71,7 @@ git-history-card-files = { $count ->
 git-history-card-added = +{ $count }
 git-history-card-removed = −{ $count }
 git-history-card-failed = Couldn’t read the changed files
+git-graph-title = Commits
 git-stash-group = Stashes
 git-peek-more-files = { $count ->
     [one] { $count } more file

@@ -5,6 +5,9 @@
 //! 每个文件占一行：勾选框、文件图标、文件名（平铺时其后以淡色显示所在目录）、右端着色的
 //! 状态字母及其左侧的文本增删行数（`+N −M`）；悬停时增删行数替换为操作按钮。分组标题行常态
 //! 下在文件数徽标左侧汇总该组的 `+A −D`，悬停时替换为整组操作按钮。
+//!
+//! 改动列表下面还有最近若干提交连成的提交图（见 `graph`，状态在 `crate::app::git::graph`）：
+//! 最左边是车道，其后是提交说明，作者淡色排在行尾，点一行在 Git 日志标签里打开该提交。
 //! 坐标均为逻辑像素。
 
 use std::borrow::Cow;
@@ -30,6 +33,8 @@ use crate::view::workspace::sidebar::{
 };
 use crate::view::*;
 
+mod graph;
+use graph::*;
 mod others;
 use others::{draw_other_rows, draw_sections};
 mod actions;
@@ -181,6 +186,7 @@ pub(in crate::view) fn draw_commit(app: &mut App, frame: &mut Frame<'_>) -> Opti
     }
     draw_worktrees(app, frame, &parts, &mut hits);
     draw_stashes(app, frame, &parts, &mut hits);
+    draw_graph(app, frame, &parts, &mut hits);
     draw_undo(app, frame, &parts, &mut hits);
     let button = if parts.push.is_none() {
         alternate.unwrap_or(button)

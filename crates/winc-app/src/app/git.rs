@@ -17,6 +17,7 @@ pub(super) mod fetch;
 pub(crate) mod form;
 mod image;
 mod line_counts;
+pub(crate) mod graph;
 pub(crate) mod location_picker;
 pub(crate) mod log;
 pub(crate) mod merge;
@@ -504,6 +505,8 @@ pub(crate) struct GitState {
     pub log: log::LogState,
     /// 窗口底部的 Git 面板和其中的日志。
     pub panel: panel::GitPanel,
+    /// 提交视图底部的提交图。
+    pub graph: graph::GraphPart,
     /// 逐行追溯（`git blame`）的状态。
     pub blame: blame::BlameState,
     /// 正在进行的分支操作。
@@ -619,6 +622,7 @@ impl Default for GitState {
             context_row: Default::default(),
             log: Default::default(),
             panel: Default::default(),
+            graph: Default::default(),
             blame: Default::default(),
             branch: Default::default(),
             merge: Default::default(),
@@ -1214,6 +1218,10 @@ impl App {
                     }
                     if refs_updated && self.git.log_reload_due.is_none() {
                         self.sync_log_trunks();
+                    }
+                    // 提交视图里的提交图跟着 `HEAD` 走；还没读过、或者正显示提交视图时读一次。
+                    if head_moved || (self.commit_shown() && self.git.graph.is_empty()) {
+                        self.reload_graph();
                     }
                 }
                 Err(e) => {

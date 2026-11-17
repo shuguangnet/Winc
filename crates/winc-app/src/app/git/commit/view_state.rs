@@ -333,6 +333,10 @@ impl App {
         if self.git.root.is_some() {
             self.git_refresh();
             self.set_focus(self.commit_view_focus());
+            // 提交图在这个视图第一次显示时读取（之后随 `HEAD` 变化一起更新）。
+            if self.git.graph.is_empty() {
+                self.reload_graph();
+            }
         }
         self.request_redraw();
     }

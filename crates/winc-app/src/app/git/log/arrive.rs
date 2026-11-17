@@ -131,6 +131,7 @@ impl App {
                         }
                     }
                 }
+                Loaded::Graph { generation, result } => self.graph_arrived(generation, result),
                 Loaded::Commits {
                     doc,
                     generation,

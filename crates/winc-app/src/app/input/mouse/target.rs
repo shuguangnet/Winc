@@ -306,6 +306,8 @@ impl App {
                 || self.commit_dragging().is_some()
                 || self.tab_dragging() =>
             {
+            // 拖动提交图时内容跟着走，指针下面那一行不再高亮。
+            Drag::GraphPan { .. } => return Hover::None,
                 return Hover::None;
             }
             _ => {}
@@ -687,6 +689,9 @@ impl App {
                     | Scrollbar::LogBranches
                     | Scrollbar::Debug(_)
                     | Scrollbar::Problems
+                    | Scrollbar::Graph
+                    | Scrollbar::Outline
+                    | Scrollbar::LogBranches
             )
         };
         if let Some((bar, grab)) = self.scrollbar_at(x, y).filter(|(bar, _)| side(*bar))

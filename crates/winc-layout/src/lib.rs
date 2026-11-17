@@ -630,6 +630,8 @@ pub enum Scrollbar {
     SearchPreview,
     /// 提交视图改动列表的竖直滚动条。
     Commit,
+    /// 提交视图底部提交图的竖直滚动条。
+    Graph,
     /// 文件视图底部大纲符号列表的竖直滚动条。
     Outline,
     /// 「已打开的编辑器」列表的竖直滚动条。

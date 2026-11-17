@@ -504,10 +504,9 @@ impl App {
             ScrollTarget::CommitWorktrees => self.worktree_max_scroll(),
             ScrollTarget::CommitStashes => self.stash_max_scroll(),
             ScrollTarget::OpenEditors => self.open_editors_max_scroll(),
-            ScrollTarget::Graph => self
-                .commit_parts()
-                .graph
-                .map_or(0.0, |area| self.graph_scroll_max(area)),
+            ScrollTarget::Graph => self.commit_parts().graph.map_or(0.0, |area| {
+                self.graph_scroll_max(crate::app::git::graph::graph_rows(area))
+            }),
             ScrollTarget::Outline => self.outline_max_scroll(),
             ScrollTarget::Debug(pane) => self.debug_max_scroll(pane),
             ScrollTarget::Problems => self.problems_max_scroll(),

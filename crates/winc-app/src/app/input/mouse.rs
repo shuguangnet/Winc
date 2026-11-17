@@ -30,6 +30,7 @@ use winit::window::CursorIcon;
 
 use winc_core::{Lines, Selection, movement};
 
+use crate::app::git::graph::graph_rows;
 use crate::app::{
     App, Click, DOUBLE_CLICK, Drag, Focus, Hover, MenuCommand, TreeDrag, WindowControl,
     resize_cursor, tree_max_scroll,
@@ -203,6 +204,10 @@ impl App {
         // 拖动文字时放下的位置按拖动状态计算，在结束拖动之前取得；文档在拖动期间改变时不放下。
         self.end_stale_text_drag();
         let (text_drag, dropped) = (self.pointer.drag, self.text_drop());
+        // 提交图上按下后没拖动过：算点击，打开按下的那一行。
+        if let Drag::GraphPan { start, row, .. } = self.pointer.drag {
+            self.release_graph_pan(start, row);
+        }
         self.end_pointer_drag();
         if button == MouseButton::Left
             && let Drag::AltClick { origin, pos, shift } = text_drag

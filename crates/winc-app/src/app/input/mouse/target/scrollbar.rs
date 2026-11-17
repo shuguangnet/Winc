@@ -135,6 +135,23 @@ impl App {
             }
         }
 
+        // 提交视图底部的提交图：标题行下面那几行的右端。
+        if self.commit_shown()
+            && let Some(area) = self.commit_parts().graph
+        {
+            let rows = graph_rows(area);
+            if rows.contains(x, y)
+                && x >= rows.right() - SCROLLBAR_HIT
+                && let Some(thumb) = scrollbar_thumb(
+                    rows,
+                    self.git.graph.scroll,
+                    self.graph_scroll_max(rows) + rows.h,
+                )
+            {
+                return Some((Scrollbar::Graph, grab(y, thumb.y, thumb.h)));
+            }
+        }
+
         let tree = self.layout.tree;
         if self.panels.sidebar.visible && tree.contains(x, y) {
             let rows = self.editor.workspace.as_ref().map_or(0, |w| w.rows().len());

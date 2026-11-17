@@ -33,7 +33,7 @@ impl App {
         }
         match target {
             CommitTarget::History(target) => self.press_history(target),
-            CommitTarget::GraphRow(index) => self.press_graph_row(index),
+            CommitTarget::GraphRow(index) => self.begin_graph_pan(Some(index)),
             CommitTarget::Stashes
             | CommitTarget::StashDropAll
             | CommitTarget::Stash(_)

@@ -52,6 +52,8 @@ pub(crate) enum ScrollArea {
     CommitHistory,
     /// Git 面板中日志的提交列表。
     GitPanel,
+    /// 提交视图底部的提交图。
+    Graph,
     /// 文件视图底部大纲的符号列表。
     Outline,
     /// 「已打开的编辑器」列表。
@@ -104,7 +106,7 @@ pub(crate) enum ScrollArea {
 
 impl ScrollArea {
     /// 全部区域，遍历时用。浮在其他区域之上的选择面板和查找对话框排在前面，悬停时先匹配。
-    const ALL: [ScrollArea; 36] = [
+    const ALL: [ScrollArea; 37] = [
         ScrollArea::Alert,
         ScrollArea::PluginInput,
         ScrollArea::Picker,
@@ -119,6 +121,7 @@ impl ScrollArea {
         ScrollArea::Commit,
         ScrollArea::CommitHistory,
         ScrollArea::GitPanel,
+        ScrollArea::Graph,
         ScrollArea::Outline,
         ScrollArea::OpenEditors,
         ScrollArea::DebugStack,
@@ -159,6 +162,7 @@ impl ScrollArea {
             ScrollArea::Commit => Some(Scrollbar::Commit),
             ScrollArea::CommitHistory => Some(Scrollbar::CommitHistory),
             ScrollArea::GitPanel => Some(Scrollbar::GitPanel),
+            ScrollArea::Graph => Some(Scrollbar::Graph),
             ScrollArea::Outline => Some(Scrollbar::Outline),
             ScrollArea::OpenEditors => Some(Scrollbar::OpenEditors),
             ScrollArea::LogBranches => Some(Scrollbar::LogBranches),

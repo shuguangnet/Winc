@@ -367,6 +367,15 @@ impl App {
             CursorIcon::Grabbing
         } else if self.markdown_handle_at(x, y).is_some() {
             CursorIcon::Grab
+        } else if matches!(self.pointer.drag, Drag::GraphPan { .. }) {
+            // 拖动提交图：内容跟着指针走，指针显示抓取中。
+            CursorIcon::Grabbing
+        } else if matches!(
+            self.pointer.hover,
+            Hover::Commit(crate::app::CommitTarget::GraphRow(_))
+        ) {
+            // 提交图上的行可以按住上下拖动。
+            CursorIcon::Grab
         } else if matches!(self.pointer.drag, Drag::Picture { .. }) {
             CursorIcon::Grabbing
         } else if self.picture_pannable() && matches!(target, Target::Picture) {

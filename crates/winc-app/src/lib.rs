@@ -505,9 +505,9 @@ pub fn run() {
     if !args.targets.is_empty() {
         app.announce_new_file();
     }
+    app.restore_graph_height();
     // 临时打开时不记录现场、不加入最近列表、不备份，下次启动的状态不受影响。
     if one_off {
-    app.restore_graph_height();
         app.start_one_off(&args);
     } else {
         app.store.state_path = state_path;

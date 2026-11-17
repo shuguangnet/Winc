@@ -137,6 +137,7 @@ impl App {
             len: source.files.len(),
             shape,
             folds: folds.version(),
+            query: String::new(),
         };
         let empty = HashSet::new();
         let folded = folds.of(&key.id).unwrap_or(&empty);

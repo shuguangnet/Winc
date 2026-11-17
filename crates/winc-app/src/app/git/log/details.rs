@@ -49,6 +49,8 @@ pub(crate) struct RowsKey {
     pub len: usize,
     pub shape: RowsShape,
     pub folds: u64,
+    /// 详情「查找文件」的查询；差异文件栏始终为空。
+    pub query: String,
 }
 
 /// 文件怎么排：平铺，文件历史查看的文件（第一个）是否排在最前，只有一个子目录的几级是否合成
@@ -72,6 +74,40 @@ pub(crate) enum LogFileRow {
     },
     /// 一个文件：在文件列表里的下标、缩进的层数。
     File { index: usize, depth: usize },
+}
+
+/// 按详情「查找文件」的查询筛选已排好的各行；目录标题只在组里还有文件时保留。
+fn filter_log_file_rows(
+    rows: Vec<LogFileRow>,
+    files: &[CommitFile],
+    needle: &str,
+) -> Vec<LogFileRow> {
+    if needle.is_empty() {
+        return rows;
+    }
+    let hit = |i: usize| {
+        let file = &files[i];
+        let has = |path: &Path| path.to_string_lossy().to_lowercase().contains(needle);
+        has(&file.path) || file.from.as_deref().is_some_and(has)
+    };
+    let mut kept = Vec::new();
+    let mut dirs = Vec::new();
+    for row in rows {
+        match row {
+            LogFileRow::Dir { depth, .. } => {
+                dirs.truncate(depth);
+                dirs.push(row);
+            }
+            LogFileRow::File { index, depth } if hit(index) => {
+                kept.extend(dirs.drain(..).filter(|dir| {
+                    matches!(dir, LogFileRow::Dir { depth: d, .. } if *d < depth)
+                }));
+                kept.push(LogFileRow::File { index, depth });
+            }
+            LogFileRow::File { .. } => {}
+        }
+    }
+    kept
 }
 
 /// 文件列表、分支面板里一行名字的过渡状态的键（见 `TreeLabels`）：目录（相对仓库根目录）、
@@ -663,6 +699,77 @@ impl App {
         (id, shape)
     }
 
+    /// 「查找文件」键入的文字（不分大小写，去掉首尾空白）；没有键入时为 `None`。
+    pub(crate) fn log_file_needle(&self) -> Option<String> {
+        let text = self.git.log.file_filter.text().trim().to_lowercase();
+        (!text.is_empty()).then_some(text)
+    }
+
+    /// 详情标题行的放大镜：打开、关闭「查找文件」的搜索框。
+    pub(super) fn toggle_log_find_files(&mut self) {
+        self.git.log.find_files = !self.git.log.find_files;
+        if self.git.log.find_files {
+            self.press_log_file_filter();
+        } else {
+            self.git.log.file_filter.set_text("");
+            self.log_file_filter_changed();
+            if self.focus == Focus::LogFileFilter {
+                self.set_focus(self.log_focus());
+            }
+        }
+        self.request_redraw();
+    }
+
+    /// 新开日志标签时收起「查找文件」、清掉键入的文字。
+    pub(super) fn reset_log_find_files(&mut self) {
+        self.git.log.find_files = false;
+        self.git.log.file_filter.set_text("");
+        self.git.log.rows_cache.get_mut().take();
+        if self.focus == Focus::LogFileFilter {
+            self.set_focus(self.log_focus());
+        }
+    }
+
+    /// 点了详情里的「查找文件」搜索框：焦点移进去，光标放到点击的位置。
+    pub(super) fn press_log_file_filter(&mut self) {
+        self.set_focus(Focus::LogFileFilter);
+        let (x, y) = self.pointer.mouse;
+        self.click_field(x, y);
+    }
+
+    /// 「查找文件」键入的文字变了：文件列表重排，目录开合的过渡不再适用于新列表。
+    pub(in crate::app) fn log_file_filter_changed(&mut self) {
+        self.git.log.rows_cache.get_mut().take();
+        self.git.log.details_fold = None;
+        self.request_redraw();
+    }
+
+    /// 「查找文件」搜索框的按键：`Esc` 先清掉键入的文字、再关掉搜索框，`↩` `↓` 回到列表。
+    pub(in crate::app) fn on_key_log_file_filter(
+        &mut self,
+        event: &winit::event::KeyEvent,
+        base: &str,
+        cmd: bool,
+    ) {
+        match &event.logical_key {
+            Key::Named(NamedKey::Escape) if !self.git.log.file_filter.text().is_empty() => {
+                self.edit_field(|f| {
+                    f.set_text("");
+                    true
+                });
+            }
+            Key::Named(NamedKey::Escape) => {
+                self.git.log.find_files = false;
+                self.set_focus(self.log_focus());
+                self.request_redraw();
+            }
+            Key::Named(NamedKey::Enter | NamedKey::ArrowDown) => {
+                self.set_focus(self.log_focus());
+                self.request_redraw();
+            }
+            _ => self.on_key_field(event, base, cmd),
+        }
+    }
     /// 详情里文件 `files`（选中的提交或比较的文件）排成的各行，收起的目录里的文件不列出。
     pub(crate) fn log_file_rows_of(&self, files: &[CommitFile]) -> Rc<[LogFileRow]> {
         let (id, shape) = self.log_details_shape();
@@ -674,11 +781,15 @@ impl App {
             len: files.len(),
             shape,
             folds: folds.version(),
+            query: self.log_file_needle().unwrap_or_default(),
         };
         let empty = HashSet::new();
         let folded = folds.of(&key.id).unwrap_or(&empty);
         let root = self.active_log_root();
-        let build = || log_file_rows(root, files, shape, folded);
+        let build = || {
+            let rows = log_file_rows(root, files, shape, folded);
+            filter_log_file_rows(rows, files, &key.query)
+        };
         self.cached_file_rows(key.clone(), build)
     }
 

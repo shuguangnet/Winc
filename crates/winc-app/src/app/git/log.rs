@@ -161,6 +161,10 @@ pub enum LogTarget {
     /// 详情里文件树的一个目录（[`App::log_file_layout`] 的下标）：点击收起或展开。
     FilesDir(usize),
     /// 显示、隐藏分支面板的按钮：面板开着时在左侧标题栏，关着时在列表标题栏最左边。
+    /// 详情标题行右端的放大镜：打开、关闭下面的「查找文件」搜索框。
+    FindFiles,
+    /// 详情里「查找文件」的搜索框：键入文字按路径筛选改动的文件。
+    FileFilter,
     BranchesToggle,
     /// 显示、隐藏提交详情栏的按钮：详情并排显示时在右侧标题栏，否则在列表标题栏最右边。
     DetailsToggle,
@@ -632,6 +636,11 @@ pub(crate) struct LogState {
     ///
     /// 所有日志标签共用，与面板的滚动位置相同。
     pub(crate) branch_filter: TextField,
+    /// 详情里「查找文件」的搜索框：按路径筛选选中提交改动的文件（与 `Git History` 的
+    /// `Find file` 相同）。留空时列出全部文件。
+    pub(crate) file_filter: TextField,
+    /// 详情里的「查找文件」搜索框是否打开（标题行右端的放大镜切换）。
+    pub(crate) find_files: bool,
     /// 标题栏各个筛选下拉的宽度过渡：换了筛选条件、文字变长变短时宽度缓动，旧文字淡出、新文字
     /// 淡入，与状态栏右侧各项相同。
     pub(crate) pills: crate::app::StatusMotion<LogPill>,
@@ -799,6 +808,8 @@ impl Default for LogState {
             rail_max: 0.0,
             branch_fold: None,
             branch_filter: TextField::default(),
+            file_filter: TextField::default(),
+            find_files: false,
             branches_motion: None,
             details_motion: None,
             commit_info_motion: None,
@@ -1017,6 +1028,8 @@ impl App {
             LogTarget::DetailsToggle => self.toggle_log_details(),
             LogTarget::ToggleCommitInfo => self.toggle_log_commit_info(),
             LogTarget::CommitInfoDivider => {}
+            LogTarget::FindFiles => self.toggle_log_find_files(),
+            LogTarget::FileFilter => self.press_log_file_filter(),
             // 拖动由 `mouse.rs` 开始处理。
             LogTarget::AuthorEdge | LogTarget::RefsEdge => {}
             LogTarget::Columns => {

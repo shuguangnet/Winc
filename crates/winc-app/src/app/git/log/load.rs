@@ -16,6 +16,7 @@ impl App {
         }
         let (id, new) = self.open_log_document(log_title());
         if new {
+            self.reset_log_find_files();
             // 默认显示全部分支并自动定位到当前分支 HEAD；关闭「日志默认显示全部分支」时只显示当前分支。
             // 不再等待 `git status` 完成，与状态查询并行启动日志流。
             let (root, branches) = (self.git.root.clone(), self.default_log_branches());

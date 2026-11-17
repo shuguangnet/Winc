@@ -86,7 +86,15 @@ fn draw_list(
     };
     let flat = app.diff_files_flat();
     let place = (x, title_y, width, flat);
-    let title = draw_files_title(app, frame, files, place, dirs_open(rows), hovered, area);
+    let title = draw_files_title(
+        app,
+        frame,
+        files,
+        place,
+        (dirs_open(rows), None),
+        hovered,
+        area,
+    );
     hits.push((title.layout.intersect(area), DiffTarget::FilesLayout));
     if let Some(rect) = title.fold {
         hits.push((rect.intersect(area), DiffTarget::FilesFoldAll));

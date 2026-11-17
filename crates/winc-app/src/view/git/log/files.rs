@@ -3,6 +3,9 @@
 //! 详情一栏（[`draw_files`]）和差异的文件栏共用 [`draw_file_list`]：平铺时一个文件一行，否则同
 //! 文件视图排成树（见 `App::log_file_rows_of`），点击文件打开差异，点击目录收起或展开，展开、
 //! 收起时下面的行逐渐露出、收回。放不下的名字在鼠标停留时展开成全名。
+//!
+//! 标题行右端的放大镜打开「查找文件」：详情底部的搜索框（[`draw_file_filter`]）按路径筛选
+//! 列出的文件。
 
 use super::*;
 use std::borrow::Cow;
@@ -41,13 +44,25 @@ pub(super) fn draw_files(
     let hovered = match app.pointer.hover {
         Hover::Log(LogTarget::FilesLayout) => Some(TitlePart::Layout),
         Hover::Log(LogTarget::FilesFoldAll) => Some(TitlePart::FoldAll),
+        Hover::Log(LogTarget::FindFiles) => Some(TitlePart::Find),
         _ => None,
     };
     let open = dirs_open(&rows);
-    let title = draw_files_title(app, frame, files, (x, y, width, flat), open, hovered, area);
+    let title = draw_files_title(
+        app,
+        frame,
+        files,
+        (x, y, width, flat),
+        (open, Some(&rows)),
+        hovered,
+        area,
+    );
     hits.push((title.layout.intersect(area), LogTarget::FilesLayout));
     if let Some(rect) = title.fold {
         hits.push((rect.intersect(area), LogTarget::FilesFoldAll));
+    }
+    if let Some(rect) = title.find {
+        hits.push((rect.intersect(area), LogTarget::FindFiles));
     }
     y += 26.0;
 
@@ -236,6 +251,8 @@ pub(in crate::view) struct FilesTitle {
     pub layout: Rect,
     /// 「全部折叠」「全部展开」：只在排成树、且有目录时才有。
     pub fold: Option<Rect>,
+    /// 详情「查找文件」；差异文件栏为 `None`。
+    pub find: Option<Rect>,
 }
 
 /// 标题行上鼠标停着的按钮。
@@ -243,6 +260,7 @@ pub(in crate::view) struct FilesTitle {
 pub(in crate::view) enum TitlePart {
     Layout,
     FoldAll,
+    Find,
 }
 
 /// 文件列表的标题行：「N 个文件 +A −D」，右端是平铺与树的切换按钮（图标是切换以后的样子；
@@ -255,14 +273,18 @@ pub(in crate::view) fn draw_files_title(
     frame: &mut Frame<'_>,
     files: &[CommitFile],
     (x, y, width, flat): (f32, f32, f32, bool),
-    open: Option<bool>,
+    (open, rows): (Option<bool>, Option<&[LogFileRow]>),
     hovered: Option<TitlePart>,
     area: Rect,
 ) -> FilesTitle {
     let p = &*app.palette;
-    let (added, removed) = files
+    let shown: Vec<usize> = rows.map_or_else(
+        || (0..files.len()).collect(),
+        |rows| rows.iter().filter_map(LogFileRow::file).collect(),
+    );
+    let (added, removed) = shown
         .iter()
-        .filter_map(|f| f.lines)
+        .filter_map(|i| files[*i].lines)
         .fold((0, 0), |(a, d), (x, y)| (a + x, d + y));
     // 按钮各宽 24、间隔 2 逻辑像素，从右往左排；切换按钮图标（宽 13）的右端与文件行增删方块的
     // 右端对齐。
@@ -271,12 +293,23 @@ pub(in crate::view) fn draw_files_title(
     let fold = open
         .filter(|_| !flat)
         .map(|_| Rect::new(layout.x - 26.0, layout.y, 24.0, 24.0));
+    let find = rows.map(|_| {
+        let first = fold.unwrap_or(layout);
+        Rect::new(first.x - 26.0, layout.y, 24.0, 24.0)
+    });
     // 标题行高 22 逻辑像素（取自调参），下面留 4 逻辑像素再开始画文件。统计文字只画到按钮
     // 左边，窄栏里截断而不压在按钮上。
     let row = Rect::new(x, y, width, 22.0);
-    let first = fold.unwrap_or(layout);
+    let first = find.or(fold).unwrap_or(layout);
     let room = Rect::new(x, row.y, (first.x - 4.0 - x).max(0.0), row.h).intersect(area);
-    let count = t!("git-log-files-changed", count = files.len());
+    let count = match shown.len() == files.len() {
+        true => t!("git-log-files-changed", count = files.len()),
+        false => t!(
+            "git-log-files-changed-of",
+            shown = shown.len(),
+            total = files.len()
+        ),
+    };
     let end = ui_text_small(frame, app, x, row, &count, p.text_muted, room);
     let added = format!("+{added}");
     let end = ui_text_small(frame, app, end + 10.0, row, &added, p.git_added, room);
@@ -300,6 +333,23 @@ pub(in crate::view) fn draw_files_title(
         true => icons::tree_view(frame, at, ink(TitlePart::Layout), area),
         false => icons::list_view(frame, at, ink(TitlePart::Layout), area),
     }
+    if let Some(find) = find {
+        let open = app.git.log.find_files;
+        draw_button(
+            frame,
+            p,
+            find,
+            area,
+            hovered == Some(TitlePart::Find),
+            open,
+        );
+        let ink = if open || hovered == Some(TitlePart::Find) {
+            p.accent
+        } else {
+            p.text_muted
+        };
+        icons::magnifier(frame, center(find), ink, area);
+    }
     if let Some(button) = fold {
         draw_button(
             frame,
@@ -314,7 +364,7 @@ pub(in crate::view) fn draw_files_title(
         // 图标是点击以后的样子，同搜索结果的标题行。
         icons::fold_all(frame, at, open != Some(true), ink, area);
     }
-    FilesTitle { layout, fold }
+    FilesTitle { layout, fold, find }
 }
 
 /// 树里第 `depth` 层箭头的中心：箭头的左端与标题的文字对齐，每深一层缩进 `TREE_INDENT`；缩进
@@ -677,4 +727,44 @@ fn draw_stat(
         let block = Rect::new(blocks_x + k as f32 * 7.0, cy - 3.0, 6.0, 6.0);
         frame.rect_clipped(block, 1.5, color, clip);
     }
+}
+
+/// 详情底部的「查找文件」搜索框：与快捷键提示占同一条，打开时替代提示行。
+///
+/// 放在底部而不是文件列表上方，是因为详情的内容整体滚动，跟着滚的搜索框会移出视野。键入的
+/// 文字按路径筛选选中提交改动的文件（见 [`App::log_file_rows_of`]）。
+pub(super) fn draw_file_filter(
+    app: &mut App,
+    frame: &mut Frame<'_>,
+    parts: &LogParts,
+    hits: &mut Vec<(Rect, LogTarget)>,
+) {
+    let p = app.palette;
+    let area = parts.details;
+    let row = Rect::new(area.x, area.bottom() - 30.0, area.w, 30.0);
+    frame.rect(Rect::new(area.x, row.y, area.w, 1.0), p.separator);
+    let rect = Rect::new(row.x + 10.0, row.y + 3.0, (row.w - 20.0).max(0.0), 24.0);
+    let focused = app.focus == Focus::LogFileFilter;
+    field_box(app, frame, rect, p.editor_bg, focused, false);
+    icons::magnifier(
+        frame,
+        (rect.x + 14.0, rect.y + rect.h / 2.0),
+        p.text_dim,
+        rect,
+    );
+    let inside = Rect::new(rect.x + 26.0, rect.y, rect.w - 32.0, rect.h);
+    let mut field = std::mem::take(&mut app.git.log.file_filter);
+    let caret = draw_bar_field(
+        app,
+        frame,
+        inside,
+        &mut field,
+        t!("git-log-find-file"),
+        focused,
+    );
+    app.git.log.file_filter = field;
+    if focused {
+        app.ime.cursor = caret;
+    }
+    hits.push((rect, LogTarget::FileFilter));
 }

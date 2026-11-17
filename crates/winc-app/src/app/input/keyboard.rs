@@ -307,6 +307,7 @@ impl App {
             Focus::LogFilter | Focus::LogBranchSearch => self.on_key_log_field(event, &base, cmd),
             Focus::GitPanel if self.log_active() => self.log_key(&event.logical_key),
             Focus::GitPanel => {}
+            Focus::LogFileFilter => self.on_key_log_file_filter(event, &base, cmd),
             Focus::Terminal => self.on_key_terminal(event),
             Focus::TerminalFind => self.on_key_terminal_find(event, &base, cmd),
             Focus::TerminalRename => self.on_key_terminal_rename(event, &base, cmd),

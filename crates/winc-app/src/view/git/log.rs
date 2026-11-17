@@ -175,6 +175,10 @@ pub(in crate::view) fn draw_log(app: &mut App, frame: &mut Frame<'_>, id: Docume
     app.git.log.details_names.end_frame();
     app.git.log.branch_names.end_frame();
     // 文件列表区与底部「提交信息」抽屉各自维护最大滚动位置。
+    // 打开「查找文件」时详情底部是搜索框（见 `files::draw_file_filter`）。
+    if app.git.log.find_files {
+        draw_file_filter(app, frame, &parts, &mut hits);
+    }
     let details = parts.details;
     let comparing = app
         .log_document(id)

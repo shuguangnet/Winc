@@ -67,6 +67,7 @@ impl App {
             Focus::LogFilter => Some(&mut self.git.log.filter),
             Focus::TreeFilter => self.panels.tree.filter.as_mut(),
             Focus::LogBranchSearch => Some(&mut self.git.log.branch_filter),
+            Focus::LogFileFilter => Some(&mut self.git.log.file_filter),
             Focus::Dialog => self.overlays.form_dialog.as_mut().map(|d| match d.focus {
                 winc_layout::DialogPart::Second => &mut d.second,
                 winc_layout::DialogPart::Third => &mut d.third,
@@ -144,6 +145,7 @@ impl App {
                 Focus::LogFilter => self.log_filter_changed(),
                 Focus::TreeFilter => self.tree_filter_changed(),
                 Focus::LogBranchSearch => self.log_branch_search_changed(),
+                Focus::LogFileFilter => self.log_file_filter_changed(),
                 Focus::TerminalFind => self.terminal_find_changed(),
                 Focus::SettingsSearch => self.settings_search_changed(),
                 Focus::PluginSearch => self.plugin_search_changed(),

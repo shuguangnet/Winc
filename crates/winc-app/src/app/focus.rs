@@ -59,6 +59,8 @@ pub enum Focus {
     LogFilter,
     /// 日志标签左侧标题栏的分支、标签搜索输入框。
     LogBranchSearch,
+    /// 日志详情里「查找文件」的搜索框。
+    LogFileFilter,
     /// Git 面板中的日志（面板模式下日志获得焦点时）。
     GitPanel,
     /// 功能对话框（新建工作树）里的输入框。

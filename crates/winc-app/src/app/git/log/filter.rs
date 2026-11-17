@@ -227,6 +227,7 @@ impl App {
             None => history_title(&path),
         };
         let (id, _) = self.open_log_document(&title);
+        self.reset_log_find_files();
         let Some(doc) = self.git.panel.doc_mut(&mut self.editor, id) else {
             return;
         };

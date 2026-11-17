@@ -173,6 +173,18 @@ impl App {
             // 分支、储藏的下标按弹出菜单时的列表解释：菜单打开期间状态刷新后，
             // 最新列表中相同下标的项可能是另一个分支。
             MenuTarget::RebaseAction(row) => self.run_rebase_action_command(row, command),
+            MenuTarget::GraphCompare => match command {
+                MenuCommand::GraphCompareAuto => self.set_graph_compare_base(None),
+                // 下标按弹出菜单时的分支列表解释，理由同分支、储藏。
+                MenuCommand::GraphCompareBase(i) => {
+                    let base = menu.branches.get(i).map(|b| b.name.clone());
+                    if base.is_some() {
+                        self.set_graph_compare_base(base);
+                    }
+                }
+                MenuCommand::GraphCompareLog => self.graph_compare_in_log(),
+                _ => {}
+            },
             MenuTarget::FormRemote => {
                 if let MenuCommand::FormRemote(i) = command {
                     let remote = self.git.remotes.get(i).cloned();

@@ -43,7 +43,7 @@ impl Badge {
     }
 
     /// 返回徽章中文字以外的宽度（逻辑像素）。
-    pub(super) fn pad(&self) -> f32 {
+    pub(in crate::view::git) fn pad(&self) -> f32 {
         BADGE_PAD + self.mark.map_or(0.0, |_| BADGE_MARK)
     }
 }

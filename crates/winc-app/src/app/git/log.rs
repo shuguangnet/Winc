@@ -62,7 +62,7 @@ use winc_editor::format::Cancel;
 use winc_editor::git::log::{
     Arrival, CommitKey, Compare, Details, LogView, Part, Recount, RepositoryLog, Span,
 };
-use winc_editor::git::{BranchScope, Commit, CommitFile, Git, LogQuery, Ref};
+use winc_editor::git::{BranchScope, Commit, CommitFile, Divergence, Git, LogQuery, Ref};
 use winc_editor::{DocumentId, LARGE_FILE};
 use winc_i18n::t;
 use winit::keyboard::{Key, NamedKey};
@@ -377,6 +377,14 @@ pub(super) enum Loaded {
         /// 发出请求时提交图的版本号；不一致时结果已过时。
         generation: u64,
         result: Result<Vec<Commit>, String>,
+    },
+    /// 提交图与基准的对比（[`super::graph`]）。
+    GraphCompare {
+        /// 发出请求时的对比版本号；不一致时结果已过时。
+        generation: u64,
+        /// 对比的基准（分支、远程分支或标签）。
+        base: String,
+        result: Result<Divergence, String>,
     },
     /// 一个文件在某个版本里与工作区里的并排差异，打开为新标签。
     LocalDiff {

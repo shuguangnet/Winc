@@ -364,6 +364,10 @@ impl Hover {
                         | CommitTarget::OtherGroupRevert(..)
                         | CommitTarget::OtherDirRevert(_)
                         | CommitTarget::OtherDirStage(..)
+                        | CommitTarget::GraphFetch
+                        | CommitTarget::GraphPull
+                        | CommitTarget::GraphPush
+                        | CommitTarget::GraphCompare
                 )
                 | Hover::Diff(
                     DiffTarget::Combined

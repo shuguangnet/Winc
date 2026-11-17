@@ -205,6 +205,8 @@ pub enum MenuTarget {
     Location(PathBuf, Option<usize>),
     /// 提交视图标题行的「⋯」。
     CommitMore,
+    /// 提交图标题行的对比控件：选对比的基准。
+    GraphCompare,
     /// 提交视图「提交 ⌄」拆分按钮的箭头。
     CommitButton,
     /// 提交视图底部「上一次提交」那一栏的「⋯」。
@@ -332,6 +334,7 @@ impl MenuTarget {
                 | Self::TagOps(_)
                 | Self::Location(..)
                 | Self::CommitMore
+                | Self::GraphCompare
                 | Self::CommitButton
                 | Self::LastCommit
                 | Self::CommitFile(..)

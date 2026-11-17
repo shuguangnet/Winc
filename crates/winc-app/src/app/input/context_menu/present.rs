@@ -882,6 +882,7 @@ impl App {
                 docked_search_menu(named, inside)
             }
             MenuTarget::CommitMore => self.commit_more_menu(),
+            MenuTarget::GraphCompare => self.compare_menu(),
             MenuTarget::StashRow(i) => {
                 crate::app::git::branch::stash_ops(*i, self.git.branch.running.is_some())
             }
@@ -1378,6 +1379,7 @@ impl App {
             MenuTarget::LogCommit(_) | MenuTarget::HistoryCommit(_) => {
                 (self.git.branches.to_vec(), Vec::new())
             }
+            MenuTarget::GraphCompare => (self.git.branches.clone(), Vec::new()),
             MenuTarget::StashRow(_) | MenuTarget::StashList => {
                 (Vec::new(), self.git.stashes.clone())
             }

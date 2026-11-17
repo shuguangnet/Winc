@@ -503,3 +503,56 @@ fn the_author_menu_lists_every_author_and_can_be_searched() {
     app.run_menu_command(MenuCommand::LogAuthor(0));
     assert!(query(&app).authors.is_empty());
 }
+
+/// 分支面板搜索框按名字筛选各行：只剩匹配的分支和所在分组，面板回到顶部；清空后恢复。
+#[test]
+fn the_branch_panel_can_be_searched() {
+    let Some((mut app, root)) = history_app("git-log-branch-search", 10, false) else {
+        return;
+    };
+    assert!(show_all_log(&mut app));
+    app.layout.editor.w = app.layout.editor.w.max(1200.0);
+    paint(&mut app);
+    let all = app.log_branch_rows().len();
+
+    let (rect, _) = *app
+        .hits
+        .log
+        .iter()
+        .find(|(_, t)| *t == LogTarget::BranchSearch)
+        .unwrap();
+    app.pointer.mouse = (rect.x + 30.0, rect.y + rect.h / 2.0);
+    app.press_log(LogTarget::BranchSearch);
+    assert_eq!(app.focus, Focus::LogBranchSearch);
+    app.edit_field(|f| f.insert("LOGIN"));
+    let rows = app.log_branch_rows();
+    assert!(rows.len() < all);
+    let named: Vec<&str> = rows
+        .iter()
+        .filter_map(|entry| match entry.item() {
+            Some(BranchRow::Branch { index, .. }) => app
+                .log_branch(entry)
+                .map(|branch| branch.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(named, ["feature/login"]);
+    assert_eq!(app.git.log.branches_scroll, 0.0);
+
+    app.edit_field(|f| {
+        f.set_text("zzz");
+        true
+    });
+    assert!(app.log_branch_rows().is_empty());
+    paint(&mut app);
+    assert!(!app.hits.log.iter().any(|(_, target)| {
+        matches!(target, LogTarget::BranchRow(_))
+    }));
+
+    app.edit_field(|f| {
+        f.set_text("");
+        true
+    });
+    assert_eq!(app.log_branch_rows().len(), all);
+    let _ = std::fs::remove_dir_all(&root);
+}

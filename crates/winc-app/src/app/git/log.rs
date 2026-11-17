@@ -628,6 +628,10 @@ pub(crate) struct LogState {
     pub rail_max: f32,
     /// 分支面板里正在展开、收起的组或目录。
     pub(crate) branch_fold: Option<PanelFold>,
+    /// 分支面板顶部的搜索框：按名字筛选面板里的各行（与分支选择器的搜索相同）。
+    ///
+    /// 所有日志标签共用，与面板的滚动位置相同。
+    pub(crate) branch_filter: TextField,
     /// 标题栏各个筛选下拉的宽度过渡：换了筛选条件、文字变长变短时宽度缓动，旧文字淡出、新文字
     /// 淡入，与状态栏右侧各项相同。
     pub(crate) pills: crate::app::StatusMotion<LogPill>,
@@ -794,6 +798,7 @@ impl Default for LogState {
             rail_scroll: 0.0,
             rail_max: 0.0,
             branch_fold: None,
+            branch_filter: TextField::default(),
             branches_motion: None,
             details_motion: None,
             commit_info_motion: None,

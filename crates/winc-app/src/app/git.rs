@@ -1219,8 +1219,9 @@ impl App {
                     if refs_updated && self.git.log_reload_due.is_none() {
                         self.sync_log_trunks();
                     }
-                    // 提交视图里的提交图跟着 `HEAD` 走；还没读过、或者正显示提交视图时读一次。
-                    if head_moved || (self.commit_shown() && self.git.graph.is_empty()) {
+                    // 提交视图里的提交图跟着 `HEAD` 走：还没读过、或者读的还是别的 `HEAD` 时读一次。
+                    let head = self.git.status.as_ref().and_then(|s| s.oid.as_deref());
+                    if head_moved || (self.commit_shown() && self.git.graph.stale(head)) {
                         self.reload_graph();
                     }
                 }

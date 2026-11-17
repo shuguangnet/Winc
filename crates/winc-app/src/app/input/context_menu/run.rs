@@ -212,9 +212,14 @@ impl App {
                 }
                 _ => {}
             },
-            MenuTarget::LogDate => {
-                if let MenuCommand::LogSince(days) = command {
-                    self.change_log_query(|q| q.since_days = (days > 0).then_some(days));
+            MenuTarget::LogDate => match command {
+                MenuCommand::LogSince(days) => self.change_log_query(|q| {
+                    q.since_days = (days > 0).then_some(days);
+                    q.since = None;
+                }),
+                MenuCommand::LogSinceOther => self.open_log_since_dialog(),
+                _ => {}
+            },
                 }
             }
             MenuTarget::Editor(id) => self.run_editor_command(command, id),

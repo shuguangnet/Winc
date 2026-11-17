@@ -171,6 +171,9 @@ fn draw_card(app: &mut App, frame: &mut Frame<'_>, layout: &DialogLayout) {
         | FormKind::CompareRevision { .. }
         | FormKind::RenameGroup(_)
         | FormKind::AddRepository => {
+        | FormKind::LogPath
+        | FormKind::LogAuthor
+        | FormKind::LogSince => {
             return draw_question(app, frame, layout);
         }
         FormKind::Clone(_) | FormKind::PluginGit(_) | FormKind::NewPlugin { .. } => {

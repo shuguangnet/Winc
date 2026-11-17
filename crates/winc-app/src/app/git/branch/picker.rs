@@ -184,6 +184,9 @@ pub enum BranchRow {
     },
     /// 新建名字是查询文字的分支。
     Create(String),
+    /// 日志的分支筛选里，按输入的修订（提交号、`HEAD~3`、`main..dev` 等）筛选：查询文字不是
+    /// 已有的分支或标签名字时才有这一行。
+    Revision(String),
 }
 
 impl BranchRow {
@@ -992,6 +995,13 @@ impl App {
             rows.insert(0, BranchRow::Head);
         }
         rows
+        let text = self.overlays.picker.input.text().trim();
+        let known = self.git.branches.iter().any(|b| b.name == text)
+            || self.git.tags.iter().any(|tag| tag == text);
+        if !query.is_empty() && !known {
+            rows.push(BranchRow::Revision(text.to_owned()));
+        }
+        rows
     }
 
     fn set_branch_rows(&mut self, rows: Vec<BranchRow>) {
@@ -1059,6 +1069,12 @@ impl App {
                 }
                 return;
             }
+            if let Some(BranchRow::Revision(revision)) = &row {
+                let revision = revision.clone();
+                self.close_picker();
+                self.change_log_query(|q| q.branches = vec![revision]);
+                return;
+            }
             if matches!(row, Some(BranchRow::Create(_))) {
                 return;
             }
@@ -1092,7 +1108,7 @@ impl App {
             Some(BranchRow::Tag(index)) => self.run_picker_tag(None, index),
             Some(BranchRow::Branch { index, .. }) => self.pick_branch(index),
             Some(BranchRow::Create(name)) => self.create_branch_from_picker(name, None),
-            _ => {}
+            Some(BranchRow::Revision(_)) | Some(BranchRow::All) | None => {}
         }
     }
 

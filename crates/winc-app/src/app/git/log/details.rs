@@ -720,8 +720,17 @@ impl App {
         self.request_redraw();
     }
 
-    /// 新开日志标签时收起「查找文件」、清掉键入的文字。
-    pub(super) fn reset_log_find_files(&mut self) {
+    /// 点了「一个文件也不剩」那一行：清掉键入的文字，文件列表恢复成全部文件（搜索框还开着）。
+    pub(super) fn clear_log_file_filter(&mut self) {
+        if self.git.log.file_filter.text().is_empty() {
+            return;
+        }
+        self.git.log.file_filter.set_text("");
+        self.log_file_filter_changed();
+    }
+
+    /// 新开日志标签或切换仓库时收起「查找文件」、清掉键入的文字。
+    pub(in crate::app) fn reset_log_find_files(&mut self) {
         self.git.log.find_files = false;
         self.git.log.file_filter.set_text("");
         self.git.log.rows_cache.get_mut().take();

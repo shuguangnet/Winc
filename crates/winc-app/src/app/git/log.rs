@@ -165,6 +165,8 @@ pub enum LogTarget {
     FindFiles,
     /// 详情里「查找文件」的搜索框：键入文字按路径筛选改动的文件。
     FileFilter,
+    /// 详情里筛选后一个文件也不剩时的那一行：点击清掉键入的文字。
+    ClearFileFilter,
     BranchesToggle,
     /// 显示、隐藏提交详情栏的按钮：详情并排显示时在右侧标题栏，否则在列表标题栏最右边。
     DetailsToggle,
@@ -1030,6 +1032,7 @@ impl App {
             LogTarget::CommitInfoDivider => {}
             LogTarget::FindFiles => self.toggle_log_find_files(),
             LogTarget::FileFilter => self.press_log_file_filter(),
+            LogTarget::ClearFileFilter => self.clear_log_file_filter(),
             // 拖动由 `mouse.rs` 开始处理。
             LogTarget::AuthorEdge | LogTarget::RefsEdge => {}
             LogTarget::Columns => {

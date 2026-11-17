@@ -5,7 +5,7 @@
 //! 收起时下面的行逐渐露出、收回。放不下的名字在鼠标停留时展开成全名。
 //!
 //! 标题行右端的放大镜打开「查找文件」：详情底部的搜索框（[`draw_file_filter`]）按路径筛选
-//! 列出的文件。
+//! 列出的文件；一个文件也不剩时写一行提示，点它清掉键入的文字。
 
 use super::*;
 use std::borrow::Cow;
@@ -65,6 +65,25 @@ pub(super) fn draw_files(
         hits.push((rect.intersect(area), LogTarget::FindFiles));
     }
     y += 26.0;
+
+    // 「查找文件」把文件全筛掉了：在标题下面写一行，点它清掉键入的文字。
+    if rows.is_empty() && !files.is_empty() {
+        let row = Rect::new(x, y, width, 24.0);
+        if app.pointer.hover == Hover::Log(LogTarget::ClearFileFilter) {
+            frame.rounded(row, p.hover, RADIUS_ROW);
+        }
+        ui_text_small(
+            frame,
+            app,
+            x,
+            row,
+            t!("git-log-files-no-match"),
+            p.text_dim,
+            area,
+        );
+        hits.push((row.intersect(area), LogTarget::ClearFileFilter));
+        return row.bottom();
+    }
 
     let hover = match app.pointer.hover {
         Hover::Log(LogTarget::FilesDir(n)) => Some(FileHit::Dir(n)),

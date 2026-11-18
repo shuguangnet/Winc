@@ -180,6 +180,7 @@ impl App {
                 self.latex_saved(id);
                 self.lsp_saved(id);
                 self.code_document_saved(id, revision, text.as_ref());
+                self.record_local_history(id);
                 self.run_file_saved(id);
                 self.send_breakpoints(id);
                 self.exclude_file_saved(id);

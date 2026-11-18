@@ -267,6 +267,7 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::GraphHideFiles => t!("menu-graph-hide-files"),
         MenuCommand::LogShowRefs => t!("menu-log-show-refs"),
         MenuCommand::LogShowInLog => t!("menu-log-show-in-log"),
+        MenuCommand::LocalHistory => t!("menu-editor-history"),
         MenuCommand::LogCopyMessage => t!("menu-log-copy-message"),
         MenuCommand::LogCopyPatch => t!("menu-log-copy-patch"),
         MenuCommand::LogOpenInBrowser => t!("git-open-in-browser"),

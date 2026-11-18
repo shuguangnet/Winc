@@ -653,6 +653,7 @@ pub fn editor_menu(
         Item(AddBookmark, !bookmarked),
         Item(RemoveBookmark, bookmarked),
         Item(ListBookmarks, true),
+        Item(LocalHistory, true),
         Separator,
         Item(Format, formattable),
     ]);

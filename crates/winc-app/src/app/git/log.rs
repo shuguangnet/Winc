@@ -308,7 +308,7 @@ pub(crate) fn history_title(path: &Path) -> String {
 }
 
 /// 后台返回的结果。
-pub(super) enum Loaded {
+pub(in crate::app) enum Loaded {
     /// 多仓库日志中未激活的仓库所提供的分支和标签。
     RepositoryRefs {
         root: PathBuf,
@@ -328,7 +328,7 @@ pub(super) enum Loaded {
     },
     /// 提交视图底部提交图的一批提交（[`super::graph`]）。
     Graph {
-        /// 发出请求时提交图的版本号；不一致时结果已过时。
+        /// 发出请求时的版本号；不一致时结果已过时。
         generation: u64,
         result: Result<Vec<Commit>, String>,
     },
@@ -547,7 +547,7 @@ pub(crate) struct LogRefsPopover {
 
 /// 日志标签的状态：与后台之间的通道和点击区域；标签的数据存放在 `Document::log` 中。
 pub(crate) struct LogState {
-    pub(super) results: (Sender<Loaded>, Receiver<Loaded>),
+    pub(in crate::app) results: (Sender<Loaded>, Receiver<Loaded>),
     /// 列表标题栏的筛选输入框（按说明或提交号查找）。
     ///
     /// 所有日志标签共用一个输入框，切换标签时换为该标签的筛选文字。

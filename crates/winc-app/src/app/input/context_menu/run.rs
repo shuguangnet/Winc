@@ -1322,6 +1322,7 @@ impl App {
         match command {
             MenuCommand::ToggleBlame => self.toggle_blame(),
             MenuCommand::MergeBlame(part) => self.toggle_merge_blame(part),
+            MenuCommand::LocalHistory => self.list_local_history(),
             MenuCommand::GitAction(action) => {
                 self.run_action(action);
             }

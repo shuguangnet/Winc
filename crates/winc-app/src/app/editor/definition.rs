@@ -87,6 +87,8 @@ pub enum PlacesKind {
     JumpHistory,
     /// 在文件中查找的各处匹配。
     Search,
+    /// 一个文件的本地历史（各次保存的快照）。
+    LocalHistory,
 }
 
 impl PlacesKind {
@@ -103,6 +105,7 @@ impl PlacesKind {
             PlacesKind::Bookmarks => t!("editor-places-bookmarks"),
             PlacesKind::JumpHistory => t!("editor-places-jump-history"),
             PlacesKind::Search => t!("workspace-search-dock-tab"),
+            PlacesKind::LocalHistory => t!("editor-places-history"),
         }
     }
 
@@ -120,6 +123,7 @@ impl PlacesKind {
                 t!("editor-places-location-count", count = n)
             }
             PlacesKind::Search => t!("editor-places-search-count", count = n),
+            PlacesKind::LocalHistory => t!("editor-places-history-count", count = n),
         }
     }
 }
@@ -913,6 +917,7 @@ impl App {
         self.finish_name_input();
         self.overlays.picker.places_out = None;
         self.overlays.picker.preview = Default::default();
+        self.overlays.picker.history_files = None;
         self.jumps.name_hint = None;
         self.overlays.picker.places_wheel = 0.0;
         self.overlays.picker.places_in = self.clock(POPUP_IN);
@@ -979,6 +984,21 @@ impl App {
             return;
         };
         let place = places.items.swap_remove(i);
+        // 历史快照不跳转：打开它与当前内容的差异（快照文件在浮窗构建时一并记下）。
+        if places.kind == PlacesKind::LocalHistory {
+            let snapshot = self
+                .overlays
+                .picker
+                .history_files
+                .take_if(|files| i < files.len())
+                .and_then(|files| files.get(i).cloned());
+            self.close_picker();
+            if let Some(snapshot) = snapshot {
+                let time = place.relative.clone();
+                self.open_history_snapshot(snapshot, place.path, time);
+            }
+            return;
+        }
         // 书签列表中排在最前的是打开浮窗时的当前文档。
         let first = self.overlays.picker.doc;
         // 列表已经取走，关闭面板时不保留淡出的影子：选中一项后就跳转过去，视图已经换了位置，

@@ -247,6 +247,8 @@ pub struct Config {
     pub highlight_active_bracket_pair: Option<bool>,
     /// 旧版彩虹括号开关；与 `bracket_pair_colorization` 任一关闭时都停止括号着色。
     pub colorize_brackets: Option<bool>,
+    /// 每次保存把内容快照到本地历史（可在编辑区菜单里浏览），默认为是。
+    pub local_history: Option<bool>,
     /// 差异单栏显示：新旧内容上下排列，默认为否（左右并排）。
     pub diff_inline: Option<bool>,
     /// 并排的差异在每处改动较短的一侧留空，使未更改的行左右始终在同一排，默认为否（只在视口中线

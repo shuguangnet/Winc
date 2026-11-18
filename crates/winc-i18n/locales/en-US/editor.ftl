@@ -180,6 +180,15 @@ editor-places-usages = Usages
 editor-places-bookmarks = Bookmarks
 editor-places-jump-history = Jump History
 editor-jump-history-none = No jump history
+editor-places-history = Local History
+editor-places-history-count = { $count ->
+        [one] { $count } save point
+       *[other] { $count } save points
+    }
+editor-history-none = No local history for this file yet
+editor-history-side = Snapshot of { $time }
+editor-history-tab-title = Local History “{ $name }”
+editor-history-read-failed = Failed to read the history entry: { $error }
 
 ## Diff view.
 

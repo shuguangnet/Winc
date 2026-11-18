@@ -22,6 +22,7 @@ pub(super) mod hint;
 mod html_copy;
 pub(crate) mod http;
 pub(crate) mod links;
+pub(super) mod history;
 pub(super) mod navigation;
 pub(super) mod paste;
 pub(super) mod scrollbar;

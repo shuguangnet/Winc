@@ -209,6 +209,7 @@ menu-git-ignore-folder = Containing Folder
 menu-git-roll-back-change = Roll Back This Change
 menu-git-file-history = Show File History
 menu-git-blame = Blame
+menu-editor-history = Local History…
 menu-git-stash = Stash Changes…
 menu-log-checkout = Check Out Commit
 menu-log-new-worktree = Check Out This Commit in New Worktree

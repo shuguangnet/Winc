@@ -190,8 +190,10 @@ fn draw_side(
             if let Some(doc) = source_doc {
                 app.overlay_highlight_line(doc, line, 0, chars.len(), &mut tokens, &mut merged);
             }
+            let mut depth = 0;
             draw_glyphs(
-                app, frame, &chars, &tokens, origin_x, baseline, tab_width, pane.text,
+                app, frame, &chars, &tokens, origin_x, baseline, tab_width, pane.text, &mut depth,
+                false,
             );
         },
     );

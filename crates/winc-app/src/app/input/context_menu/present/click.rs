@@ -126,8 +126,8 @@ impl App {
             MenuTarget::SearchDock(index)
         } else if let Some(value) = self.debug_variable_at(x, y) {
             MenuTarget::DebugVariable(value)
-        } else if let Some(i) = self.stash_context_target(x, y) {
-            MenuTarget::StashRow(i)
+        } else if let Some(target) = self.stash_context_target(x, y) {
+            target
         } else if let Some(oid) = self.history_context_target(x, y) {
             MenuTarget::HistoryCommit(oid)
         } else if let Some(root) = self.commit_repository_target(x, y) {

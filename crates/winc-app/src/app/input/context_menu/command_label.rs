@@ -362,6 +362,8 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         },
         MenuCommand::GitStashOp(op, _) => op.label(),
         MenuCommand::GitDropAllStashes => t!("git-stash-drop-all"),
+        MenuCommand::GitStashTakeFile(true) => t!("menu-git-stash-take-deletion"),
+        MenuCommand::GitStashTakeFile(false) => t!("menu-git-stash-take-file"),
         MenuCommand::LogSince(0) => t!("menu-log-all-dates"),
         MenuCommand::LogColumn(column) => column.label(),
         MenuCommand::LogFirstParent => t!("git-log-first-parent"),

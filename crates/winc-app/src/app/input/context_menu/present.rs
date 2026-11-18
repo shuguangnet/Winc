@@ -886,6 +886,10 @@ impl App {
             MenuTarget::StashRow(i) => {
                 crate::app::git::branch::stash_ops(*i, self.git.branch.running.is_some())
             }
+            MenuTarget::StashFile { deleted, .. } => crate::app::git::branch::stash_file_menu(
+                *deleted,
+                self.git.branch.running.is_some(),
+            ),
             MenuTarget::CommitButton => self.commit_button_menu(),
             MenuTarget::LastCommit => self.last_commit_menu(),
             MenuTarget::SearchTools => {

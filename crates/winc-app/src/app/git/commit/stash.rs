@@ -189,6 +189,63 @@ impl App {
             let _ = sender.send(Outcome::PeekFiles(request, stash.oid, stash.name, files));
         });
     }
+
+    /// 储藏一组下面列出的一个文件的菜单里选了「只取这个文件」：先确认（会盖掉工作区里这个文件
+    /// 尚未提交的改动），确认以后把它从储藏里取到工作区。
+    pub(in crate::app) fn confirm_take_stash_file(
+        &mut self,
+        path: PathBuf,
+        from: String,
+        deleted: bool,
+    ) {
+        let name = winc_editor::display_name(&path).into_owned();
+        let message = if deleted {
+            t!("git-stash-take-deletion-confirm", name = name.as_str())
+        } else {
+            t!("git-stash-take-file-confirm", name = name.as_str())
+        };
+        if self.window.handle.is_some() {
+            let (detail, button) = if deleted {
+                (
+                    t!("git-stash-take-deletion-confirm-detail"),
+                    t!("git-stash-take-deletion-confirm-button"),
+                )
+            } else {
+                (
+                    t!("git-stash-take-file-confirm-detail"),
+                    t!("git-stash-take-file-confirm-button"),
+                )
+            };
+            self.show_confirm(&message, detail, button, move |ok| {
+                ok.then(|| UserEvent::GitTakeFile(from.clone(), path.clone(), deleted))
+            });
+            return;
+        }
+        // 没有窗口（测试中）时直接取出。
+        self.take_stash_file(from, path, deleted);
+    }
+
+    /// 把储藏里的 `path` 取到工作区和暂存区（`deleted` 时是把它从两处一并删掉），完成后重新读取
+    /// 状态。储藏本身不变，其余的文件也不动。
+    pub(in crate::app) fn take_stash_file(&mut self, from: String, path: PathBuf, deleted: bool) {
+        let name = winc_editor::display_name(&path).into_owned();
+        let what = t!("git-op-stash-take-file", name = name.as_str());
+        self.git_operate(what, move |git, root| {
+            git.take_file(root, &from, &path, deleted)
+        });
+    }
+
+    /// 储藏一组里第 `at` 个文件的菜单目标：路径、取它用的版本，以及它在储藏里是不是被删掉了。
+    pub(super) fn stash_file_target(&self, at: usize) -> Option<MenuTarget> {
+        let view = self.listed_peek()?;
+        let (file, _, from) = view.files.get(at)?;
+        Some(MenuTarget::StashFile {
+            at,
+            path: file.path.clone(),
+            from: from.clone(),
+            deleted: file.change == winc_editor::git::Change::Deleted,
+        })
+    }
 }
 
 /// 储藏 `stash` 改动的文件，连同比较的两个版本。

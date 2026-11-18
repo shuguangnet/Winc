@@ -71,15 +71,17 @@ impl App {
         Some(index)
     }
 
-    /// 右键点在提交视图里的一条储藏上：返回它是第几条储藏。
-    pub(super) fn stash_context_target(&self, x: f32, y: f32) -> Option<usize> {
+    /// 右键点在提交视图的储藏一组里：点在一条储藏上时是它的菜单，点在它下面列出的一个文件上时是
+    /// 那个文件的菜单。
+    pub(super) fn stash_context_target(&self, x: f32, y: f32) -> Option<MenuTarget> {
         if !self.commit_shown() || self.git.commit.hits_generation != self.git.generation {
             return None;
         }
         match hit(&self.hits.commit, x, y)? {
             CommitTarget::Stash(i) | CommitTarget::StashApply(i) | CommitTarget::StashMenu(i) => {
-                Some(i)
+                Some(MenuTarget::StashRow(i))
             }
+            CommitTarget::StashFile(at) => self.stash_file_target(at),
             _ => None,
         }
     }

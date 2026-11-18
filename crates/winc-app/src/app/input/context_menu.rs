@@ -814,6 +814,8 @@ pub enum MenuCommand {
     GitStashOp(crate::app::git::branch::StashOp, usize),
     /// 删除列表中的全部储藏。
     GitDropAllStashes,
+    /// 储藏下面列出的一个文件：只取它（`true` 表示储藏里删掉了它，取出就是把工作区里的它删掉）。
+    GitStashTakeFile(bool),
     /// 提交视图的「⋯」里的一条 Git 命令：与命令面板中的同名命令相同，标题去掉前面的「Git：」。
     GitAction(Action),
     /// 提交视图的「⋯」：提交，与提交按钮相同。

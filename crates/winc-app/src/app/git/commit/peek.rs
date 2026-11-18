@@ -114,7 +114,7 @@ impl App {
     }
 
     /// 在预览标签里打开正在查看的储藏或提交的第 `at` 个文件。
-    pub(super) fn open_peek_file(&mut self, at: usize) {
+    pub(in crate::app) fn open_peek_file(&mut self, at: usize) {
         let Some(view) = self.git.commit.peek.as_mut() else {
             return;
         };

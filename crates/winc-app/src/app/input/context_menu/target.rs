@@ -261,6 +261,14 @@ pub enum MenuTarget {
     StashRow(usize),
     /// 提交视图里储藏太多时「还有 N 条」弹出的菜单：每条储藏一个子菜单。
     StashList,
+    /// 提交视图里正在查看的储藏下面列出的一个文件：它在那段储藏里的序号、路径、取它用的版本，
+    /// 以及储藏里是否删掉了它。
+    StashFile {
+        at: usize,
+        path: PathBuf,
+        from: String,
+        deleted: bool,
+    },
     /// 状态栏的位置菜单：弹出时的各个位置，菜单项按下标对应。
     StatusPlaces(Vec<Place>),
     /// 状态栏远程按钮的转发菜单：打开的目录所在的主机，弹出时的各个转发，以及没能恢复的转发，
@@ -344,6 +352,7 @@ impl MenuTarget {
                 | Self::RebaseAction(_)
                 | Self::StashRow(_)
                 | Self::StashList
+                | Self::StashFile { .. }
                 | Self::StatusPlaces(_)
                 | Self::LogCommit(_)
                 | Self::LogCommits(_)

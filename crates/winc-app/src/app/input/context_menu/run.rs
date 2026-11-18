@@ -168,6 +168,8 @@ impl App {
                     self.run_log_file_command(command, i, path);
                 }
             }
+            MenuTarget::GraphCommit(oid) => self.run_graph_commit_command(command, &oid),
+            MenuTarget::GraphFile(oid, path) => self.run_graph_file_command(command, &oid, path),
             MenuTarget::SearchResult(path, m) => self.run_search_result_command(command, path, m),
             MenuTarget::SearchDock(_) => self.run_docked_search_command(command),
             // 分支、储藏的下标按弹出菜单时的列表解释：菜单打开期间状态刷新后，

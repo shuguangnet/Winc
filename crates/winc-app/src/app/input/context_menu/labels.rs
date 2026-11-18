@@ -500,7 +500,7 @@ impl App {
         }
     }
 
-    /// 日志或提交历史里提交菜单的文字：有本地分支指向该提交时「签出「dev」」；拣选写明拣到
+    /// 日志、提交历史或提交图里提交菜单的文字：有本地分支指向该提交时「签出「dev」」；拣选写明拣到
     /// 哪个分支。
     fn log_commit_label(&self, command: MenuCommand) -> MenuLabel {
         let Some(ContextMenu { target, .. }) = &self.overlays.context_menu else {
@@ -512,7 +512,7 @@ impl App {
             return MenuLabel::plain(&t!("menu-log-cherry-pick-onto", branch = branch));
         }
         let (oid, in_log) = match target {
-            MenuTarget::LogCommit(oid) => (oid, true),
+            MenuTarget::LogCommit(oid) | MenuTarget::GraphCommit(oid) => (oid, true),
             MenuTarget::HistoryCommit(oid) => (oid, false),
             _ => return MenuLabel::plain(command.label()),
         };
@@ -529,7 +529,7 @@ impl App {
                     Some(b) => (t!("menu-log-new-worktree-branch", branch = &b.name), b.name),
                     None => (
                         command.label().to_owned(),
-                        crate::app::git::log::short(oid).into(),
+                        crate::app::git::log::short(&oid).into(),
                     ),
                 };
                 MenuLabel {

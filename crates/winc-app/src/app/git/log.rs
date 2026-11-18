@@ -28,9 +28,8 @@ mod tree;
 
 use arrive::LOG_SEEK_LIMIT;
 pub(in crate::app) use arrive::SeekGoal;
-use file_diff::local_diff;
 pub(in crate::app) use file_diff::{
-    Prepared, commit_diff, commit_diffs, prepare_log_file, revision_text, worktree_text,
+    Prepared, commit_diff, commit_diffs, local_diff, prepare_log_file, revision_text, worktree_text,
 };
 pub(crate) use frame::LogFrame;
 pub(crate) use tree::FILES_TITLE;
@@ -391,6 +390,14 @@ pub(super) enum Loaded {
         /// 对比的基准（分支、远程分支或标签）。
         base: String,
         result: Result<Divergence, String>,
+    },
+    /// 提交图里展开的提交改动的文件（[`super::graph`]）。
+    GraphFiles {
+        /// 发出请求时的版本号；不一致时结果已过时。
+        generation: u64,
+        /// 展开的提交号；展开的行已经换了时结果直接丢弃。
+        oid: String,
+        result: Result<Vec<CommitFile>, String>,
     },
     /// 一个文件在某个版本里与工作区里的并排差异，打开为新标签。
     LocalDiff {

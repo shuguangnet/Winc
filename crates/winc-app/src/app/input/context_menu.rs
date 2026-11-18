@@ -800,6 +800,16 @@ pub enum MenuCommand {
     LogCompareWorktree,
     /// 日志里的提交：与输入的提交号、分支或标签比较。
     LogCompareRevision,
+    /// 日志：转到提交号、分支或标签。
+    LogGoTo,
+    /// 日志里的提交：与输入的提交号、分支或标签比较。
+    LogCompareRevision,
+    /// 提交图里的提交：在 Git 日志标签里查看。
+    GraphShowInLog,
+    /// 提交图里的提交：就地展开它改动的文件。
+    GraphOpenFiles,
+    /// 提交图里的提交：收起展开的文件列表。
+    GraphHideFiles,
     /// 日志里的提交：在弹窗中展示全部引用（分支与标签）。
     LogShowRefs,
     /// 提交历史里的提交：在日志中选中它。

@@ -1209,6 +1209,51 @@ impl App {
                 };
                 log_commit_menu(actions, &branch, branches, &tags)
             }
+            MenuTarget::GraphCommit(oid) => {
+                let commit = self.graph_commit(oid);
+                let tags: Vec<&str> = (commit.iter().flat_map(|c| &c.refs))
+                    .filter_map(crate::app::git::log::menus::tag_name)
+                    .collect();
+                let (held, stale) = (self.git.held_branches(), self.git.stale_branches());
+                let all = &self.git.branches;
+                let web = self.web_repo(None).is_some();
+                let branches = (commit.iter().flat_map(|c| &c.refs))
+                    .filter_map(|r| match r {
+                        Ref::Head(name) | Ref::Branch(name) => {
+                            all.iter().position(|b| !b.remote && b.name == *name)
+                        }
+                        Ref::Remote(name) => all.iter().position(|b| b.remote && b.name == *name),
+                        _ => None,
+                    })
+                    .map(|i| {
+                        let running = self.git.branch.running.is_some();
+                        let ops = crate::app::git::branch::branch_ops(
+                            i,
+                            all,
+                            &held,
+                            &stale,
+                            running,
+                            !self.git.remotes.is_empty(),
+                            web,
+                        );
+                        (all[i].name.clone(), ops)
+                    })
+                    .collect();
+                let mut actions = self.log_commit_actions(oid, true);
+                actions.parent = commit.as_ref().is_some_and(|c| !c.parents.is_empty());
+                let expanded = self.git.graph.expanded.as_deref() == Some(oid.as_str());
+                graph_commit_menu(
+                    expanded,
+                    log_commit_menu(actions, &self.current_branch_label(), branches, &tags),
+                )
+            }
+            MenuTarget::GraphFile(_, path) => log_file_menu(
+                self.may_exist(path),
+                self.relative_path(path).is_some(),
+                self.can_reveal_file(path),
+                true,
+                false,
+            ),
             MenuTarget::LogColumns => self.log_columns_menu(),
             MenuTarget::LogDate => Self::log_date_menu(),
             // 目录菜单不经过这里（`App::open_crumb_menu`）。
@@ -1234,6 +1279,7 @@ impl App {
             MenuTarget::Tab(id) => self.document_file_target(*id),
             MenuTarget::CommitFile(_, paths) => paths.first().map(PathBuf::as_path),
             MenuTarget::LogFile(_, path) | MenuTarget::Repository(path) => Some(path.as_path()),
+            MenuTarget::GraphFile(_, path) => Some(path.as_path()),
             _ => None,
         };
         let mut entries = match place {

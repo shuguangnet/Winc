@@ -130,6 +130,10 @@ impl App {
             target
         } else if let Some(oid) = self.history_context_target(x, y) {
             MenuTarget::HistoryCommit(oid)
+        } else if let Some(oid) = self.graph_context_target(x, y) {
+            MenuTarget::GraphCommit(oid)
+        } else if let Some((oid, path)) = self.graph_file_context_target(x, y) {
+            MenuTarget::GraphFile(oid, path)
         } else if let Some(root) = self.commit_repository_target(x, y) {
             MenuTarget::Repository(root)
         } else if let Some((root, group)) = self.commit_group_target(x, y) {

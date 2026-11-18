@@ -326,8 +326,9 @@ impl App {
         if !in_log {
             return self.history_commit(oid).map(|(commit, _)| commit);
         }
-        let view = self.log_view()?;
-        view.commits.get(view.commit_row(oid)?).cloned()
+        self.log_view()
+            .and_then(|view| view.commits.get(view.commit_row(oid)?).cloned())
+            .or_else(|| self.graph_commit(oid))
     }
 
     /// 当前分支名；分离的 `HEAD` 时是「HEAD」。

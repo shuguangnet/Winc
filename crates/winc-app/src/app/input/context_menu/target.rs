@@ -288,6 +288,10 @@ pub enum MenuTarget {
     LogCommits(Vec<String>),
     /// 提交视图中提交历史里的一个提交（完整的提交号）。
     HistoryCommit(String),
+    /// 提交视图底部提交图里的一个提交（完整的提交号）：右键弹出提交的菜单。
+    GraphCommit(String),
+    /// 提交图里展开的改动文件之一：完整的提交号和文件的路径，右键弹出文件的菜单。
+    GraphFile(String, PathBuf),
     /// 提交说明或追溯卡片中的网址链接 / 文本（右键打开链接、复制链接、复制文字）。
     CommitText {
         link: Option<String>,
@@ -357,6 +361,8 @@ impl MenuTarget {
                 | Self::LogCommit(_)
                 | Self::LogCommits(_)
                 | Self::HistoryCommit(_)
+                | Self::GraphCommit(_)
+                | Self::GraphFile(..)
                 | Self::LogFile(..)
         )
     }

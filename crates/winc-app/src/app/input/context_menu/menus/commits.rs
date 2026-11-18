@@ -147,6 +147,28 @@ pub fn log_commit_menu(
     menu
 }
 
+/// 提交视图底部提交图里一个提交的右键菜单：先列在日志中查看、展开或收起改动文件，
+/// 其余与日志里的提交菜单相同。
+pub fn graph_commit_menu(expanded: bool, mut commit: Vec<MenuEntry>) -> Vec<MenuEntry> {
+    use MenuCommand::*;
+    use MenuEntry::{Item, Separator};
+
+    let mut menu = vec![
+        Item(GraphShowInLog, true),
+        Item(
+            if expanded {
+                GraphHideFiles
+            } else {
+                GraphOpenFiles
+            },
+            true,
+        ),
+        Separator,
+    ];
+    menu.append(&mut commit);
+    menu
+}
+
 /// 提交菜单中直接列出的分支子菜单最多几个，多了收进「分支」子菜单。
 pub const BRANCH_SUBMENUS: usize = 2;
 /// 提交菜单中直接列出的标签子菜单最多几个，多了收进「标签」子菜单。

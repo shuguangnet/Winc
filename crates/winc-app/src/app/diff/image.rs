@@ -40,6 +40,7 @@ pub(super) fn parts(
         panes: [pane(left), pane(right)],
         ribbon,
         split_free: 0.0,
+        bars: [none; 2],
         checks: none,
         line_checks: [none; 2],
         revert_x: body.x,

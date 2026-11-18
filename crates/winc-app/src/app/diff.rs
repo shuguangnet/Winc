@@ -77,6 +77,8 @@ const DIFF_SPLIT_NUMBER_GAP: f32 = 2.0;
 const DIFF_LINE_CHECK: f32 = 14.0;
 /// 两侧行号之间连接改动的连接带宽度（逻辑像素）。
 const DIFF_RIBBON: f32 = 18.0;
+/// 每侧外缘的改动色条宽度（逻辑像素）：这段改动在这一侧是红还是绿，靠它一眼看出来。
+const DIFF_BAR: f32 = 3.0;
 /// 单栏时行号左右各留的空白（逻辑像素）。
 const DIFF_GUTTER_PAD: f32 = 10.0;
 
@@ -326,10 +328,10 @@ struct DiffSpot {
 
 /// 差异的一侧在屏幕上的位置。
 ///
-/// 左侧为文字在左、行号在右，右侧为行号在左、文字在右，两侧的行号都紧邻中间的连接带。
+/// 两侧的排列相同：改动色条、行号、文字依次从左到右，行号紧挨文字，改动色条在每侧的外缘。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DiffPane {
-    /// 该侧的整体区域（文字与行号，左侧还包括「»」列）。
+    /// 该侧的整体区域：改动色条、行号与文字。
     pub rect: Rect,
     /// 行号栏。
     pub gutter: Rect,
@@ -357,10 +359,12 @@ pub(crate) struct DiffParts {
     pub body: Rect,
     /// 左侧（修改前）和右侧（修改后）。
     pub panes: [DiffPane; 2],
-    /// 两侧行号之间连接改动的连接带。
+    /// 两侧之间那道缝：竖直分隔线，以及「»」和改动勾选框。
     pub ribbon: Rect,
     /// 并排时两侧文字区可分配的总宽度（逻辑像素）。
     split_free: f32,
+    /// 两侧外缘的改动色条：这段改动在这一侧的颜色。
+    pub bars: [Rect; 2],
     /// 右侧行号右边放置改动勾选框的列。
     pub checks: Rect,
     /// 两侧放置行勾选框的列：并排时位于行号栏靠连接带的一侧，单栏时均为加减号列。
@@ -1161,6 +1165,7 @@ pub(crate) const DIFF_HSCROLL: [(ScrollArea, Scrollbar); 2] = [
         Scrollbar::DiffRightHorizontal,
     ),
 ];
+
 
 /// 差异视图的界面状态：切换、定位时的过渡，以及后台的重新比较。
 #[derive(Default)]

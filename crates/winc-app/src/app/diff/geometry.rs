@@ -252,6 +252,7 @@ pub(crate) fn diff_parts(area: Rect, view: &DiffView, layout: DiffLayout) -> Dif
             ],
             ribbon: column(lines.right(), 0.0),
             split_free: 0.0,
+            bars: [column(editor.x, 0.0), column(editor.x, 0.0)],
             checks,
             line_checks: [lines, lines],
             revert_x: arrows.x + arrows.w / 2.0,
@@ -284,12 +285,18 @@ pub(crate) fn diff_parts(area: Rect, view: &DiffView, layout: DiffLayout) -> Dif
     let checks_w = outer(right_buttons);
     // 开启逐行追溯时，在该侧行号栏和连接带之间留出一栏。
     let blame_w = view.blamed.map(|on| if on { DIFF_BLAME_W } else { 0.0 });
-    let middle =
-        arrows_w + 2.0 * gutter_w + DIFF_RIBBON + checks_w + blame_w[LEFT] + blame_w[RIGHT];
+    let middle = 2.0 * DIFF_BAR
+        + arrows_w
+        + 2.0 * gutter_w
+        + DIFF_RIBBON
+        + checks_w
+        + blame_w[LEFT]
+        + blame_w[RIGHT];
     let free = (editor.w - middle).max(0.0);
     let left_w = split::left_width(free, share);
 
-    let left_text = column(editor.x, left_w);
+    let left_bar = column(editor.x, DIFF_BAR);
+    let left_text = column(left_bar.right(), left_w);
     let arrows = column(left_text.right(), arrows_w);
     let left_gutter = column(arrows.right(), gutter_w);
     let left_blame = column(left_gutter.right(), blame_w[LEFT]);
@@ -297,7 +304,8 @@ pub(crate) fn diff_parts(area: Rect, view: &DiffView, layout: DiffLayout) -> Dif
     let right_blame = column(ribbon.right(), blame_w[RIGHT]);
     let right_gutter = column(right_blame.right(), gutter_w);
     let checks = column(right_gutter.right(), checks_w);
-    let right_text = column(checks.right(), (editor.right() - checks.right()).max(0.0));
+    let right_bar = column((editor.right() - DIFF_BAR).max(editor.x), DIFF_BAR);
+    let right_text = column(checks.right(), (right_bar.x - checks.right()).max(0.0));
     DiffParts {
         banner,
         files,
@@ -322,6 +330,7 @@ pub(crate) fn diff_parts(area: Rect, view: &DiffView, layout: DiffLayout) -> Dif
         ],
         ribbon,
         split_free: free,
+        bars: [left_bar, right_bar],
         checks,
         line_checks: [
             column(left_gutter.right() - line_w, line_w),

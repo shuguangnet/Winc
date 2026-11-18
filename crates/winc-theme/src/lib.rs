@@ -433,7 +433,7 @@ struct Tokens {
     /// Git 状态：修改、新增、删除、冲突、未跟踪。
     ///
     /// 文件名、行号栏标记、差异的底色都从这里来，同一种改动在哪里都是同一个颜色；差异里的删除
-    /// 正文默认用中性灰（见 [`DELETED_DARK`]），可通过 `diff` 单独覆盖。
+    /// 正文默认用红色（见 [`DELETED_DARK`]），可通过 `diff` 单独覆盖。
     git: [Color; 5],
     /// 差异视图的自定义基准色：修改、新增、删除；为 `None` 时沿用默认推导。
     diff: [Option<Color>; 3],
@@ -483,10 +483,10 @@ fn opaque(color: Color, background: Color) -> Color {
 ///
 /// 四档比例依次用于行、行内改动的字、边线和行号栏标记；深色主题叠得浓一些，否则在深色底上
 /// 看不出来。比例取自调参，按两种配色下改动可见程度相当校准。
-/// 深色主题下差异里删除的颜色：比编辑区底色亮、不带色相的灰。
-const DELETED_DARK: Color = palettes::hex(0x9DA1A8);
-/// 浅色主题下差异里删除的颜色：比编辑区底色暗、不带色相的灰。
-const DELETED_LIGHT: Color = palettes::hex(0x70737D);
+/// 深色主题下差异里删除的颜色：红。删除与新增用红绿对照，和大多数编辑器的差异视图一致。
+const DELETED_DARK: Color = palettes::hex(0xE06C75);
+/// 浅色主题下差异里删除的颜色：红。
+const DELETED_LIGHT: Color = palettes::hex(0xD1483F);
 
 const fn shade(mark: Color, card: Color, dark: bool) -> DiffShade {
     let t = if dark {
@@ -695,9 +695,8 @@ impl Palette {
                 t.card,
                 dark,
             ),
-            // 未单独配置 `colors.diff.deleted` 时，差异正文保持中性灰（红色留给合并冲突），
-            // 而滚动条/行号栏的小标记使用柔和的 `git.deleted` 混色，避免深色主题下灰色短块
-            // 混入滚动条滑块难以辨认。
+            // 未单独配置 `colors.diff.deleted` 时，差异正文用红色，与新增的绿色对照；
+            // 滚动条/行号栏的小标记使用柔和的 `git.deleted` 混色。
             diff_deleted: match t.diff[2] {
                 Some(deleted) => shade(deleted, t.card, dark),
                 None => {

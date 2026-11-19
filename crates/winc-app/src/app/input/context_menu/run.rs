@@ -468,6 +468,11 @@ impl App {
                     self.set_named_theme(dark, i);
                 }
             }
+                    self.set_named_theme(dark, i);
+                }
+                MenuCommand::SetThemeId { dark, id } => self.set_named_theme_id(dark, id),
+                _ => {}
+            },
             MenuTarget::Locale => {
                 if let MenuCommand::Locale(i) = command
                     && let Some((choice, _)) = self.locale_choices().into_iter().nth(i)

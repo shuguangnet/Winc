@@ -20,6 +20,7 @@ use winc_syntax::{Language, Token};
 
 use super::*;
 use crate::app::lsp::LspSource;
+use crate::app::editor::rename::merge_rename_matches;
 use winc_layout::SidebarView;
 
 /// 后台查找的位置。源文档、标签或所在窗格发生变化时，旧结果不再适用。
@@ -182,21 +183,26 @@ const DEPENDENCY_HINT_DELAY: Duration = Duration::from_millis(300);
 /// 命中（`filtering`）。
 pub struct DefinitionSearch {
     /// 后台的项目搜索。
-    engine: ProjectSearch,
+    pub(in crate::app) engine: ProjectSearch,
     /// 被查找的名字。
-    name: String,
+    pub(in crate::app) name: String,
     /// 判断命中是否算数（注释、字符串、无关语言、其他同名定义）。
-    filter: Arc<Filter>,
+    pub(in crate::app) filter: Arc<Filter>,
     /// 第二阶段：后台线程剔除不算数的命中后送回的结果；为 `None` 时还在第一阶段。
-    filtering: Option<mpsc::Receiver<Vec<FileResult>>>,
+    pub(in crate::app) filtering: Option<mpsc::Receiver<Vec<FileResult>>>,
+    /// 发起查找的文件的语言，用于对结果排序。
+    pub(in crate::app) language: &'static Language,
     /// 发起查找的文件。
     ///
     /// 该文件已查过，结果中排除；与该文件同一目录的结果排在前面。
-    from: PathBuf,
+    pub(in crate::app) from: PathBuf,
     /// 当前文件中的定义是否只有光标所在的这一处。
-    at_caret: bool,
+    pub(in crate::app) at_caret: bool,
     /// 找的是用法而不是定义时，光标所在的那一行（行号从 0 起）：定义本身在这一行，结果中排除。
-    usages_of: Option<usize>,
+    pub(in crate::app) usages_of: Option<usize>,
+    /// 重命名模式： Some(新名字) 时搜索完成后不列出结果，而是把「用法 + 定义」全部替换成
+    /// 新名字。
+    pub(in crate::app) rename_to: Option<String>,
     /// 成员访问的接收者类型名和当前文件中的同名定义；
     /// 不是成员访问或接收者的类型定义在当前文件中时为 `None`。
     ///
@@ -295,7 +301,7 @@ impl App {
     /// 返回光标所在的名字（有选区时为选中的文字）。
     ///
     /// 不是当前语言中的名字时在名字上方提示并返回 `None`。
-    fn name_at_caret(&mut self) -> Option<String> {
+    pub(in crate::app) fn name_at_caret(&mut self) -> Option<String> {
         let doc = self.editor.active()?;
         if !doc.shows_text() {
             return None;
@@ -479,6 +485,7 @@ impl App {
             from,
             at_caret,
             usages_of: None,
+            rename_to: None,
             receiver,
             origin: None,
             scope: None,
@@ -572,6 +579,7 @@ impl App {
             from: doc.path.clone().unwrap_or_default(),
             at_caret: true,
             usages_of: Some(line),
+            rename_to: None,
             receiver: None,
             origin: None,
             scope: None,
@@ -586,7 +594,12 @@ impl App {
     /// 在 `root` 和附加目录下后台开始搜索 `query`，搜索进展由 [`Self::poll_definitions`] 处理。
     ///
     /// 未保存的文档按内存中的内容搜索。
-    fn start_place_search(&mut self, mut search: DefinitionSearch, root: &Path, query: &Query) {
+    pub(in crate::app) fn start_place_search(
+        &mut self,
+        mut search: DefinitionSearch,
+        root: &Path,
+        query: &Query,
+    ) {
         search.engine.set_extra_folders(self.extra_folders());
         let dirty = self.dirty_ropes();
         let proxy = self.link.proxy.clone();
@@ -641,12 +654,28 @@ impl App {
             let dirty: HashMap<PathBuf, Rope> = self.dirty_ropes().into_iter().collect();
             let filter = Arc::clone(&search.filter);
             let usages = search.usages_of.is_some();
+            let rename = search.rename_to.is_some();
             match self.link.proxy.clone() {
-                None => search.engine.results = filter_results(&filter, usages, results, &dirty),
+                None => {
+                    search.engine.results = if rename {
+                        // 重命名：用法与定义都要算数，两轮剔除后按文件合并。
+                        let usage = filter_results(&filter, true, results.clone(), &dirty);
+                        let defs = filter_results(&filter, false, results, &dirty);
+                        merge_rename_matches(usage, defs)
+                    } else {
+                        filter_results(&filter, usages, results, &dirty)
+                    }
+                }
                 Some(proxy) => {
                     let (sender, receiver) = mpsc::channel();
                     std::thread::spawn(move || {
-                        let _ = sender.send(filter_results(&filter, usages, results, &dirty));
+                        let _ = sender.send(if rename {
+                            let usage = filter_results(&filter, true, results.clone(), &dirty);
+                            let defs = filter_results(&filter, false, results, &dirty);
+                            merge_rename_matches(usage, defs)
+                        } else {
+                            filter_results(&filter, usages, results, &dirty)
+                        });
                         let _ = proxy.send_event(UserEvent::Definitions);
                     });
                     search.filtering = Some(receiver);
@@ -662,6 +691,10 @@ impl App {
     fn finish_place_search(&mut self, search: DefinitionSearch) {
         if self.navigation_here() != search.origin {
             return;
+        }
+        // 重命名模式：不列出结果，直接把用法与定义全部替换成新名字。
+        if let Some(new_name) = search.rename_to.clone() {
+            return self.apply_rename(search, new_name);
         }
         // 从差异右侧的文件发起：结果在该文件的文档中处理，见 `App::in_diff_navigation`。
         if self.diff_navigation_doc().is_some() {

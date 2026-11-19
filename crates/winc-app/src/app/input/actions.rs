@@ -149,6 +149,7 @@ impl App {
             GoBack => self.navigate_history(false),
             GoForward => self.navigate_history(true),
             JumpHistory => self.list_jump_history(),
+            RenameSymbol => self.rename_symbol_prompt(),
             Settings => self.open_settings(),
             ExportSettings => self.pick(Pick::ExportSettings),
             OpenConfigFile => self.open_global_config(),

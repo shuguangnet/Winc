@@ -649,6 +649,7 @@ pub fn editor_menu(
         menu.push(Item(FindInFiles, true));
     }
     menu.extend([
+    menu.push(Item(RenameSymbol, true));
         Separator,
         Item(AddBookmark, !bookmarked),
         Item(RemoveBookmark, bookmarked),

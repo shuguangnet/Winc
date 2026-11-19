@@ -65,6 +65,8 @@ pub(crate) enum FormKind {
     AddRepository,
     /// 为指定的最近目录或项目设置别名。
     RenameGroup(PathBuf),
+    /// 重命名符号：`name` 是旧名字，输入框预填。
+    RenameSymbol { name: String },
     /// 交互式变基。
     Rebase(Box<RebaseForm>),
     /// 连接远端主机：主机、端口，见 [`crate::app::remote`]。
@@ -178,6 +180,7 @@ impl FormKind {
                 Some(QuestionView::forward_port(&target.display_name()))
             }
             FormKind::GoToRevision => Some(QuestionView::go_to_revision()),
+            FormKind::RenameSymbol { name } => Some(QuestionView::rename_symbol(name)),
             FormKind::CompareRevision { commit } => Some(QuestionView::compare_revision(commit)),
             FormKind::AddRepository => Some(QuestionView::add_repository()),
             FormKind::RenameGroup(_) => Some(QuestionView::rename_group()),
@@ -662,6 +665,18 @@ impl App {
             FormKind::Connect => self.connect_plan(dialog),
             FormKind::ForwardPort(_) => self.forward_port_plan(dialog),
             FormKind::Transfer(form) => self.transfer_plan(dialog, form),
+            FormKind::RenameSymbol { name } => {
+                let new = dialog.name.text().trim();
+                FormPlan {
+                    problem: None,
+                    confirm: t!("editor-rename-button"),
+                    enabled: !new.is_empty() && new != name,
+                    base: String::new(),
+                    base_enabled: false,
+                    dir: None,
+                    ..FormPlan::default()
+                }
+            }
             FormKind::GoToRevision | FormKind::CompareRevision { .. } => {
                 let revision = dialog.name.text().trim();
                 let problem = invalid_revision(revision);
@@ -985,6 +1000,12 @@ impl App {
             self.compare_log_with_revision(commit, revision);
             return;
         }
+        if let FormKind::RenameSymbol { name } = &dialog.kind {
+            let (old, new) = (name.clone(), dialog.name.text().trim().to_owned());
+            self.close_form_dialog();
+            self.start_rename_symbol(old, new);
+            return;
+        }
         if let FormKind::RenameGroup(folder) = &dialog.kind {
             let (folder, name) = (folder.clone(), dialog.name.text().to_owned());
             self.close_form_dialog();
@@ -1061,6 +1082,7 @@ impl App {
             | FormKind::CompareRevision { .. }
             | FormKind::RenameGroup(_)
             | FormKind::AddRepository
+            | FormKind::RenameSymbol { .. }
             | FormKind::LogPath
             | FormKind::LogAuthor
             | FormKind::LogSince => {}

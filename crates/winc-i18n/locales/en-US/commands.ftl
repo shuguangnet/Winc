@@ -14,6 +14,7 @@ cmd-go-to-related-file = Go to Related File
 cmd-go-to-type-definition = Go to Type Definition
 cmd-open-link = Open Link
 cmd-find-references = Find References
+cmd-rename-symbol = Rename Symbol
 cmd-go-back = Back
 cmd-go-forward = Forward
 cmd-jump-history = Show Jump History

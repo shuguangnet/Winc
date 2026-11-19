@@ -170,7 +170,8 @@ fn draw_card(app: &mut App, frame: &mut Frame<'_>, layout: &DialogLayout) {
         | FormKind::GoToRevision
         | FormKind::CompareRevision { .. }
         | FormKind::RenameGroup(_)
-        | FormKind::AddRepository => {
+        | FormKind::AddRepository
+        | FormKind::RenameSymbol { .. }
         | FormKind::LogPath
         | FormKind::LogAuthor
         | FormKind::LogSince => {

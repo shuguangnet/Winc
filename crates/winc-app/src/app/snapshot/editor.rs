@@ -15,6 +15,7 @@ mod text_drag;
 pub(super) mod format;
 pub(super) mod navigation;
 pub(super) mod paste;
+pub(super) mod rename;
 mod vim;
 
 /// 当前编辑文档的全文。

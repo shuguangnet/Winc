@@ -270,6 +270,7 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::LogShowInLog => t!("menu-log-show-in-log"),
         MenuCommand::LocalHistory => t!("menu-editor-history"),
         MenuCommand::RenameSymbol => t!("cmd-rename-symbol"),
+        MenuCommand::CheckProblems => t!("cmd-check-problems"),
         MenuCommand::LogCopyMessage => t!("menu-log-copy-message"),
         MenuCommand::LogCopyPatch => t!("menu-log-copy-patch"),
         MenuCommand::LogOpenInBrowser => t!("git-open-in-browser"),

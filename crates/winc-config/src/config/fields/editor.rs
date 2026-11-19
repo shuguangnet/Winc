@@ -249,6 +249,7 @@ pub(super) const EDITOR: &[Field] = &[
     bool_field!("bracketPairColorization", bracket_pair_colorization),
     bool_field!("colorizeBrackets", colorize_brackets),
     bool_field!("localHistory", local_history),
+    string_field!("checkCommand", check_command),
     string_field!("wordSeparators", word_separators),
     Field {
         key: "indentGuides",

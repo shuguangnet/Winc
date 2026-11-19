@@ -217,6 +217,7 @@ impl App {
             startup_file: None,
             clipboard: Default::default(),
             snippet: None,
+            diagnostics_running: false,
             vim: None,
             bars: crate::app::editor::InputBars {
                 sessions: Default::default(),

@@ -819,6 +819,8 @@ pub enum MenuCommand {
     LocalHistory,
     /// 编辑区：重命名光标所在的符号（定义与全部用法）。
     RenameSymbol,
+    /// 编辑区：运行检查命令并把诊断列成卡片（错误在前），选中一项跳到所在位置。
+    CheckProblems,
     /// 编辑区：开关逐行追溯（开着时打勾）。
     ToggleBlame,
     /// 开关三栏审阅中第 `part` 栏（左 0、结果 1、右 2）的逐行追溯。

@@ -373,6 +373,7 @@ pub(in crate::view) fn draw_title(
         PlacesKind::JumpHistory => (t!("editor-places-jump-history"), ""),
         PlacesKind::Search | PlacesKind::Calls => (name, ""),
         PlacesKind::FolderDiff => (t!("editor-places-folderdiff"), ""),
+        PlacesKind::Diagnostics => (t!("editor-places-diagnostics"), ""),
         PlacesKind::LocalHistory => (t!("editor-places-history"), ""),
         PlacesKind::LocalHistory => (t!("editor-places-history"), ""),
     };

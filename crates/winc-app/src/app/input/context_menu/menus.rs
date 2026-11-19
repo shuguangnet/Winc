@@ -653,6 +653,7 @@ pub fn editor_menu(
     }
     menu.extend([
     menu.push(Item(RenameSymbol, true));
+    menu.push(Item(CheckProblems, true));
         Separator,
         Item(AddBookmark, !bookmarked),
         Item(RemoveBookmark, bookmarked),

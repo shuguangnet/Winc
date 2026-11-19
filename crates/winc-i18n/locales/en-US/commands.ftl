@@ -15,6 +15,7 @@ cmd-go-to-type-definition = Go to Type Definition
 cmd-open-link = Open Link
 cmd-find-references = Find References
 cmd-rename-symbol = Rename Symbol
+cmd-check-problems = Check for Problems
 cmd-go-back = Back
 cmd-go-forward = Forward
 cmd-jump-history = Show Jump History

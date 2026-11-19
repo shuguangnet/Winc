@@ -46,6 +46,7 @@ config-bracket-guides-invalid = { $name } must be false, true, or "active"; igno
 config-cursor-style-invalid = { $name } must be line, block, or underline; ignored
 config-right-click-invalid = { $name } must be menu or copyOrPaste; ignored
 config-smooth-caret-invalid = { $name } must be off, snappy, or gliding; ignored
+config-check-command-invalid = { $name } cannot be empty; ignored
 config-open-worktree-invalid = { $name } must be ask, newWindow, or currentWindow; ignored
 config-pull-invalid = { $name } must be config, merge, or rebase; ignored
 config-forge-invalid = { $name } can only be github, gitlab, bitbucket, gitea or forgejo; ignored

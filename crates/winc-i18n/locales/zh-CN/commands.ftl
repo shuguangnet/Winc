@@ -15,6 +15,7 @@ cmd-go-to-type-definition = 转到类型定义
 cmd-open-link = 打开链接
 cmd-find-references = 查找引用
 cmd-rename-symbol = 重命名符号
+cmd-check-problems = 检查问题
 cmd-go-back = 后退
 cmd-go-forward = 前进
 cmd-jump-history = 显示跳转历史

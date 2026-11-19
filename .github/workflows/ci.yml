@@ -469,6 +469,18 @@ jobs:
           }
           if ($failed) { Write-Host "::error::Failed with login shells: $($failed -join ', ')"; exit 1 }
 
+  deny:
+    name: Dependencies
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # 许可证合规、漏洞通告（RUSTSEC）与重复依赖：任何一项失败都阻塞合并。
+      - name: Check licenses, advisories and bans
+        uses: EmbarkStudios/cargo-deny-action@v2
+
   result:
     name: >-
       ${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled')
@@ -477,7 +489,7 @@ jobs:
       always()
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
           || github.event.label.name == 'ci: macOS runner')
-    needs: [changes, format, lint, test]
+    needs: [changes, format, lint, test, deny]
     runs-on: ubuntu-24.04
     steps:
       - name: All checks passed

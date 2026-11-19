@@ -266,6 +266,7 @@ pub enum MenuCommand {
     Save,
     /// 为右键点击的标签选择新的保存路径。
     SaveAs,
+    CompareFolders,
     Close,
     CloseOthers,
     /// 固定（`true`）或取消固定标签。

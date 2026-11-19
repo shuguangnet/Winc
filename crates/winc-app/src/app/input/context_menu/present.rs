@@ -229,7 +229,11 @@ impl App {
                 menu_paths = self.tree_targets();
                 let remote =
                     !menu_paths.is_empty() && menu_paths.iter().all(|p| winc_backend::is_remote(p));
-                let mut menu = tree_selection_menu(self.tree_selected_files().len(), remote);
+                let mut menu = tree_selection_menu(
+                    self.tree_selected_files().len(),
+                    self.tree_selected_dirs().len(),
+                    remote,
+                );
                 if let Some(root) = self.single_repo_of(&menu_paths) {
                     let git_items = self.git_change_items_for(&root, &menu_paths);
                     if !git_items.is_empty() {

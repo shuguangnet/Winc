@@ -72,6 +72,7 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::CompareFiles | MenuCommand::CompareSelectedTabs(_) => {
             t!("menu-compare-selected")
         }
+        MenuCommand::CompareFolders => t!("menu-compare-folders"),
         MenuCommand::CommitCheck(true) => t!("menu-commit-check"),
         MenuCommand::CommitCheck(false) => t!("menu-commit-uncheck"),
         MenuCommand::CloseSaved => t!("menu-close-saved-tabs"),

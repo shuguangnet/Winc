@@ -468,11 +468,6 @@ impl App {
                     self.set_named_theme(dark, i);
                 }
             }
-                    self.set_named_theme(dark, i);
-                }
-                MenuCommand::SetThemeId { dark, id } => self.set_named_theme_id(dark, id),
-                _ => {}
-            },
             MenuTarget::Locale => {
                 if let MenuCommand::Locale(i) = command
                     && let Some((choice, _)) = self.locale_choices().into_iter().nth(i)
@@ -1156,6 +1151,11 @@ impl App {
                 MenuCommand::CompareFiles => {
                     if let [left, right] = &self.tree_selected_files()[..] {
                         self.compare_files(left, right);
+                    }
+                }
+                MenuCommand::CompareFolders => {
+                    if let [left, right] = &self.tree_selected_dirs()[..] {
+                        self.compare_folders(left.clone(), right.clone());
                     }
                 }
                 MenuCommand::Cut => self.cut_entries(&self.tree_targets()),

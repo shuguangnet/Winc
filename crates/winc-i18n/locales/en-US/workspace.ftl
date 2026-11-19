@@ -769,3 +769,9 @@ workspace-picker-snippets = { $count ->
 }
 workspace-picker-snippets-placeholder = Search snippets
 workspace-picker-no-matching-snippets = No matching snippets
+
+workspace-folderdiff-left = Only on the left
+workspace-folderdiff-right = Only on the right
+workspace-folderdiff-changed = Different contents
+workspace-folderdiff-nested = The folders are nested inside each other
+workspace-folders-identical = The two folders have identical contents

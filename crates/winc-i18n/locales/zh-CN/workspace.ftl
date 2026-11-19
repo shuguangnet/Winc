@@ -648,3 +648,9 @@ workspace-recent-remote = { $name }（{ $host }）
 workspace-picker-snippets = { $count } 个代码片段
 workspace-picker-snippets-placeholder = 搜索代码片段
 workspace-picker-no-matching-snippets = 没有匹配的代码片段
+
+workspace-folderdiff-left = 仅左侧
+workspace-folderdiff-right = 仅右侧
+workspace-folderdiff-changed = 内容不同
+workspace-folderdiff-nested = 两个目录相互嵌套，无法比较
+workspace-folders-identical = 两个目录的内容一致

@@ -879,6 +879,13 @@ impl App {
             changed.extend(others);
             *refresh_refs |= refs;
         }
+        // 多仓库：其他仓库里的改动（在终端里切换分支、提交）不触发当前仓库的刷新，但各自的
+        // 摘要与文件树着色要跟着更新。
+        if paths.iter().any(|p| {
+            !p.starts_with(root) && self.git.repositories.iter().any(|repo| p.starts_with(repo))
+        }) {
+            self.git_read_summaries();
+        }
     }
 
     /// 在没有前台分支操作或暂存进行时立即刷新状态，否则退回合并节流调度。

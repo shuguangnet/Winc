@@ -761,11 +761,16 @@ pub(in crate::view) fn tooltip(app: &App) -> Option<(Rect, String)> {
             let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;
             Some((rect, t!("terminal-new").to_owned()))
         }
-        Hover::TerminalHeader(hit @ crate::app::terminal::HeaderHit::Tab(i))
-            if app.terminal_tab_list().is_some() =>
-        {
+        Hover::TerminalHeader(hit @ crate::app::terminal::HeaderHit::Tab(i)) => {
+            let tab = app.terminal.tabs.get(i)?;
             let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;
-            Some((rect, app.terminal.tabs.get(i)?.label().to_owned()))
+            if let Some(done) = &tab.last_finished {
+                Some((rect, format!("{} · {done}", tab.label())))
+            } else if app.terminal_tab_list().is_some() {
+                Some((rect, tab.label().to_owned()))
+            } else {
+                None
+            }
         }
         Hover::TerminalHeader(hit @ crate::app::terminal::HeaderHit::ShellMenu) => {
             let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;
@@ -784,6 +789,16 @@ pub(in crate::view) fn tooltip(app: &App) -> Option<(Rect, String)> {
             };
             let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;
             Some((rect, label.to_owned()))
+        }
+        Hover::TerminalHeader(hit @ crate::app::terminal::HeaderHit::History) => {
+            let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;
+            Some((
+                rect,
+                with_key(
+                    t!("menu-terminal-history"),
+                    Some(Action::TerminalCommandHistory),
+                ),
+            ))
         }
         Hover::TerminalHeader(hit @ crate::app::terminal::HeaderHit::Maximize) => {
             let rect = app.hits.terminal.iter().find(|(_, h)| *h == hit)?.0;

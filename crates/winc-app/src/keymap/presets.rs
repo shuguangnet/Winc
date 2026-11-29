@@ -140,6 +140,12 @@ pub(super) const COMMON: &[PresetRow] = &[
     ),
     row(PreviousCommand, Terminal, &["cmd+up"], &["ctrl+up"]),
     row(NextCommand, Terminal, &["cmd+down"], &["ctrl+down"]),
+    row(
+        TerminalCommandHistory,
+        Terminal,
+        &["cmd+r"],
+        &["ctrl+alt+r"],
+    ),
     row(FoldOutput, Terminal, &["alt+cmd+["], &[]),
     row(UnfoldOutput, Terminal, &["alt+cmd+]"], &[]),
     row(RecordKeys, KeysPage, &["alt+cmd+k"], &["alt+k"]),

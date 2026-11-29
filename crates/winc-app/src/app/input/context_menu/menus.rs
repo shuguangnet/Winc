@@ -509,6 +509,7 @@ pub fn terminal_menu(selected: bool, running: bool, block: Option<(bool, bool)>)
         Item(SelectAll, true),
         Separator,
         Item(TerminalFind, true),
+        Item(TerminalHistory, true),
         Item(TerminalClear, running),
         Separator,
         Item(TerminalMaximize, true),

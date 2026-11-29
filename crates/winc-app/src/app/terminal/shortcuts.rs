@@ -114,6 +114,7 @@ fn terminal_reserved(action: Action) -> bool {
             | Action::NextTerminal
             | Action::PreviousTerminal
             | Action::MaximizeTerminal
+            | Action::TerminalCommandHistory
             | Action::Copy
             | Action::Paste
     ) || action.terminal_index().is_some()

@@ -673,6 +673,7 @@ impl App {
         self.overlays.picker.folders = false;
         self.overlays.picker.languages = false;
         self.overlays.picker.remote = None;
+        self.overlays.picker.terminal_history = None;
         self.overlays.picker.vim_list = Some(VimList {
             kind: listing,
             rows,

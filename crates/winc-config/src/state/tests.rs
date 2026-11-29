@@ -124,6 +124,7 @@ fn sample() -> State {
         log_branches: Some(false),
         log_columns: Some(vec!["date".into(), "hash".into()]),
         commit_messages: vec!["修复登录\n\n说明".into(), "first".into()],
+        terminal_history: vec![("cargo test".into(), "/a/项目".into())],
         commit_check_todo: true,
         commit_reformat: true,
         sign_off_repos: vec![PathBuf::from("/a/项目")],
@@ -453,4 +454,23 @@ fn commit_drafts_and_remote_folder_preferences_round_trip() {
     assert_eq!(cleared.commit_draft(&repo), None);
     assert!(!cleared.toggle_remote_pin(&pinned));
     assert!(!cleared.is_remote_pinned(&pinned));
+}
+
+#[test]
+fn terminal_history_deduplicates_and_round_trips() {
+    let mut state = State::default();
+    state.remember_terminal_command("cargo test", "/proj/a");
+    state.remember_terminal_command("git status", "/proj/b");
+    state.remember_terminal_command("cargo test", "/proj/a");
+    state.remember_terminal_command("   ", "/proj/a");
+    assert_eq!(
+        state.terminal_history,
+        vec![
+            ("cargo test".to_owned(), "/proj/a".to_owned()),
+            ("git status".to_owned(), "/proj/b".to_owned()),
+        ]
+    );
+
+    let reloaded = State::parse(&state.to_json());
+    assert_eq!(reloaded.terminal_history, state.terminal_history);
 }

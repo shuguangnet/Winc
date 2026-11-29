@@ -765,7 +765,13 @@ impl App {
                 return;
             }
             Key::Named(NamedKey::Enter) => {
-                self.picker_accept();
+                if self.overlays.picker.terminal_history.is_some()
+                    && (cmd || self.pointer.modifiers.shift_key())
+                {
+                    self.terminal_history_accept(true);
+                } else {
+                    self.picker_accept();
+                }
                 return;
             }
             Key::Named(NamedKey::ArrowDown) => {

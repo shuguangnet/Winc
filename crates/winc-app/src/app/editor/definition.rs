@@ -626,6 +626,7 @@ impl App {
         self.overlays.picker.languages = false;
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
+        self.overlays.picker.terminal_history = None;
         self.overlays.picker.places = Some(Places {
             kind,
             name,

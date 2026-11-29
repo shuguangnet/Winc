@@ -294,6 +294,7 @@ pub enum Action {
     RenameTerminal,
     PreviousCommand,
     NextCommand,
+    TerminalCommandHistory,
     FoldOutput,
     UnfoldOutput,
     NextError,
@@ -578,6 +579,7 @@ impl Action {
             RenameTerminal => t!("cmd-rename-terminal"),
             PreviousCommand => t!("cmd-previous-command"),
             NextCommand => t!("cmd-next-command"),
+            TerminalCommandHistory => t!("cmd-terminal-history"),
             FoldOutput => t!("cmd-fold-output"),
             UnfoldOutput => t!("cmd-unfold-output"),
             NextError => t!("cmd-next-error"),
@@ -840,6 +842,7 @@ impl Action {
             RenameTerminal => "Terminal: Rename",
             PreviousCommand => "Terminal: Previous Command",
             NextCommand => "Terminal: Next Command",
+            TerminalCommandHistory => "Terminal: Command History",
             FoldOutput => "Terminal: Fold Command Output",
             UnfoldOutput => "Terminal: Unfold Command Output",
             NextError => "Terminal: Next Error",
@@ -1048,6 +1051,7 @@ impl Action {
             | RenameTerminal
             | PreviousCommand
             | NextCommand
+            | TerminalCommandHistory
             | FoldOutput
             | UnfoldOutput
             | NextError
@@ -1188,6 +1192,7 @@ impl Action {
             | Action::RenameTerminal
             | Action::PreviousCommand
             | Action::NextCommand
+            | Action::TerminalCommandHistory
             | Action::FoldOutput
             | Action::UnfoldOutput
             | Action::NextError
@@ -1475,6 +1480,7 @@ pub const ACTIONS: &[Action] = {
         FocusTerminal9,
         PreviousCommand,
         NextCommand,
+        TerminalCommandHistory,
         FoldOutput,
         UnfoldOutput,
         NextError,

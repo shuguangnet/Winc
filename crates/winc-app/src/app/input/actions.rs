@@ -85,6 +85,7 @@ impl App {
                     && !self.overlays.picker.languages
                     && self.overlays.picker.vim_list.is_none()
                     && self.overlays.picker.remote.is_none()
+                    && self.overlays.picker.terminal_history.is_none()
                 {
                     self.close_picker();
                 } else {
@@ -503,6 +504,7 @@ impl App {
             RenameTerminal => self.open_terminal_rename(self.terminal.active),
             PreviousCommand => self.jump_terminal_command(false),
             NextCommand => self.jump_terminal_command(true),
+            TerminalCommandHistory => self.open_terminal_history(),
             FoldOutput => self.fold_terminal_output(true),
             UnfoldOutput => self.fold_terminal_output(false),
             NextError => self.step_terminal_error(true),

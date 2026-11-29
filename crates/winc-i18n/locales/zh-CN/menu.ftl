@@ -89,6 +89,7 @@ menu-detect-language = 按文件名识别
 menu-search-dismiss = 从结果中移除
 menu-terminal-clear = 清除终端
 menu-terminal-maximize = 最大化面板
+menu-terminal-history = 历史命令…
 menu-terminal-close = 关闭终端
 menu-terminal-copy-command = 复制命令
 menu-terminal-copy-output = 复制输出

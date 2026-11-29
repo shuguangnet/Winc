@@ -736,3 +736,186 @@ fn an_already_folded_block_can_still_be_unfolded() {
     assert!(tab(&app).folded.is_empty());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn long_command_in_background_tab_notifies_immediately_with_jump_action() {
+    use crate::app::NoticeAction;
+
+    let dir = sample_folder("terminal-long-foreground");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    show_terminal(&mut app, "$ ");
+    let _ = add_tab(&mut app, "zsh", "$ ");
+    // 当前焦点在编辑区、且活动终端是标签 1，标签 0 在后台跑完一条耗时 15 秒的命令。
+    app.window.focused = true;
+    app.focus = Focus::Editor;
+    let running = Block {
+        id: 10,
+        prompt: 0,
+        command: 0,
+        output: Some(1),
+        text: "cargo test".into(),
+        ..Block::default()
+    };
+    let done = Block {
+        end: Some(8),
+        exit: Some(0),
+        duration: Some(15_200),
+        ..running.clone()
+    };
+    app.terminal_blocks(1, vec![running], false);
+    app.terminal_blocks(1, vec![done], false);
+
+    assert_eq!(app.terminal.tabs[0].unseen, Some(false));
+    assert_eq!(
+        app.terminal.tabs[0].last_finished.as_deref(),
+        Some("「cargo test」已完成（15.2 s）")
+    );
+    assert_eq!(
+        app.notice.text.as_deref(),
+        Some("「cargo test」已完成（15.2 s）")
+    );
+    assert_eq!(app.notice.action, Some(NoticeAction::ShowTerminal(1)));
+
+    // 点击提示条上的「查看终端」直接切到对应标签、聚焦终端并清除未读状态。
+    app.run_notice_action();
+    assert_eq!(app.terminal.active, 0);
+    assert_eq!(app.focus, Focus::Terminal);
+    assert_eq!(app.terminal.tabs[0].unseen, None);
+    assert_eq!(app.terminal.tabs[0].last_finished, None);
+
+    // 正在盯着当前终端时不再重复弹出提示条。
+    let running2 = Block {
+        id: 11,
+        prompt: 9,
+        command: 9,
+        output: Some(10),
+        text: "cargo check".into(),
+        ..Block::default()
+    };
+    let done2 = Block {
+        end: Some(12),
+        exit: Some(0),
+        duration: Some(14_000),
+        ..running2.clone()
+    };
+    app.terminal_blocks(1, vec![running2], false);
+    app.terminal_blocks(1, vec![done2], false);
+    assert!(app.notice.text.is_none());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn terminal_history_picker_ranks_current_dir_filters_and_sends_commands() {
+    use crate::keymap::Action;
+
+    let dir = sample_folder("terminal-history-picker");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    show_terminal(&mut app, "$ ");
+    let _ = add_tab(&mut app, "zsh", "$ ");
+
+    // 标签 0 在 /other 跑过命令；标签 1（当前活动）在 /project 跑过命令。
+    app.terminal.tabs[0].cwd = b"/other".to_vec();
+    app.terminal.tabs[0].blocks = vec![Block {
+        id: 1,
+        prompt: 0,
+        command: 0,
+        output: Some(1),
+        end: Some(2),
+        exit: Some(0),
+        duration: Some(400),
+        text: "docker compose up".into(),
+        ..Block::default()
+    }];
+    app.terminal.tabs[1].cwd = b"/project".to_vec();
+    app.terminal.tabs[1].blocks = vec![
+        Block {
+            id: 2,
+            prompt: 0,
+            command: 0,
+            output: Some(1),
+            end: Some(2),
+            exit: Some(1),
+            duration: Some(2_300),
+            text: "cargo test --workspace".into(),
+            ..Block::default()
+        },
+        // 当前停在提示符。
+        Block {
+            id: 3,
+            prompt: 3,
+            command: 3,
+            ..Block::default()
+        },
+    ];
+    app.focus = Focus::Terminal;
+
+    #[cfg(unix)]
+    let log = app.attach_recording_helper(&dir);
+    let active_id = app.terminal.tabs[1].id;
+
+    app.run_action(Action::TerminalCommandHistory);
+    assert!(app.overlays.picker.open);
+    assert_eq!(app.focus, Focus::Picker);
+    let list = app.overlays.picker.terminal_history.as_ref().unwrap();
+    assert_eq!(list.items.len(), 2);
+    assert_eq!(list.items[0].command, "cargo test --workspace");
+    assert!(list.items[0].same_dir);
+    assert_eq!(list.items[1].command, "docker compose up");
+    assert!(!list.items[1].same_dir);
+    paint(&mut app);
+
+    // 模糊筛选命中第二条命令。
+    app.overlays.picker.input.set_text("dck up");
+    app.picker_refresh();
+    assert_eq!(app.overlays.picker.hits, vec![1]);
+    paint(&mut app);
+
+    // 按 Esc 关闭面板并恢复焦点到终端。
+    app.close_picker();
+    assert!(!app.overlays.picker.open);
+    assert_eq!(app.focus, Focus::Terminal);
+
+    // 再次打开并按 Enter（填入但不执行）。
+    app.run_action(Action::TerminalCommandHistory);
+    app.picker_accept();
+    assert!(!app.overlays.picker.open);
+    assert_eq!(app.focus, Focus::Terminal);
+    #[cfg(unix)]
+    {
+        let input = app.input_sent_to(&log, active_id);
+        assert!(input.starts_with(&[0x15]));
+        assert!(input.ends_with(b"cargo test --workspace"));
+        assert!(!input.ends_with(b"\r"));
+    }
+
+    // 再次打开并选择立即运行（带回车）。
+    app.run_action(Action::TerminalCommandHistory);
+    app.terminal_history_accept(true);
+    #[cfg(unix)]
+    {
+        let input = app.input_sent_to(&log, active_id);
+        assert!(input.ends_with(b"cargo test --workspace\r"));
+    }
+    let _ = active_id;
+
+    // 终端栏右侧的历史图标按钮可直接点开历史命令面板。
+    paint(&mut app);
+    let history_btn = app
+        .hits
+        .terminal
+        .iter()
+        .find(|(_, hit)| *hit == terminal::HeaderHit::History)
+        .expect("终端栏应包含历史命令按钮")
+        .0;
+    click(
+        &mut app,
+        (
+            history_btn.x + history_btn.w / 2.0,
+            history_btn.y + history_btn.h / 2.0,
+        ),
+    );
+    assert!(app.overlays.picker.open && app.overlays.picker.terminal_history.is_some());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

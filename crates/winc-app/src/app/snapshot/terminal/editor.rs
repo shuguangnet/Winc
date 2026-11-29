@@ -691,6 +691,7 @@ fn the_terminal_menu_maximizes_and_the_options_apply() {
             (MenuCommand::Paste, true),
             (MenuCommand::SelectAll, true),
             (MenuCommand::TerminalFind, true),
+            (MenuCommand::TerminalHistory, true),
             (MenuCommand::TerminalClear, true),
             (MenuCommand::TerminalMaximize, true),
             (MenuCommand::TerminalDock, true),

@@ -380,6 +380,39 @@ fn windows_terminal<'a>(dir: &'a Path, app: Option<&str>) -> (Vec<String>, Optio
     }
 }
 
+/// 向操作系统发送一条桌面通知（后台异步发送，失败静默忽略，测试中不发送）。
+///
+/// macOS 通过 `osascript` 的 `argv` 传参，避免命令文本中的引号或特殊字符破坏脚本；
+/// Linux 尝试调用 `notify-send`。
+pub fn send_notification(title: &str, body: &str) {
+    if cfg!(test) {
+        return;
+    }
+    if cfg!(target_os = "macos") {
+        let mut command = Command::new("/usr/bin/osascript");
+        command
+            .args([
+                "-e",
+                "on run argv",
+                "-e",
+                "display notification (item 2 of argv) with title (item 1 of argv)",
+                "-e",
+                "end run",
+                "--",
+            ])
+            .arg(title)
+            .arg(body);
+        let _ = spawn(&mut command);
+    } else if cfg!(target_os = "linux") {
+        let mut command = Command::new("notify-send");
+        command
+            .args(["--app-name", "Winc", "--"])
+            .arg(title)
+            .arg(body);
+        let _ = spawn(&mut command);
+    }
+}
+
 /// 启动子进程，并在后台线程中等待其结束，避免留下僵尸进程。
 ///
 /// 测试中不实际启动：测试会模拟按键和菜单操作，真实启动会弹出文件管理器、浏览器或终端的窗口。

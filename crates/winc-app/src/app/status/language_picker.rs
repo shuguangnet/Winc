@@ -98,6 +98,7 @@ impl App {
         picker.folders = false;
         picker.vim_list = None;
         picker.remote = None;
+        picker.terminal_history = None;
         picker.languages = true;
         picker.open = true;
         picker.doc = self.editor.active().map(|d| d.id);

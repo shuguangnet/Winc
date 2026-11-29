@@ -240,6 +240,7 @@ cmd-scroll-terminal-bottom = Terminal: Scroll to Bottom
 cmd-rename-terminal = Terminal: Rename
 cmd-previous-command = Terminal: Previous Command
 cmd-next-command = Terminal: Next Command
+cmd-terminal-history = Terminal: Command History
 cmd-fold-output = Terminal: Fold Command Output
 cmd-unfold-output = Terminal: Unfold Command Output
 cmd-next-error = Terminal: Next Error

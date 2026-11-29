@@ -135,6 +135,7 @@ impl App {
         self.overlays.picker.languages = false;
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
+        self.overlays.picker.terminal_history = None;
         self.overlays.picker.open = true;
         self.overlays.picker.doc = self.editor.active().map(|d| d.id);
         self.overlays.picker.input.set_text("");
@@ -160,6 +161,12 @@ impl App {
         self.overlays.picker.languages = false;
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
+        let return_focus = self
+            .overlays
+            .picker
+            .terminal_history
+            .take()
+            .map(|list| list.return_focus);
         self.hits.picker_parts.clear();
         self.overlays.picker.fold = None;
         self.overlays.picker.places_in = None;
@@ -179,7 +186,7 @@ impl App {
         self.ime.field_preedit.clear();
 
         if self.focus == Focus::Picker {
-            self.focus = Focus::Editor;
+            self.focus = return_focus.unwrap_or(Focus::Editor);
         }
 
         self.relayout();
@@ -350,6 +357,12 @@ impl App {
             self.vim_list_refresh();
             return;
         }
+        if self.overlays.picker.terminal_history.is_some() {
+            self.overlays.picker.goto = None;
+            self.drop_symbols();
+            self.terminal_history_refresh();
+            return;
+        }
         if self.picker_lists_symbols() {
             self.overlays.picker.goto = None;
             self.symbols_refresh();
@@ -470,7 +483,8 @@ impl App {
             && !self.overlays.picker.folders
             && !self.overlays.picker.languages
             && self.overlays.picker.remote.is_none()
-            && self.overlays.picker.vim_list.is_none();
+            && self.overlays.picker.vim_list.is_none()
+            && self.overlays.picker.terminal_history.is_none();
         if self.overlays.picker.open && files && self.overlays.picker.places.is_none() {
             let scroll = self.overlays.picker.scroll;
             self.picker_refresh();
@@ -574,6 +588,10 @@ impl App {
         }
         if self.overlays.picker.vim_list.is_some() {
             self.vim_list_accept();
+            return;
+        }
+        if self.overlays.picker.terminal_history.is_some() {
+            self.terminal_history_accept(false);
             return;
         }
         if self.picker_lists_commands() {
@@ -732,6 +750,8 @@ pub struct Picker {
     pub(crate) remote: Option<crate::app::remote::picker::RemoteList>,
     /// 面板列出 Vim 模式的寄存器、标记或文档时的各行；`Picker::hits` 是其中的下标。
     pub(crate) vim_list: Option<crate::app::vim::VimList>,
+    /// 面板列出终端历史命令时的各行；`Picker::hits` 是其中的下标。
+    pub(crate) terminal_history: Option<crate::app::terminal::TerminalHistoryList>,
     /// 分支选择器、位置选择器的展开位置。
     pub(crate) anchor: GitAnchor,
     /// ⌘P 面板上次排版时的高度，以及当时的窗口大小。
@@ -779,6 +799,7 @@ impl Default for Picker {
             languages: false,
             remote: None,
             vim_list: None,
+            terminal_history: None,
             anchor: GitAnchor::Branch,
             height: None,
             motion: None,

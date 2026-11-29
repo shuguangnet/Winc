@@ -467,13 +467,14 @@ fn draw_header(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
     let hide = Rect::new(end - BUTTONS_END - BUTTON, button_y, BUTTON, BUTTON);
     let position = Rect::new(hide.x - TAB_GAP - BUTTON, button_y, BUTTON, BUTTON);
     let maximize = Rect::new(position.x - TAB_GAP - BUTTON, button_y, BUTTON, BUTTON);
-    let run = run_buttons(app, frame, left, maximize.x - TAB_GAP, button_y);
+    let history = Rect::new(maximize.x - TAB_GAP - BUTTON, button_y, BUTTON, BUTTON);
+    let run = run_buttons(app, frame, left, history.x - TAB_GAP, button_y);
     let vertical = app.terminal_tab_list().is_some();
     // 标签和「+」放得下的宽度。
     let rest = if vertical {
-        maximize.x
+        history.x
     } else {
-        run.map_or(maximize.x, |[menu, ..]| menu.x)
+        run.map_or(history.x, |[menu, ..]| menu.x)
     } - TAB_GAP;
     // 能选的 shell 不止一个时，「+」右边是选 shell 的按钮。
     let shell_menu = app.terminal_shell_list().len() > 1;
@@ -512,7 +513,14 @@ fn draw_header(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
         }
     }
 
-    // 右端：最大化或还原面板，图标绘制的是点下去以后的样子。
+    // 右端：历史命令检索、最大化或还原面板，图标绘制的是点下去以后的样子。
+    if app.pointer.hover == Hover::TerminalHeader(HeaderHit::History) {
+        frame.rect_clipped(history, p.hover, RADIUS_ROW, header);
+    }
+    let center = (history.x + BUTTON / 2.0, history.y + BUTTON / 2.0);
+    icons::history(frame, center, p.text_muted, header);
+    hits.push((history, HeaderHit::History));
+
     if app.pointer.hover == Hover::TerminalHeader(HeaderHit::Maximize) {
         frame.rect_clipped(maximize, p.hover, RADIUS_ROW, header);
     }
@@ -727,10 +735,10 @@ fn draw_terminal_tab(
     };
     let state = (active, hovered);
     draw_tab(app, frame, rect, clip, tab.label(), state, color);
-    // 左上角的圆点：未查看的命令结束时为强调色，命令失败时为红色；否则标签内有程序运行时为灰色。
+    // 左上角的完成/失败徽章：未查看的命令成功完成为绿色、失败为红色；否则标签内有程序运行时为灰色。
     let dot = match tab.unseen {
         Some(true) => Some(p.error),
-        Some(false) => Some(p.accent),
+        Some(false) => Some(p.git_added),
         None => tab.busy().map(|_| p.text_dim),
     };
     if let Some(dot) = dot {

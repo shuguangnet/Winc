@@ -29,6 +29,8 @@ pub enum NoticeAction {
     SaveAsAdmin(DocumentId),
     /// 「查看更新日志」：在阅读标签中打开上次运行的版本（没有记录时为 `None`）之后的各版。
     ReleaseNotes(Option<String>),
+    /// 「查看终端」：展开终端面板并切到编号为该值的标签。
+    ShowTerminal(u16),
 }
 
 /// 到期后正在淡出的提示条。
@@ -60,6 +62,7 @@ impl NoticeAction {
                 t!("workspace-notice-cancel")
             }
             NoticeAction::ReleaseNotes(_) => t!("workspace-notice-release-notes"),
+            NoticeAction::ShowTerminal(_) => t!("terminal-notice-view"),
             NoticeAction::Reveal(_) => crate::system::reveal_label(),
             NoticeAction::SaveAsAdmin(_) => t!("workspace-save-admin"),
         }
@@ -192,6 +195,7 @@ impl App {
             NoticeAction::ReleaseNotes(previous) => {
                 self.open_release_notes(crate::release_notes::Scope::Since(previous));
             }
+            NoticeAction::ShowTerminal(id) => self.show_terminal_tab(id),
         }
         self.request_redraw();
     }

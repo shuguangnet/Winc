@@ -204,7 +204,7 @@ fn draw_row(
         );
         let dot = match tab.unseen {
             Some(true) => Some(p.error),
-            Some(false) => Some(p.accent),
+            Some(false) => Some(p.git_added),
             None => tab.busy().map(|_| p.text_dim),
         };
         if let Some(color) = dot {

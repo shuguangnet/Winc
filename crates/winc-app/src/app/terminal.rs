@@ -9,6 +9,7 @@ mod blocks;
 mod editor;
 mod find;
 mod helper;
+mod history;
 mod keys;
 pub(crate) mod link;
 mod locate;
@@ -45,6 +46,7 @@ pub(crate) use blocks::{ErrorNav, format_duration};
 #[cfg(any(target_os = "macos", all(test, unix)))]
 pub(crate) use editor::shell_quote;
 pub(crate) use find::{FIND_OPTIONS_MIN, FindPart, TermFind};
+pub(crate) use history::{RecordedCommand, TerminalHistoryList};
 pub(crate) use link::TermLink;
 pub(crate) use pointer::BlockHit;
 #[cfg(all(test, unix))]
@@ -120,6 +122,8 @@ pub(crate) enum HeaderHit {
     Position,
     /// 最大化面板，或者还原（⌘⇧↩）。
     Maximize,
+    /// 打开历史命令检索面板（⌘R）。
+    History,
     /// 运行配置的按钮。
     Run(run::RunButton),
     /// 查找条的一部分。
@@ -217,6 +221,10 @@ pub(crate) struct TerminalPanel {
     pub errors: Option<ErrorNav>,
     /// 窗口不在前台时结束的长命令，回到窗口时提示。
     pub pending_notice: Option<String>,
+    /// 对应 `pending_notice` 的终端标签编号（用于提示条上的「查看终端」按钮）。
+    pub pending_notice_tab: Option<u16>,
+    /// 本次运行中执行过的终端命令（跨标签保留，供历史命令面板检索）。
+    pub command_history: Vec<RecordedCommand>,
     /// 标签栏的动画和拖动。
     pub strip: strip::Strip,
 }
@@ -1005,9 +1013,24 @@ impl App {
             }
             self.terminal.active = index;
             self.terminal.tabs[index].unseen = None;
+            self.terminal.tabs[index].last_finished = None;
             self.terminal_activated();
             self.request_redraw();
         }
+    }
+
+    /// 展开终端面板并切到编号为 `id` 的标签，用于长命令完成提示条的「查看终端」按钮。
+    pub(in crate::app) fn show_terminal_tab(&mut self, id: u16) {
+        if !self.terminal.open {
+            self.set_terminal_open(true);
+            self.relayout();
+        }
+        if let Some(index) = self.terminal.index_of(id) {
+            self.activate_terminal_tab(index);
+        }
+        self.focus = Focus::Terminal;
+        self.reset_blink();
+        self.request_redraw();
     }
 
     /// 切到相邻的标签（⌘⇧[、⌘⇧]），到头了绕回去。

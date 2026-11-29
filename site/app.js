@@ -1,452 +1,540 @@
-(() => {
-  const REPO = "shuguangnet/Winc";
-  const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
-  const ACTIONS_RELEASE_PAGE = `https://github.com/${REPO}/actions/workflows/release.yml`;
+/* Winc Official Showcase — Interactive logic, EN/ZH i18n, OS detection & Release hydration */
 
-  const i18n = {
+(function () {
+  "use strict";
+
+  const REPO_API = "https://api.github.com/repos/shuguangnet/Winc/releases?per_page=10";
+  const RELEASE_FALLBACK_URL = "https://github.com/shuguangnet/Winc/releases";
+  const ACTIONS_RELEASE_URL = "https://github.com/shuguangnet/Winc/actions/workflows/release.yml";
+
+  const TRANSLATIONS = {
     "zh-CN": {
-      "nav.overview": "概览",
-      "nav.enhancements": "深度优化",
-      "nav.performance": "性能",
-      "nav.features": "软件特点",
-      "nav.repos": "仓库溯源",
+      "nav.tag": "Enhanced",
+      "nav.lineage": "双仓溯源",
+      "nav.enhancements": "核心优化",
+      "nav.performance": "原生性能",
+      "nav.features": "功能与主题",
+      "nav.specs": "规格与架构",
       "nav.download": "下载",
-      "nav.get": "获取 Winc",
-      "hero.originPre": "原仓库",
-      "hero.originNow": "当前增强版",
-      "hero.title": "轻若无物。<br />快如闪电。",
-      "hero.sub": "以 Rust 与自研渲染引擎从零打造。0.1 秒直达首帧，十万行代码仅占 52 MB 内存——并围绕 macOS SSH 远程、Git 按块暂存提交与终端工作效率进行了深度优化。",
-      "hero.download": "下载 Winc",
-      "hero.downloadMac": "下载 macOS 版",
-      "hero.downloadLinux": "下载 Linux 版",
-      "hero.downloadWin": "下载 Windows 版",
-      "hero.seeEnhancements": "查看优化亮点",
-      "hero.github": "当前仓库",
-      "hero.meta": "支持 macOS（Apple 芯片 / Intel）、Linux 与 Windows · Apache-2.0 开源 · GitHub Pages 官网",
+      "nav.cta": "获取 Winc",
+
+      "hero.upstreamLabel": "原仓库",
+      "hero.forkLabel": "当前增强版",
+      "hero.title": '轻若无物。<br /><span class="hero-title-sheen">快如闪电。</span>',
+      "hero.subtitle":
+        "以 Rust 2024 与自研渲染引擎从零打造，119 ms 冷启动、十万行代码仅占 52 MB 内存 —— 并在 shuguangnet/Winc 中深度增强 macOS 远程 SSH、Git 按块暂存、Commit & Push 与终端效率体验。",
+      "hero.primaryCta": "下载 macOS 版",
+      "hero.secondaryCta": "探索重点优化",
+      "hero.repoCta": "查看源码仓库",
+      "hero.metaNative": "纯 Rust 原生 · 无 Electron",
+
       "mock.tabEditor": "编辑器",
-      "mock.tabDiff": "Git 按块暂存",
+      "mock.tabDiff": "并排差异",
       "mock.tabTerminal": "终端 · ⌘R",
       "mock.tabRemote": "SSH 远程",
-      "mock.explorer": "项目文件",
-      "mock.stageHunk": "暂存此更改块",
-      "mock.workingTree": "工作区 · sticky.rs",
-      "mock.toastMsg": "「cargo build --release」已完成（14.2 s）",
-      "mock.toastBtn": "查看终端",
-      "mock.hpHint": "↩ 填入 · ⌘↩ 运行",
-      "mock.thisDir": "当前目录",
-      "mock.sshTitle": "连接到远程主机（支持 macOS / Linux）",
-      "mock.sshPaste": "已智能解析粘贴命令：ssh shuguang@macmini.local -p 2222 -i ~/.ssh/id_ed25519",
-      "mock.sshUser": "用户名",
-      "mock.sshHost": "主机",
-      "mock.sshPort": "端口",
-      "mock.dark": "深色外观",
-      "mock.light": "浅色外观",
+      "mock.explorer": "工作区",
+      "mock.commitDraft": "feat(remote): macOS host & SSH dialog",
+      "mock.commitPushBtn": "Commit & Push ⌘⇧↩",
+      "mock.diffTabTitle": "Hunk #1 · ssh/connect.rs",
+      "mock.stageHunk": "Stage Hunk",
+      "mock.unstageHunk": "Unstage",
+      "mock.toastAlert": "构建完成 18s · 查看终端",
+      "mock.dirScope": "当前目录优先 · 11 条",
+      "mock.dirBadge": "当前目录",
+      "mock.globalBadge": "全局历史",
+      "mock.darwinConnected": "macOS 远程已就绪",
+      "mock.smartPaste": "智能粘贴",
+      "mock.saveSshConfig": "保存到 ~/.ssh/config",
+      "mock.themeDark": "Winc 夜航",
+      "mock.themeLight": "Winc 晴昼",
+
+      "lineage.eyebrow": "双仓协同与技术溯源",
+      "lineage.title": "尊重原版设计基因，聚焦每日高频痛点持续演进。",
+      "lineage.subtitle":
+        "每一份体验跃迁，都建立在干净纯粹的底层基础之上。点击直达原仓库或当前增强仓库。",
+      "lineage.upBadge": "上游原仓库 · Upstream",
+      "lineage.upDesc":
+        "由 DEEIX-AI 发起并持续演进的纯 Rust 桌面工作台。以自研文本引擎、CPU 光栅渲染、IOSurface 零拷贝显示以及 S 曲线差异渲染确立了轻量化技术基座。",
+      "lineage.up1": "零依赖 Electron / Chromium，极速启动与极低内存占用",
+      "lineage.up2": "模块化 12 Crate 架构，支持多语言高亮、文件预览与基础 SSH",
+      "lineage.up3": "官方主页：winc.si",
+      "lineage.upBtn1": "GitHub 原仓库",
+      "lineage.upBtn2": "访问 winc.si",
+      "lineage.forkBadge": "当前增强仓库 · Active Fork",
+      "lineage.forkDesc":
+        "面向重度 macOS 开发与多主机远程日常工作流深度定制：全面打通 macOS 远程宿主、SSH 智能连接流、Git 精细化 Hunk 提交、Commit Graph 及终端反馈机制。",
+      "lineage.fork1": "补齐 Darwin arm64 / x86_64 远端二进制、签名与 SSH 连接弹窗重构",
+      "lineage.fork2": "默认启用 Git Staging Area、Stage/Unstage Hunk、Commit & Push",
+      "lineage.fork3": "VS Code 式 Commit Graph、长命令完成通知、⌘R 模糊历史与崩溃修复",
+      "lineage.forkBtn1": "shuguangnet/Winc",
+      "lineage.forkBtn2": "发行版与发布说明",
+
       "enh.eyebrow": "shuguangnet/Winc 专属增强",
-      "enh.title": "在原版之上，消除日常高频卡点。",
-      "enh.sub": "我们基于上游原仓库 DEEIX-AI/Winc 持续演进，重点补齐 macOS 远程开发、SSH 连接流、Git 精细提交、终端历史交互以及稳定性修复。",
-      "enh.e1Title": "原生支持 SSH 连接 macOS 主机",
-      "enh.e1Desc": "补齐 winc-server-Darwin-arm64 与 x86_64 远端服务二进制的构建、打包与签名流程，可直接远程打开 Mac mini / MacBook 项目目录并运行终端，彻底告别「不支持该主机系统」。",
-      "enh.e2Title": "SSH 连接弹窗全面重构",
-      "enh.e2Desc": "新增独立用户名输入框；支持直接粘贴完整 ssh 命令（如 ssh user@host -p 2222 -i key）自动拆分填入；支持一键保存到 ~/.ssh/config、记忆上次目录与常用远端目录置顶。",
-      "enh.e3Title": "Git 差异视图按块暂存 & 暂存区默认开启",
-      "enh.e3Desc": "默认启用 Git 暂存区视图并修复多项暂存渲染细节；并排差异右键菜单支持「暂存此更改块 / 取消暂存此更改块（Stage / Unstage Hunk）」，精细拆分 commit 一气呵成。",
-      "enh.e4Title": "Commit & Push 与草稿/历史持久化",
-      "enh.e4Desc": "支持 ⌘⇧↩ / Ctrl+Shift+Enter 提交并立即推送；提交卡片增加历史提交按钮与 ⌥↑/↓ 快捷回填；按仓库自动持久化未提交草稿，切换分支或仓库不丢字。",
-      "enh.e5Title": "工作台工具集 & VS Code Git 图谱",
-      "enh.e5Desc": "补齐 Git 提交图谱（分支线着色与对比）、本地文件保存历史、全项目符号重命名、彩虹嵌套括号高亮、文件树双目录对比、跨文件书签列表、自定义主题与问题检查卡片。",
-      "enh.e6Title": "终端长命令提醒 & ⌘R 历史检索 + 稳定性加固",
-      "enh.e6Desc": "后台构建 ≥ 10 秒结束时显示绿/红徽章、直达提示条与桌面系统通知；新增 ⌘R 目录优先模糊历史面板；Git/终端/SSH 默认开箱即用，并修复全屏终端叠加粘滞 Diff 的 SIGABRT 崩溃。",
-      "perf.eyebrow": "原生性能",
-      "perf.title": "告别 Electron。<br />速度，本该如此。",
-      "perf.sub": "没有浏览器内核，没有垃圾回收卡顿。Winc 用 Rust 与自研 CPU 光栅化引擎从零构建，在 macOS 上直写 IOSurface，让每一帧都贴合屏幕刷新率。",
-      "perf.m1Title": "冷启动直达首帧",
-      "perf.m1Desc": "20 次冷启动实测中位数，按下回车瞬间即可开始编码。",
-      "perf.m2Title": "十万行常驻内存",
-      "perf.m2Desc": "完整加载 100,000 行源码依然轻盈，多开项目毫无压力。",
-      "perf.m3Title": "1 GB 超大文件",
-      "perf.m3Desc": "秒级打开 GB 级日志与数据文件，保持平滑滚动与语法高亮。",
-      "perf.typical": "常见基于 WebView / Electron 编辑器（参考量级）",
-      "perf.note": "* Winc 性能数据测于 macOS 平台；实际表现因硬件配置与系统负载略有差异。",
-      "feat.eyebrow": "完整软件特点",
-      "feat.title": "顺手的工具，全都恰到好处。",
-      "feat.gitTag": "Git 工作流",
-      "feat.gitTitle": "审阅、按块暂存、一键提交并推送。",
-      "feat.gitDesc": "词级高亮并排差异、差异视图右键按块暂存与取消暂存、Commit & Push 快捷提交、按仓库保存草稿与历史说明，以及提交图谱、储藏管理（含单文件恢复）和逐行 Blame。",
-      "feat.termTag": "内置终端",
-      "feat.termTitle": "长命令提醒，⌘R 历史秒搜。",
-      "feat.termDesc": "支持水平/垂直分屏与独立 PTY 辅助进程。构建超过 10 秒结束时给出绿/红标签徽章与桌面系统通知；按下 ⌘R 按当前目录优先模糊检索命令历史，并自动识别加载项目 Python 虚拟环境。",
-      "feat.sshTag": "原生 SSH 远程",
-      "feat.sshTitle": "直连 macOS 与 Linux 主机。",
-      "feat.sshDesc": "智能粘贴解析完整 ssh 命令、独立用户名与密钥栏位、一键保存至 ~/.ssh/config、记忆上次目录与常用目录置顶；完整支持远端编辑、搜索、Git 与终端，Windows 亦支持 WSL。",
-      "feat.previewTag": "全能预览",
-      "feat.previewTitle": "源码与文档，一屏兼得。",
-      "feat.previewDesc": "内置 Markdown（含数学公式与 Mermaid 图表）、SVG、图片无极缩放（保持指针处不动）、PDF、Word（.docx）与表格（.xlsx / .csv）原生预览，随时一键切回源码。",
-      "feat.editTag": "高效编辑",
-      "feat.editTitle": "多光标、Vim 模式与零配置格式化。",
-      "feat.editDesc": "流畅多光标、遵循 .gitignore 的全项目正则查找替换、原生输入法、实验性 Vim 模式、无需重型 LSP 的轻量定义跳转与符号重命名，并无缝调用 rustfmt、Prettier、Ruff、gofmt。",
-      "feat.uiTag": "外观与细节",
-      "feat.uiTitle": "16 套精心调校的主题，支持自定义主题与手势。",
-      "feat.uiDesc": "浅色与深色一应俱全并支持数据目录加载自定义主题，岛屿式圆角卡片布局、完整中英双语、触控板与触摸屏手势（500 ms 长按菜单）。Git、终端与 SSH 均默认开箱即用，也可按需单独开关。",
-      "spec.title": "技术规格与能力清单",
-      "spec.k1": "核心引擎",
-      "spec.v1": "Rust 2024、自研 CPU 光栅化渲染器、macOS 直写 IOSurface、无 Electron / WebView 依赖",
-      "spec.k2": "编辑与导航",
-      "spec.v2": "多光标、GB 级文件滚动、彩虹括号着色、本地文件历史、跨文件符号重命名、项目目录对比、跨文件书签、实验性 Vim 模式",
-      "spec.k3": "文件预览",
-      "spec.v3": "Markdown（数学公式 + Mermaid 图）、图片、SVG 分栏缩放、PDF（macOS / Windows）、Word（.docx）、表格（.xlsx / .csv）",
-      "spec.k4": "格式化与检查",
-      "spec.v4": "内置识别并支持保存时格式化：rustfmt、Prettier、Black、Ruff、gofmt；内置问题检查卡片",
-      "spec.k5": "交互与快捷键",
-      "spec.v5": "原生中文输入法、触控板像素缩放与触摸屏手势、完整简体中文与英文界面、内置 VS Code 与 IDEA 快捷键方案",
-      "spec.k6": "开源协议",
-      "spec.v6": "Apache License 2.0 · 跨平台签名应用内更新与更新日志",
-      "repo.eyebrow": "开源溯源与仓库说明",
-      "repo.title": "致敬上游原仓库，持续维护增强版。",
-      "repo.sub": "页面清晰标注原仓库与当前增强仓库的完整链接，方便对照特性与获取最新构建包。",
-      "repo.upBadge": "原仓库 · Upstream",
-      "repo.upDesc": "Winc 原创项目上游仓库，奠定了纯 Rust 自研渲染引擎、岛屿式界面美学、多光标核心、多格式预览以及跨平台发布体系。",
-      "repo.visitUp": "访问原仓库 ›",
-      "repo.upSite": "原版官网 winc.si ›",
-      "repo.upRel": "原版 Releases ›",
-      "repo.curBadge": "当前仓库 · shuguangnet 增强版",
-      "repo.curDesc": "在原仓库基础上持续优化：新增 macOS SSH 远程服务打包、SSH 弹窗重构、Git Diff 按块暂存与 Commit & Push、终端长命令提醒与 ⌘R 历史面板，以及关键稳定性修复。",
-      "repo.visitCur": "访问当前仓库 ›",
-      "repo.curRel": "当前仓库 Releases ›",
-      "repo.commits": "查看优化提交 ›",
-      "arch.eyebrow": "精工架构",
-      "arch.title": "纯 Rust 模块化内核，<br />与命令行天生默契。",
-      "arch.desc": "整个工程按职责拆分为独立的 Rust Crate：文本与差异核心（winc-core）、词法高亮（winc-syntax）、自研渲染器（winc-render）、伪终端进程（winc-pty）与远端守护进程（winc-server）。",
-      "arch.cliTitle": "命令行工具 · CLI",
-      "arch.copy": "复制",
-      "arch.copied": "已复制",
-      "dl.eyebrow": "下载中心",
-      "dl.title": "选择你的平台，即刻启程。",
-      "dl.latest": "当前仓库最新发布",
-      "dl.allReleases": "当前仓库 Releases ›",
-      "dl.actions": "CI 最新全平台构建产物 ›",
-      "dl.upReleases": "原仓库 Releases ›",
-      "dl.availabilityNote": "提示：如当前公开 Release 暂仅附带部分平台安装包，对应按钮将自动引导至当前仓库 Releases 或最新 GitHub Actions 构建页面。",
-      "dl.recommended": "推荐用于你的设备",
-      "dl.macReq": "macOS 11 及以上 · Apple 芯片与 Intel 原生支持（内置 macOS / Linux 远端服务）",
-      "dl.macArm": "下载 Apple 芯片版 (.dmg)",
-      "dl.macX64": "下载 Intel 版 (.dmg)",
-      "dl.linuxReq": "x86_64 · X11 与 Wayland · AppImage / deb / rpm / Arch",
-      "dl.winReq": "Windows 10 1809 及以上 · x86_64 · 支持 WSL",
-      "dl.winExe": "下载安装程序 (.exe)",
-      "dl.winZip": "便携 ZIP",
-      "dl.srcTitle": "从源码一键构建最新增强版",
-      "dl.srcDesc": "直接拉取 shuguangnet/Winc 的最新 dev 分支体验全部前沿优化，或在 macOS 一键打包本地 .dmg：",
-      "footer.note": "Winc 以 Apache-2.0 协议开源，采用 Rust 2024 构建。上游原仓库为 DEEIX-AI/Winc（winc.si），当前增强仓库为 shuguangnet/Winc。",
-      "footer.curRepo": "当前仓库",
-      "footer.upRepo": "原仓库",
+      "enh.title": "每一处打磨，都来自真实编码卡点。",
+      "enh.subtitle":
+        "从远程连接一台 Mac mini，到一次漂亮的 Git 按块提交 —— 所见即所得，无需多余配置。",
+      "enh.c1Kicker": "01 & 02 · macOS 远程开发全链路",
+      "enh.c1Title": "原生连接 macOS 主机，<br />整条 SSH 命令一贴即连。",
+      "enh.c1Desc":
+        "补齐 <code>winc-server-Darwin-arm64 / x86_64</code> 构建、打包与签名；全面重构 SSH 连接弹窗 —— 支持独立用户名输入、直接粘贴整条 <code>ssh user@host -p ... -i ...</code> 自动拆分填入、一键写入 <code>~/.ssh/config</code>，并记忆上次目录与置顶常用远程路径。",
+      "enh.c1ChipPin": "常用目录置顶",
+      "enh.artPasteLabel": "粘贴命令",
+      "enh.artSaveBtn": "写入 ~/.ssh/config",
+      "enh.c2Kicker": "03 & 04 · 精细化 Git 提交引擎",
+      "enh.c2Title": "按块精准暂存，<br />提交推送一气呵成。",
+      "enh.c2Desc":
+        "默认开启 Git 暂存区并修复多项已暂存 Diff 渲染细节；并排差异与右键菜单均支持「暂存/取消暂存更改块（Stage / Unstage Hunk）」。提交卡片加入 <code>Commit &amp; Push</code>（<code>⌘⇧↩</code>）、历史回填（<code>⌥↑/↓</code>）与按仓库自动草稿持久化。",
+      "enh.c2ChipDraft": "按仓库草稿保留",
+      "enh.artDraftBadge": "草稿自动保存",
+      "enh.c3Kicker": "05 · 工作台工具集",
+      "enh.c3Title": "VS Code 式 Git 图谱与全套工程效率",
+      "enh.c3Desc":
+        "彩色分支连线 Commit Graph 与节点差异直览、本地文件历史、全项目符号重命名、彩虹嵌套括号高亮、文件夹双目录对比、跨文件书签清单、自定义主题与问题检查卡片。",
+      "enh.c4Kicker": "06 · 终端告警、⌘R 与稳定性加固",
+      "enh.c4Title": "长时间命令主动通知，核心能力默认就绪",
+      "enh.c4Desc":
+        "后台命令 ≥ 10 秒自动在标签展示绿/红结果徽章、浮窗「查看终端」直达与系统通知；新增 <code>⌘R</code> 目录优先模糊历史检索；核心模块默认全开，并修复终端叠加粘滞 Diff 全屏 SIGABRT 崩溃与 Linux CI 构建韧性。",
+      "enh.artToastMsg": "命令完成 · cargo release · 24.2s",
+      "enh.artToastBtn": "查看终端",
+      "enh.artSearch": "目录优先模糊搜索历史命令...",
+
+      "perf.eyebrow": "零框架负担的原生速度",
+      "perf.title": "每一毫秒，皆可度量。",
+      "perf.subtitle":
+        "不依赖 Chromium 与 Node.js。文本布局、语法着色与像素光栅化全部以纯 Rust 直接送达系统显卡合成。",
+      "perf.m1Title": "冷启动首帧",
+      "perf.m1Note": "20 次冷启动实测中位数，秒开即写。",
+      "perf.m2Title": "十万行代码内存",
+      "perf.m2Note": "同时打开 100,000 行工程文件的常驻内存。",
+      "perf.m3Title": "1 GB 大文件秒开",
+      "perf.m3Note": "macOS 实测直接打开 1 GB 日志或数据文件。",
+      "perf.e1T": "CPU 自研软件光栅器",
+      "perf.e1D": "亚像素抗锯齿与高分屏 DPI 无级锐利呈现",
+      "perf.e2T": "macOS IOSurface 直通",
+      "perf.e2D": "帧缓冲零拷贝直交 WindowServer GPU 合成",
+      "perf.e3T": "120Hz 惯性触控物理",
+      "perf.e3D": "双指缩放、横向丝滑滚动与原生光标动效",
+
+      "feat.eyebrow": "完备生产力套件",
+      "feat.title": "小巧机身，内置工程全能。",
+      "feat.subtitle": "编码、差异对比、文档预览、多终端会话与视觉主题体系开箱即得。",
+      "feat.f1T": "16 套科学对比度主题 + 自定义",
+      "feat.f1D":
+        "OKLCH 感知等亮语法配色，标配夜航、远山、晴昼、宣纸四套护眼主题及 Veil / VS Code 系列，并支持用户自定义主题包。",
+      "feat.f2T": "开箱即用的丰富预览与格式化",
+      "feat.f2D":
+        "内置 Markdown 数学公式与 Mermaid 流程图、SVG 缩放、PDF、Word 与电子表格预览；一键联动 rustfmt、Prettier、Black、Ruff、gofmt。",
+      "feat.f3T": "命令行直达与 12 Crate 模块化架构",
+      "feat.f3D":
+        "支持行列定位、两文件并排差异比较与标准输入等待；底层严格解耦为 12 个独立 Rust Crate，工程结构清晰可维护。",
+
+      "specs.title": "技术规格概览",
+      "specs.sub": "纯 Rust 工作区 · 开源协议 Apache-2.0",
+      "specs.r1k": "核心语言与构建工具链",
+      "specs.r2k": "渲染与平台图形后端",
+      "specs.r2v": "自研 CPU 亚像素光栅器 · macOS IOSurface 零拷贝合成 · Cocoa / X11 / Win32",
+      "specs.r3k": "支持操作系统",
+      "specs.r4k": "内置预览与语言支持",
+      "specs.r5k": "shuguangnet/Winc 重点新增模块",
+      "specs.r5v":
+        "Darwin 远程服务端 · SSH 智能弹窗 · Hunk 级暂存与 Commit & Push · Commit Graph · ⌘R 目录历史与长命令告警",
+      "specs.r6k": "模块划分（Crates）",
+
+      "dl.loading": "正在同步 shuguangnet/Winc 最新版本...",
+      "dl.title": "立即安装体验 Winc。",
+      "dl.subtitle":
+        "自动识别您的设备架构；macOS 公开发行版直接下载 DMG，Linux / Windows 可通过 GitHub Actions 获取构建产物或使用原生工具链源码编译。",
+      "dl.recommended": "当前系统推荐",
+      "dl.macDesc": "通用原生体验 · 支持 Apple Silicon 与 Intel 双架构及 Darwin SSH 被控端",
+      "dl.macArm": "下载 Apple Silicon (.dmg)",
+      "dl.macIntel": "Intel x86_64 (.dmg)",
+      "dl.allReleases": "shuguangnet 发布页",
+      "dl.linuxDesc": "支持 x86_64 桌面发行版与轻量静态服务端 SSH 部署",
+      "dl.linuxAppImage": "获取 AppImage / CI 产物",
+      "dl.winDesc": "原生 Win32 + DirectWrite 渲染 · x64 安装包与免安装绿色版",
+      "dl.winExe": "获取 Setup .exe / CI 产物",
+      "dl.upstreamRel": "原仓库 Releases",
+      "dl.buildTitle": "从源码极速构建或打包本地 macOS DMG",
+      "dl.buildMeta": "Rust 1.93+ · cargo build / release/macos/package.sh",
+      "dl.copyCli": "复制 CLI 用法",
+      "dl.copyBuild": "复制构建命令",
+      "dl.copied": "已复制 ✓",
+      "dl.ctaMac": "下载 macOS 版",
+      "dl.ctaLinux": "获取 Linux 版",
+      "dl.ctaWin": "获取 Windows 版",
+      "dl.latestTagPrefix": "最新公开发行版：",
+      "dl.latestTagFallback": "公开发行版与 GitHub Actions 构建可用",
+
+      "footer.note":
+        "1. 119 ms 冷启动、52 MB 内存占用（10 万行文件）与 220 ms 打开 1 GB 大文件均为 macOS 实测参考值，实际表现因硬件规格与工程规模而异。2. 本站展示 shuguangnet/Winc 在上游 DEEIX-AI/Winc（Apache-2.0）基础上的持续工程增强。",
+      "footer.tag": "原生 Rust 代码工作台 · GitHub Pages 官网",
+      "footer.colRepo": "仓库与溯源",
+      "footer.upSite": "原仓库官方网站 winc.si",
+      "footer.colDist": "发行版与构建",
+      "footer.forkRel": "当前仓库 Releases",
+      "footer.actions": "GitHub Actions 发布构建",
+      "footer.upRel": "上游仓库 Releases",
+      "footer.colNav": "页面导航",
+      "footer.top": "返回顶部 ↑",
     },
+
     "en-US": {
-      "nav.overview": "Overview",
+      "nav.tag": "Enhanced",
+      "nav.lineage": "Repositories",
       "nav.enhancements": "Enhancements",
       "nav.performance": "Performance",
       "nav.features": "Features",
-      "nav.repos": "Repositories",
+      "nav.specs": "Specs",
       "nav.download": "Download",
-      "nav.get": "Get Winc",
-      "hero.originPre": "Upstream",
-      "hero.originNow": "Enhanced Fork",
-      "hero.title": "Lighter than air.<br />Faster than thought.",
-      "hero.sub": "Built with Rust and a custom rendering engine. Cold start in 0.1 seconds, 52 MB RAM with 100,000 lines open — enhanced with macOS SSH remote support, Git hunk staging, and a richer terminal workflow.",
-      "hero.download": "Download Winc",
-      "hero.downloadMac": "Download for macOS",
-      "hero.downloadLinux": "Download for Linux",
-      "hero.downloadWin": "Download for Windows",
-      "hero.seeEnhancements": "Explore Enhancements",
-      "hero.github": "Current Repo",
-      "hero.meta": "For macOS (Apple Silicon & Intel), Linux, and Windows · Apache-2.0 · Hosted on GitHub Pages",
+      "nav.cta": "Get Winc",
+
+      "hero.upstreamLabel": "Upstream",
+      "hero.forkLabel": "Enhanced Fork",
+      "hero.title": 'Featherlight.<br /><span class="hero-title-sheen">Blazing Fast.</span>',
+      "hero.subtitle":
+        "Engineered from scratch in Rust 2024 with a custom rasterizer: 119 ms cold start and 52 MB RAM at 100k lines — supercharged in shuguangnet/Winc with native macOS SSH, Hunk-level Git staging, Commit & Push, and terminal workflows.",
+      "hero.primaryCta": "Download for macOS",
+      "hero.secondaryCta": "Explore enhancements",
+      "hero.repoCta": "View repository",
+      "hero.metaNative": "Pure Rust Native · Zero Electron",
+
       "mock.tabEditor": "Editor",
-      "mock.tabDiff": "Stage Hunk",
+      "mock.tabDiff": "Side Diff",
       "mock.tabTerminal": "Terminal · ⌘R",
-      "mock.tabRemote": "SSH Remote",
-      "mock.explorer": "Explorer",
+      "mock.tabRemote": "Remote SSH",
+      "mock.explorer": "Workspace",
+      "mock.commitDraft": "feat(remote): macOS host & SSH dialog",
+      "mock.commitPushBtn": "Commit & Push ⌘⇧↩",
+      "mock.diffTabTitle": "Hunk #1 · ssh/connect.rs",
       "mock.stageHunk": "Stage Hunk",
-      "mock.workingTree": "Working Tree · sticky.rs",
-      "mock.toastMsg": "“cargo build --release” finished (14.2 s)",
-      "mock.toastBtn": "View Terminal",
-      "mock.hpHint": "↩ Insert · ⌘↩ Run",
-      "mock.thisDir": "This folder",
-      "mock.sshTitle": "Connect to Remote Host (macOS & Linux)",
-      "mock.sshPaste": "Parsed pasted command: ssh shuguang@macmini.local -p 2222 -i ~/.ssh/id_ed25519",
-      "mock.sshUser": "Username",
-      "mock.sshHost": "Host",
-      "mock.sshPort": "Port",
-      "mock.dark": "Dark",
-      "mock.light": "Light",
+      "mock.unstageHunk": "Unstage",
+      "mock.toastAlert": "Build done in 18s · View Terminal",
+      "mock.dirScope": "Current dir first · 11 items",
+      "mock.dirBadge": "THIS DIR",
+      "mock.globalBadge": "GLOBAL",
+      "mock.darwinConnected": "macOS Remote Ready",
+      "mock.smartPaste": "Smart Paste",
+      "mock.saveSshConfig": "Save to ~/.ssh/config",
+      "mock.themeDark": "Winc Night",
+      "mock.themeLight": "Winc Day",
+
+      "lineage.eyebrow": "Dual-Repository Lineage",
+      "lineage.title": "Rooted in upstream craft. Tailored for daily velocity.",
+      "lineage.subtitle":
+        "Built transparently on top of DEEIX-AI/Winc so you always know the foundation and every focused enhancement added here.",
+      "lineage.upBadge": "Upstream Origin",
+      "lineage.upDesc":
+        "A pure-Rust code workbench initiated by DEEIX-AI — establishing the zero-Electron text core, CPU software rasterizer, IOSurface compositor, and signature S-curve diff ribbon.",
+      "lineage.up1": "Zero Electron or Chromium dependency; instant startup and minimal footprint",
+      "lineage.up2": "12-crate workspace architecture with previews, syntax highlighting, and remote foundation",
+      "lineage.up3": "Official homepage: winc.si",
+      "lineage.upBtn1": "Upstream GitHub",
+      "lineage.upBtn2": "Visit winc.si",
+      "lineage.forkBadge": "Enhanced Fork · Active",
+      "lineage.forkDesc":
+        "Evolved in shuguangnet/Winc for heavy macOS remote work and rapid Git cycles — shipping native Darwin SSH hosting, smart connect dialogs, hunk staging, Commit Graph, and terminal polish.",
+      "lineage.fork1": "Darwin arm64/x86_64 winc-server packaging, signing, and SSH dialog overhaul",
+      "lineage.fork2": "Git Staging Area ON by default, Stage/Unstage Hunk, Commit & Push, per-repo drafts",
+      "lineage.fork3": "VS Code-style Commit Graph, >=10s command alerts, ⌘R fuzzy history & crash fixes",
+      "lineage.forkBtn1": "shuguangnet/Winc",
+      "lineage.forkBtn2": "Releases & Notes",
+
       "enh.eyebrow": "shuguangnet/Winc Enhancements",
-      "enh.title": "Built on upstream. Refined for daily flow.",
-      "enh.sub": "Extending the upstream DEEIX-AI/Winc repository by eliminating daily bottlenecks across macOS SSH remote development, Git staging/commits, and terminal workflows.",
-      "enh.e1Title": "Native macOS SSH Remote Host Support",
-      "enh.e1Desc": "Compiles, bundles, and signs winc-server-Darwin-arm64 and x86_64 binaries so you can SSH directly into Mac mini or MacBook hosts seamlessly.",
-      "enh.e2Title": "Upgraded SSH Connect Dialog",
-      "enh.e2Desc": "Dedicated username input, smart paste for full ssh commands, one-click save to ~/.ssh/config, remembered last directory, and pinned remote folders.",
-      "enh.e3Title": "Stage / Unstage Hunk & Staging Area ON",
-      "enh.e3Desc": "Git staging area enabled by default with right-click Stage Hunk and Unstage Hunk right inside side-by-side diffs for surgical commits.",
-      "enh.e4Title": "Commit & Push + History & Draft Persistence",
-      "enh.e4Desc": "One-step ⌘⇧↩ / Ctrl+Shift+Enter Commit & Push, commit history recall (⌥↑/↓ and card button), and per-repository draft persistence across branch switches.",
-      "enh.e5Title": "Workspace Productivity Suite & Git Graph",
-      "enh.e5Desc": "Includes VS Code-style colored Commit Graph, Local File History, project-wide Symbol Rename, Rainbow Brackets, Folder Comparison, Bookmarks list, Custom Themes, and Diagnostics.",
-      "enh.e6Title": "Long-Command Alerts, ⌘R History & Stability",
-      "enh.e6Desc": "Green/red tab badges, View Terminal toast, and OS notifications for ≥10s commands; fuzzy directory-first ⌘R history picker; default-on modules; and SIGABRT fullscreen diff fix.",
-      "perf.eyebrow": "Native Performance",
-      "perf.title": "No Electron.<br />Just pure native speed.",
-      "perf.sub": "No embedded browser, no GC pauses. Crafted from scratch in Rust with a custom CPU rasterizer writing directly to IOSurface on macOS.",
-      "perf.m1Title": "Cold start to first frame",
-      "perf.m1Desc": "Median of 20 runs on macOS. Ready to type the instant you open it.",
-      "perf.m2Title": "100,000 lines resident RAM",
-      "perf.m2Desc": "Effortlessly light even across large repositories and multiple windows.",
-      "perf.m3Title": "1 GB file, editable",
-      "perf.m3Desc": "Open gigabyte-scale logs and datasets with smooth scrolling and syntax colors.",
-      "perf.typical": "Typical WebView / Electron editor (reference scale)",
-      "perf.note": "* Winc benchmarks measured on macOS; actual results vary by hardware and system load.",
-      "feat.eyebrow": "Complete Feature Set",
-      "feat.title": "Everything you reach for. Nothing in your way.",
-      "feat.gitTag": "Git Integration",
-      "feat.gitTitle": "Review, stage by hunk, commit & push in one flow.",
-      "feat.gitDesc": "Word-level side-by-side diffs, right-click hunk staging, Commit & Push shortcut, per-repository draft persistence, commit history recall, commit graph, stashes, and blame.",
-      "feat.termTag": "Integrated Terminal",
-      "feat.termTitle": "Long-command alerts and instant ⌘R history.",
-      "feat.termDesc": "Split panes powered by an isolated PTY helper. Get green/red tab badges and desktop notifications when long builds finish, plus a fuzzy directory-first ⌘R command history picker.",
-      "feat.sshTag": "Native SSH Remote",
-      "feat.sshTitle": "Connect natively to macOS and Linux hosts.",
-      "feat.sshDesc": "Smart paste for full ssh commands, dedicated username & identity fields, one-click save to ~/.ssh/config, remembered & pinned remote folders, plus WSL support on Windows.",
-      "feat.previewTag": "Built-in Previews",
-      "feat.previewTitle": "Code and rich documents side by side.",
-      "feat.previewDesc": "Native previews for Markdown (math & Mermaid), SVG, zoomable images, PDF, Word (.docx), and spreadsheets (.xlsx, .csv) with the source always one click away.",
-      "feat.editTag": "Precision Editing",
-      "feat.editTitle": "Multiple cursors, Vim mode, external formatters.",
-      "feat.editDesc": "Fast multi-cursor editing, .gitignore-aware project regex search & replace, native IME, experimental Vim mode, lightweight go-to-definition without a heavy LSP, and external formatters.",
-      "feat.uiTag": "Craft & Polish",
-      "feat.uiTitle": "Sixteen themes, custom themes & fluid gestures.",
-      "feat.uiDesc": "Light and dark themes plus user-supplied themes, island-card geometry, full English & Simplified Chinese UI, and trackpad/touch gestures. Git, Terminal, and SSH work out of the box.",
-      "spec.title": "Technical Specifications & Capabilities",
-      "spec.k1": "Core Engine",
-      "spec.v1": "Rust 2024, custom CPU rasterizer, direct macOS IOSurface presentation, zero Electron/WebView overhead",
-      "spec.k2": "Editing & Navigation",
-      "spec.v2": "Multiple cursors, smooth GB scrolling, rainbow brackets, local history, symbol rename, folder diff, bookmarks list, Vim mode",
-      "spec.k3": "Document Previews",
-      "spec.v3": "Markdown (Math + Mermaid), Images, split-zoom SVG, PDF (macOS / Windows), Word (.docx), Spreadsheets (.xlsx / .csv)",
-      "spec.k4": "Formatters & Checks",
-      "spec.v4": "Auto-detected format-on-save: rustfmt, Prettier, Black, Ruff, gofmt; built-in problem checks card",
-      "spec.k5": "Input & Keymaps",
-      "spec.v5": "Native IME, pixel trackpad zoom & touch gestures, full English & Simplified Chinese UI, VS Code & IDEA keymaps",
-      "spec.k6": "License & Updates",
-      "spec.v6": "Apache License 2.0 · Signed cross-platform in-app updates with built-in release notes",
-      "repo.eyebrow": "Open-Source Provenance",
-      "repo.title": "Built on upstream. Enhanced in the open.",
-      "repo.sub": "Clear attribution and direct links to both the original upstream repository and our actively enhanced fork.",
-      "repo.upBadge": "Upstream Repository",
-      "repo.upDesc": "The original Winc project that pioneered the pure Rust rasterizer, island-card desktop aesthetic, multi-cursor core, and rich built-in previews.",
-      "repo.visitUp": "Visit Upstream ›",
-      "repo.upSite": "Original winc.si ›",
-      "repo.upRel": "Upstream Releases ›",
-      "repo.curBadge": "Current Repo · shuguangnet Fork",
-      "repo.curDesc": "Continuously refined fork featuring macOS SSH remote server support, upgraded SSH connect dialog, diff hunk staging, Commit & Push with drafts, terminal alerts & ⌘R history picker, and stability fixes.",
-      "repo.visitCur": "Visit Current Repo ›",
-      "repo.curRel": "Fork Releases ›",
-      "repo.commits": "View Commits ›",
-      "arch.eyebrow": "Architecture",
-      "arch.title": "Modular Rust core.<br />Native to your CLI.",
-      "arch.desc": "Cleanly split into focused Rust crates: winc-core for text and diffing, winc-syntax for lexers, winc-render for rasterization, winc-pty for terminals, and winc-server for remote SSH hosts.",
-      "arch.cliTitle": "Command Line · CLI",
-      "arch.copy": "Copy",
-      "arch.copied": "Copied",
-      "dl.eyebrow": "Download Center",
-      "dl.title": "Choose your platform.",
-      "dl.latest": "Latest fork release",
-      "dl.allReleases": "Fork Releases ›",
-      "dl.actions": "Latest CI Multi-Platform Builds ›",
-      "dl.upReleases": "Upstream Releases ›",
-      "dl.availabilityNote": "Note: When a public release tag only includes installers for specific platforms, other platform buttons link to the Releases page or GitHub Actions artifacts.",
-      "dl.recommended": "Recommended for your device",
-      "dl.macReq": "macOS 11 or later · Native Apple Silicon & Intel (with macOS & Linux remote servers)",
-      "dl.macArm": "Download for Apple Silicon (.dmg)",
-      "dl.macX64": "Download for Intel (.dmg)",
-      "dl.linuxReq": "x86_64 · X11 & Wayland · AppImage / deb / rpm / Arch",
-      "dl.winReq": "Windows 10 1809 or later · x86_64 · WSL ready",
-      "dl.winExe": "Download Installer (.exe)",
-      "dl.winZip": "Portable ZIP",
-      "dl.srcTitle": "Build the latest enhanced edition from source",
-      "dl.srcDesc": "Clone shuguangnet/Winc to try the latest dev improvements right away, or package a local macOS .dmg:",
-      "footer.note": "Winc is open-source under the Apache-2.0 License, built with Rust 2024. Upstream: DEEIX-AI/Winc (winc.si) · Enhanced fork: shuguangnet/Winc.",
-      "footer.curRepo": "Current Repo",
-      "footer.upRepo": "Upstream Repo",
+      "enh.title": "Every refinement removes a daily friction point.",
+      "enh.subtitle":
+        "From connecting to a remote Mac mini in one paste, to staging an exact diff hunk without touching the CLI.",
+      "enh.c1Kicker": "01 & 02 · Native macOS SSH Workflow",
+      "enh.c1Title": "Native macOS remote hosts,<br />connected in a single paste.",
+      "enh.c1Desc":
+        "Adds full <code>winc-server-Darwin-arm64 / x86_64</code> build, bundle, and signing support. Overhauls the SSH dialog with separate Username fields, smart parsing of full <code>ssh user@host -p ... -i ...</code> commands, one-click Save to <code>~/.ssh/config</code>, last-dir memory, and pinned remote folders.",
+      "enh.c1ChipPin": "Pinned Folders",
+      "enh.artPasteLabel": "Smart Paste",
+      "enh.artSaveBtn": "Save ~/.ssh/config",
+      "enh.c2Kicker": "03 & 04 · Precision Git Engine",
+      "enh.c2Title": "Stage exact hunks.<br />Commit and push in one chord.",
+      "enh.c2Desc":
+        "Staging Area is enabled out of the box with fixed staged diff rendering. Side-by-side diffs and context menus support Stage / Unstage Hunk, while the Commit card adds <code>Commit &amp; Push</code> (<code>⌘⇧↩</code>), history recall (<code>⌥↑/↓</code>), and per-repo persistent drafts.",
+      "enh.c2ChipDraft": "Per-Repo Drafts",
+      "enh.artDraftBadge": "Draft preserved",
+      "enh.c3Kicker": "05 · Workbench & Commit Graph",
+      "enh.c3Title": "VS Code-grade Git Graph & power-user suite",
+      "enh.c3Desc":
+        "Multi-branch colored Commit Graph with inline node diffs, Local File History, Cross-file Symbol Rename, Rainbow Brackets, Dual-folder Comparison, Bookmarks drawer, Custom Themes, and Problem Checks.",
+      "enh.c4Kicker": "06 · Terminal Alerts, ⌘R & Hardening",
+      "enh.c4Title": "Proactive command alerts & rock-solid defaults",
+      "enh.c4Desc":
+        "Commands running >=10s trigger green/red tab badges, View Terminal toast actions, and desktop notifications. Adds <code>⌘R</code> directory-first fuzzy history, enables core modules by default, fixes sticky-diff maximize SIGABRT, and hardens Linux release CI.",
+      "enh.artToastMsg": "Command finished · cargo release · 24.2s",
+      "enh.artToastBtn": "View Terminal",
+      "enh.artSearch": "Fuzzy search dir-first command history...",
+
+      "perf.eyebrow": "Unburdened Native Speed",
+      "perf.title": "Measured in milliseconds. Not seconds.",
+      "perf.subtitle":
+        "No Chromium runtime or JS bridge. Layout, highlighting, and subpixel rasterization flow straight from Rust to system compositors.",
+      "perf.m1Title": "Cold Start",
+      "perf.m1Note": "Median of 20 cold launches on macOS — ready before your hands settle.",
+      "perf.m2Title": "RAM at 100k Lines",
+      "perf.m2Note": "Resident memory footprint with 100,000 source lines open simultaneously.",
+      "perf.m3Title": "1 GB File Open",
+      "perf.m3Note": "Open multi-hundred-megabyte logs and artifacts natively on macOS.",
+      "perf.e1T": "Custom CPU Rasterizer",
+      "perf.e1D": "Crisp subpixel text rendering with razor-sharp HiDPI scaling",
+      "perf.e2T": "Zero-Copy IOSurface",
+      "perf.e2D": "Direct framebuffer composition with macOS WindowServer",
+      "perf.e3T": "120Hz Trackpad Physics",
+      "perf.e3D": "Pinch-to-zoom, horizontal inertia scrolling, and fluid cursor motion",
+
+      "feat.eyebrow": "Complete Workbench",
+      "feat.title": "Everything built in. Zero bloat.",
+      "feat.subtitle": "Editing, diffs, document previews, terminal sessions, and calibrated palettes ready out of the box.",
+      "feat.f1T": "16 Scientific Palettes + Custom Themes",
+      "feat.f1D":
+        "Perceptually balanced OKLCH syntax colors across Winc Night, Slate, Day, Paper, Veil, and VS Code series — plus custom theme loading.",
+      "feat.f2T": "Rich Previews & External Formatters",
+      "feat.f2D":
+        "Built-in Markdown (KaTeX math + Mermaid), zoomable SVG, PDF, .docx, and .xlsx/.csv viewers with rustfmt, Prettier, Black, Ruff, and gofmt integration.",
+      "feat.f3T": "CLI Precision & 12 Modular Crates",
+      "feat.f3D":
+        "Jump directly to file:line:col, compare diffs with winc -d, wait on pipes, all engineered cleanly across 12 decoupled Rust crates.",
+
+      "specs.title": "Technical Specifications",
+      "specs.sub": "Pure Rust Workspace · Apache-2.0 Open Source",
+      "specs.r1k": "Core Language & Toolchain",
+      "specs.r2k": "Rendering & Platform Backends",
+      "specs.r2v": "Custom CPU subpixel rasterizer · macOS IOSurface zero-copy compositor · Cocoa / X11 / Win32",
+      "specs.r3k": "Supported Operating Systems",
+      "specs.r4k": "Built-in Languages & Previews",
+      "specs.r5k": "Key Additions in shuguangnet/Winc",
+      "specs.r5v":
+        "Darwin SSH server · Smart connect dialog · Hunk staging & Commit & Push · Commit Graph · ⌘R dir history & >=10s alerts",
+      "specs.r6k": "Workspace Crates",
+
+      "dl.loading": "Checking latest shuguangnet/Winc release...",
+      "dl.title": "Download Winc today.",
+      "dl.subtitle":
+        "Detects your OS automatically: direct DMGs for macOS public releases, plus GitHub Actions release builds for Linux and Windows or native source builds.",
+      "dl.recommended": "Recommended for You",
+      "dl.macDesc": "Universal native feel · Apple Silicon & Intel DMGs with Darwin SSH remote server",
+      "dl.macArm": "Download Apple Silicon (.dmg)",
+      "dl.macIntel": "Intel x86_64 (.dmg)",
+      "dl.allReleases": "shuguangnet Releases",
+      "dl.linuxDesc": "x86_64 desktop packages and lightweight static remote SSH server",
+      "dl.linuxAppImage": "Get AppImage / CI Artifacts",
+      "dl.winDesc": "Native Win32 + DirectWrite rendering · x64 installer & portable archive",
+      "dl.winExe": "Get Setup .exe / CI Artifacts",
+      "dl.upstreamRel": "Upstream Releases",
+      "dl.buildTitle": "Build from source or package a local macOS DMG",
+      "dl.buildMeta": "Rust 1.93+ · cargo build / release/macos/package.sh",
+      "dl.copyCli": "Copy CLI usage",
+      "dl.copyBuild": "Copy build commands",
+      "dl.copied": "Copied ✓",
+      "dl.ctaMac": "Download for macOS",
+      "dl.ctaLinux": "Get Linux Build",
+      "dl.ctaWin": "Get Windows Build",
+      "dl.latestTagPrefix": "Latest public release: ",
+      "dl.latestTagFallback": "Public releases & GitHub Actions artifacts available",
+
+      "footer.note":
+        "1. Benchmark figures (119 ms cold start, 52 MB RAM at 100k lines, 220 ms for 1 GB file) reflect macOS reference measurements and vary with hardware and project structure. 2. This site showcases ongoing engineering enhancements in shuguangnet/Winc layered over DEEIX-AI/Winc (Apache-2.0).",
+      "footer.tag": "Native Rust Code Workbench · GitHub Pages",
+      "footer.colRepo": "Repositories",
+      "footer.upSite": "Upstream Site winc.si",
+      "footer.colDist": "Distributions",
+      "footer.forkRel": "Current Releases",
+      "footer.actions": "GitHub Actions Release CI",
+      "footer.upRel": "Upstream Releases",
+      "footer.colNav": "Navigation",
+      "footer.top": "Back to top ↑",
     },
   };
 
+  let currentLang = detectInitialLang();
+  let releaseMeta = null; // null = loading, false = fallback, { tagName, dateStr } = loaded
+
+  function renderReleaseBadge() {
+    const versionBadge = document.getElementById("release-version");
+    if (!versionBadge) return;
+    const dict = TRANSLATIONS[currentLang] || TRANSLATIONS["zh-CN"];
+    if (releaseMeta && releaseMeta.tagName) {
+      versionBadge.textContent = `${dict["dl.latestTagPrefix"]}${releaseMeta.tagName}${releaseMeta.dateStr}`;
+    } else if (releaseMeta === false) {
+      versionBadge.textContent = dict["dl.latestTagFallback"];
+    } else {
+      versionBadge.textContent = dict["dl.loading"];
+    }
+  }
+
+  function detectInitialLang() {
+    try {
+      const saved = localStorage.getItem("winc_site_lang");
+      if (saved === "zh-CN" || saved === "en-US") return saved;
+    } catch (_) {}
+    const nav = (navigator.language || "zh-CN").toLowerCase();
+    return nav.startsWith("zh") ? "zh-CN" : "en-US";
+  }
+
   function detectOS() {
-    const ua = `${navigator.userAgent} ${navigator.platform || ""}`.toLowerCase();
-    if (ua.includes("mac")) return "macos";
-    if (ua.includes("win")) return "windows";
-    if (ua.includes("linux")) return "linux";
+    const ua = (navigator.userAgent || "").toLowerCase();
+    const pf = (navigator.platform || "").toLowerCase();
+    if (pf.includes("mac") || ua.includes("mac os")) return "macos";
+    if (pf.includes("win") || ua.includes("windows")) return "windows";
+    if (pf.includes("linux") || ua.includes("linux")) return "linux";
     return "macos";
   }
 
-  const detectedOS = detectOS();
-  let lang = localStorage.getItem("winc-site-lang") || (navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US");
-  if (!i18n[lang]) lang = "zh-CN";
-
-  function applyLang() {
-    const dict = i18n[lang];
+  function applyLanguage(lang) {
+    currentLang = lang;
+    const dict = TRANSLATIONS[lang] || TRANSLATIONS["zh-CN"];
     document.documentElement.lang = lang;
-    document.title = lang === "zh-CN"
-      ? "Winc — 更轻、更快、更顺手的原生代码编辑器"
-      : "Winc — A lighter, faster, native code editor";
 
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
-      if (dict[key]) el.textContent = dict[key];
+      if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
+        el.textContent = dict[key];
+      }
     });
+
     document.querySelectorAll("[data-i18n-html]").forEach((el) => {
       const key = el.getAttribute("data-i18n-html");
-      if (dict[key]) el.innerHTML = dict[key];
+      if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
+        el.innerHTML = dict[key];
+      }
     });
 
+    const toggle = document.getElementById("lang-toggle");
+    if (toggle) toggle.textContent = lang === "zh-CN" ? "EN" : "中文";
+
+    updatePrimaryCTAForOS(dict);
+    renderReleaseBadge();
+
+    try {
+      localStorage.setItem("winc_site_lang", lang);
+    } catch (_) {}
+  }
+
+  function updatePrimaryCTAForOS(dict) {
+    const os = detectOS();
     const heroLabel = document.getElementById("hero-download-label");
     if (heroLabel) {
-      const key = detectedOS === "macos"
-        ? "hero.downloadMac"
-        : detectedOS === "windows"
-          ? "hero.downloadWin"
-          : "hero.downloadLinux";
-      heroLabel.textContent = dict[key] || dict["hero.download"];
+      heroLabel.textContent =
+        os === "windows" ? dict["dl.ctaWin"] : os === "linux" ? dict["dl.ctaLinux"] : dict["dl.ctaMac"];
     }
-
-    const langBtn = document.getElementById("lang-toggle");
-    if (langBtn) langBtn.textContent = lang === "zh-CN" ? "EN" : "中";
-  }
-
-  document.querySelectorAll(".dl-card").forEach((card) => {
-    if (card.getAttribute("data-platform") === detectedOS) {
-      card.classList.add("is-recommended");
-    }
-  });
-
-  document.getElementById("lang-toggle")?.addEventListener("click", () => {
-    lang = lang === "zh-CN" ? "en-US" : "zh-CN";
-    localStorage.setItem("winc-site-lang", lang);
-    applyLang();
-  });
-
-  const tabs = document.querySelectorAll(".win-tab");
-  const panes = document.querySelectorAll(".mock-pane");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const mode = tab.getAttribute("data-mode");
-      tabs.forEach((t) => {
-        const on = t === tab;
-        t.classList.toggle("is-active", on);
-        t.setAttribute("aria-selected", String(on));
-      });
-      panes.forEach((p) => {
-        p.classList.toggle("is-visible", p.getAttribute("data-pane") === mode);
-      });
-    });
-  });
-
-  const mockup = document.getElementById("winc-mockup");
-  const themeBtns = document.querySelectorAll("[data-set-theme]");
-  themeBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const theme = btn.getAttribute("data-set-theme");
-      if (mockup && theme) mockup.setAttribute("data-theme", theme);
-      themeBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
-    });
-  });
-
-  function wireCopy(btnId, text) {
-    const btn = document.getElementById(btnId);
-    btn?.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(text);
-        btn.textContent = i18n[lang]["arch.copied"];
-        setTimeout(() => {
-          btn.textContent = i18n[lang]["arch.copy"];
-        }, 1600);
-      } catch {
-        // Clipboard unavailable
-      }
+    document.querySelectorAll(".dl-tile[data-platform]").forEach((card) => {
+      const isMatch = card.getAttribute("data-platform") === os;
+      card.classList.toggle("is-recommended", isMatch);
     });
   }
 
-  wireCopy("copy-cli", [
-    "winc .",
-    "winc src/main.rs:44:12",
-    "winc --wait COMMIT_EDITMSG",
-    "cargo build 2>&1 | winc -",
-  ].join("\n"));
-
-  wireCopy("copy-build", [
-    "git clone https://github.com/shuguangnet/Winc.git && cd Winc",
-    "cargo run --release",
-    "cargo xtask server && cargo xtask dmg",
-  ].join("\n"));
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-in");
-          observer.unobserve(entry.target);
-        }
+  function wireMockupTabs() {
+    const tabs = document.querySelectorAll(".winc-seg-btn[data-mode]");
+    const panes = document.querySelectorAll(".winc-pane[data-pane]");
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-mode");
+        tabs.forEach((t) => {
+          const active = t === btn;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        panes.forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-pane") === mode));
       });
-    },
-    { threshold: 0.1 }
-  );
-  document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+    });
+
+    const mockup = document.getElementById("winc-mockup");
+    const themeBtns = document.querySelectorAll("[data-set-theme]");
+    const accentChip = document.querySelector(".sb-accent-chip");
+    themeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const theme = btn.getAttribute("data-set-theme") === "light" ? "light" : "dark";
+        if (mockup) mockup.setAttribute("data-theme", theme);
+        themeBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (accentChip) accentChip.textContent = theme === "light" ? "WINC DAY" : "WINC NIGHT";
+      });
+    });
+  }
+
+  function wireClipboardButtons() {
+    const installCopy = (btn, text) => {
+      if (!btn) return;
+      btn.addEventListener("click", async () => {
+        const dict = TRANSLATIONS[currentLang];
+        const prev = btn.textContent;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          }
+          btn.textContent = dict["dl.copied"];
+          setTimeout(() => {
+            const key = btn.getAttribute("data-i18n");
+            btn.textContent = (key && TRANSLATIONS[currentLang][key]) || prev;
+          }, 1600);
+        } catch (_) {}
+      });
+    };
+
+    installCopy(
+      document.getElementById("copy-build"),
+      "git clone https://github.com/shuguangnet/Winc.git && cd Winc && cargo build --release -p winc-app\n./release/macos/package.sh --arch arm64"
+    );
+    installCopy(
+      document.getElementById("copy-cli"),
+      "winc .\nwinc crates/winc-app/src/main.rs:42\nwinc -d before.rs after.rs\nwinc -n . && winc --wait"
+    );
+  }
 
   async function loadLatestRelease() {
+    const versionBadge = document.getElementById("release-version");
+    const setLink = (id, url) => {
+      const el = document.getElementById(id);
+      if (el && url) el.href = url;
+    };
+
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (!res.ok) return;
+      const res = await fetch(REPO_API, { headers: { Accept: "application/vnd.github+json" } });
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const releases = await res.json();
-      if (!Array.isArray(releases) || releases.length === 0) return;
+      const pub = Array.isArray(releases) ? releases.find((r) => !r.draft) : null;
+      if (!pub || !Array.isArray(pub.assets)) throw new Error("No public release");
 
-      const release = releases.find((r) => !r.draft && Array.isArray(r.assets) && r.assets.length > 0) || releases[0];
-      if (!release) return;
+      const findAsset = (re) => pub.assets.find((a) => re.test(a.name))?.browser_download_url;
+      setLink("dl-mac-arm64", findAsset(/arm64.*\.dmg$/i) || pub.html_url || RELEASE_FALLBACK_URL);
+      setLink("dl-mac-x64", findAsset(/(x86_64|x64|intel).*\.dmg$/i) || pub.html_url || RELEASE_FALLBACK_URL);
+      setLink("dl-linux-appimage", findAsset(/\.AppImage$/i) || ACTIONS_RELEASE_URL);
+      setLink("dl-linux-deb", findAsset(/\.deb$/i) || ACTIONS_RELEASE_URL);
+      setLink("dl-linux-rpm", findAsset(/\.rpm$/i) || ACTIONS_RELEASE_URL);
+      setLink("dl-win-exe", findAsset(/\.exe$/i) || ACTIONS_RELEASE_URL);
+      setLink("dl-win-msi", findAsset(/\.msi$/i) || ACTIONS_RELEASE_URL);
+      setLink("dl-win-zip", findAsset(/win.*\.zip$/i) || ACTIONS_RELEASE_URL);
 
-      const versionPill = document.getElementById("release-version");
-      if (versionPill && release.tag_name) {
-        versionPill.textContent = release.tag_name;
-      }
-
-      const assets = release.assets || [];
-      const pick = (pred) => assets.find((a) => pred(a.name.toLowerCase()))?.browser_download_url;
-      const setHref = (id, url) => {
-        const el = document.getElementById(id);
-        if (el && url) el.setAttribute("href", url);
+      releaseMeta = {
+        tagName: pub.tag_name,
+        dateStr: pub.published_at ? ` · ${pub.published_at.slice(0, 10)}` : "",
       };
-
-      const macArm = pick((n) => n.endsWith(".dmg") && (n.includes("arm64") || n.includes("aarch64")));
-      const macX64 = pick((n) => n.endsWith(".dmg") && (n.includes("x64") || n.includes("x86_64")));
-      const appImage = pick((n) => n.endsWith(".appimage"));
-      const deb = pick((n) => n.endsWith(".deb"));
-      const rpm = pick((n) => n.endsWith(".rpm"));
-      const exe = pick((n) => n.endsWith(".exe"));
-      const msi = pick((n) => n.endsWith(".msi"));
-      const zip = pick((n) => n.endsWith(".zip") && n.includes("win"));
-
-      setHref("dl-mac-arm64", macArm || release.html_url || RELEASES_PAGE);
-      setHref("dl-mac-x64", macX64 || release.html_url || RELEASES_PAGE);
-      // Only point Linux / Windows direct buttons to release assets if that release actually includes them;
-      // otherwise direct to the Release workflow artifacts page where recent multi-platform builds live.
-      setHref("dl-linux-appimage", appImage || ACTIONS_RELEASE_PAGE);
-      setHref("dl-linux-deb", deb || ACTIONS_RELEASE_PAGE);
-      setHref("dl-linux-rpm", rpm || ACTIONS_RELEASE_PAGE);
-      setHref("dl-win-exe", exe || ACTIONS_RELEASE_PAGE);
-      setHref("dl-win-msi", msi || ACTIONS_RELEASE_PAGE);
-      setHref("dl-win-zip", zip || ACTIONS_RELEASE_PAGE);
-    } catch {
-      // Keep static fallback URLs
+      renderReleaseBadge();
+    } catch (_) {
+      releaseMeta = false;
+      renderReleaseBadge();
     }
   }
 
-  applyLang();
-  loadLatestRelease();
+  function init() {
+    const toggle = document.getElementById("lang-toggle");
+    if (toggle) {
+      toggle.addEventListener("click", () => {
+        applyLanguage(currentLang === "zh-CN" ? "en-US" : "zh-CN");
+      });
+    }
+
+    applyLanguage(currentLang);
+    wireMockupTabs();
+    wireClipboardButtons();
+    loadLatestRelease();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();

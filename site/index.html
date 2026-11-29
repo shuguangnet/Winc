@@ -4,8 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Winc — 更轻、更快、更顺手的原生代码编辑器</title>
-  <meta name="description" content="Winc 以 Rust 与自研渲染引擎打造：0.1 秒冷启动，十万行代码仅占 52 MB 内存。原生支持并排 Git 差异、内置终端、历史检索与 SSH 远程开发。" />
+  <meta name="description" content="Winc（shuguangnet/Winc 增强版，基于原仓库 DEEIX-AI/Winc）以 Rust 与自研渲染引擎构建：0.1 秒冷启动，十万行代码仅占 52 MB 内存，深度优化 macOS SSH 远程、Git 按块暂存、Commit & Push 与 ⌘R 终端历史面板。" />
   <meta name="theme-color" content="#ffffff" />
+  <meta property="og:title" content="Winc — 更轻、更快、更顺手的原生代码编辑器" />
+  <meta property="og:description" content="0.1 秒启动、52 MB 内存、Rust 自研渲染引擎。基于 DEEIX-AI/Winc 深度增强。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://shuguangnet.github.io/Winc/" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -19,9 +23,10 @@
       </a>
       <nav class="gn-links" aria-label="Primary">
         <a href="#overview" data-i18n="nav.overview">概览</a>
+        <a href="#enhancements" data-i18n="nav.enhancements">深度优化</a>
         <a href="#performance" data-i18n="nav.performance">性能</a>
-        <a href="#features" data-i18n="nav.features">特性</a>
-        <a href="#architecture" data-i18n="nav.architecture">架构</a>
+        <a href="#features" data-i18n="nav.features">软件特点</a>
+        <a href="#repos" data-i18n="nav.repos">仓库溯源</a>
         <a href="#download" data-i18n="nav.download">下载</a>
       </nav>
       <div class="gn-actions">
@@ -36,24 +41,35 @@
     <section class="hero" id="overview">
       <div class="container hero-header reveal">
         <div class="hero-icon-wrap">
-          <img class="hero-icon" src="./icon.svg" alt="Winc Logo" width="92" height="92" />
+          <img class="hero-icon" src="./icon.svg" alt="Winc Logo" width="96" height="96" />
         </div>
-        <p class="eyebrow" data-i18n="hero.eyebrow">Winc · Rust 原生桌面编辑器</p>
+        <div class="hero-origin-pill">
+          <span class="pill-dot"></span>
+          <span data-i18n="hero.originPre">原仓库</span>
+          <a href="https://github.com/DEEIX-AI/Winc" target="_blank" rel="noopener">DEEIX-AI/Winc</a>
+          <span aria-hidden="true">→</span>
+          <span data-i18n="hero.originNow">当前增强版</span>
+          <a href="https://github.com/shuguangnet/Winc" target="_blank" rel="noopener">shuguangnet/Winc</a>
+        </div>
         <h1 class="hero-title" data-i18n-html="hero.title">轻若无物。<br />快如闪电。</h1>
         <p class="hero-sub" data-i18n="hero.sub">
-          以 Rust 与自研渲染引擎打造。0.1 秒直达首帧，十万行代码仅占 52 MB 内存，每一次敲击、滚动与差异审阅都即时响应。
+          以 Rust 与自研渲染引擎从零打造。0.1 秒直达首帧，十万行代码仅占 52 MB 内存——并围绕 macOS SSH 远程、Git 按块暂存提交与终端工作效率进行了深度优化。
         </p>
         <div class="hero-ctas">
           <a class="btn btn-primary" id="hero-download-btn" href="#download">
             <span id="hero-download-label" data-i18n="hero.download">下载 Winc</span>
           </a>
+          <a class="btn btn-link" href="#enhancements">
+            <span data-i18n="hero.seeEnhancements">查看优化亮点</span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </a>
           <a class="btn btn-link" href="https://github.com/shuguangnet/Winc" target="_blank" rel="noopener">
-            <span data-i18n="hero.github">在 GitHub 查看</span>
+            <span data-i18n="hero.github">当前仓库</span>
             <span class="chevron" aria-hidden="true">›</span>
           </a>
         </div>
-        <p class="hero-meta" id="hero-version-meta" data-i18n="hero.meta">
-          支持 macOS（Apple 芯片 / Intel）、Linux 与 Windows · Apache-2.0 开源
+        <p class="hero-meta" data-i18n="hero.meta">
+          支持 macOS（Apple 芯片 / Intel）、Linux 与 Windows · Apache-2.0 开源 · GitHub Pages 官网
         </p>
       </div>
 
@@ -73,14 +89,13 @@
             </div>
             <div class="win-pill-tabs" role="tablist" aria-label="Preview modes">
               <button class="win-tab is-active" role="tab" aria-selected="true" data-mode="editor" data-i18n="mock.tabEditor">编辑器</button>
-              <button class="win-tab" role="tab" aria-selected="false" data-mode="diff" data-i18n="mock.tabDiff">Git 差异</button>
+              <button class="win-tab" role="tab" aria-selected="false" data-mode="diff" data-i18n="mock.tabDiff">Git 按块暂存</button>
               <button class="win-tab" role="tab" aria-selected="false" data-mode="terminal" data-i18n="mock.tabTerminal">终端 · ⌘R</button>
               <button class="win-tab" role="tab" aria-selected="false" data-mode="remote" data-i18n="mock.tabRemote">SSH 远程</button>
             </div>
           </div>
 
           <div class="win-body">
-            <!-- Activity Rail -->
             <aside class="win-rail" aria-hidden="true">
               <span class="rail-icon is-active" title="Files">
                 <svg viewBox="0 0 20 20" fill="none"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.4l1.6 1.8h6A1.5 1.5 0 0 1 17 7.3v7.2A1.5 1.5 0 0 1 15.5 16h-11A1.5 1.5 0 0 1 3 14.5v-9Z" stroke="currentColor" stroke-width="1.4"/></svg>
@@ -93,14 +108,13 @@
               </span>
             </aside>
 
-            <!-- Sidebar Island -->
             <aside class="win-island win-sidebar">
               <div class="sidebar-title" data-i18n="mock.explorer">项目文件</div>
               <ul class="tree">
                 <li class="tree-dir">▾ crates/winc-app/src</li>
-                <li class="tree-file is-selected"><span class="dot rust"></span>main.rs</li>
-                <li class="tree-file"><span class="dot rust"></span>app/terminal/history.rs</li>
+                <li class="tree-file is-selected"><span class="dot rust"></span>app/terminal/history.rs</li>
                 <li class="tree-file"><span class="dot rust"></span>app/remote/connect.rs</li>
+                <li class="tree-file"><span class="dot rust"></span>app/git/commit.rs</li>
                 <li class="tree-file"><span class="dot rust"></span>view/diff/sticky.rs</li>
                 <li class="tree-dir">▾ release/macos</li>
                 <li class="tree-file"><span class="dot sh"></span>package.sh</li>
@@ -108,7 +122,6 @@
               </ul>
             </aside>
 
-            <!-- Main Content Island -->
             <div class="win-island win-stage">
               <!-- Mode 1: Editor -->
               <div class="mock-pane is-visible" data-pane="editor">
@@ -204,8 +217,8 @@
               <!-- Mode 4: SSH Remote Connect -->
               <div class="mock-pane" data-pane="remote">
                 <div class="ssh-card">
-                  <div class="ssh-title" data-i18n="mock.sshTitle">连接到远程主机</div>
-                  <div class="ssh-paste" data-i18n="mock.sshPaste">已智能解析粘贴命令：ssh shuguang@macmini.local -p 2222</div>
+                  <div class="ssh-title" data-i18n="mock.sshTitle">连接到远程主机（支持 macOS / Linux）</div>
+                  <div class="ssh-paste" data-i18n="mock.sshPaste">已智能解析粘贴命令：ssh shuguang@macmini.local -p 2222 -i ~/.ssh/id_ed25519</div>
                   <div class="ssh-fields">
                     <div class="sf"><label data-i18n="mock.sshUser">用户名</label><div class="sf-val">shuguang</div></div>
                     <div class="sf"><label data-i18n="mock.sshHost">主机</label><div class="sf-val">macmini.local</div></div>
@@ -226,10 +239,78 @@
           </div>
         </div>
 
-        <!-- Theme Switcher below Mockup -->
         <div class="theme-switch" role="group" aria-label="Mockup theme">
           <button class="ts-btn is-active" data-set-theme="dark" data-i18n="mock.dark">深色外观</button>
           <button class="ts-btn" data-set-theme="light" data-i18n="mock.light">浅色外观</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Section: What We Enhanced (shuguangnet/Winc vs DEEIX-AI/Winc) -->
+    <section class="section-white enh-section" id="enhancements">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow eyebrow-blue-light" data-i18n="enh.eyebrow">shuguangnet/Winc 专属增强</p>
+          <h2 class="section-title" data-i18n-html="enh.title">在原版之上，消除日常高频卡点。</h2>
+          <p class="section-sub" data-i18n="enh.sub">
+            我们基于上游原仓库 DEEIX-AI/Winc 持续演进，重点补齐 macOS 远程开发、SSH 连接流、Git 精细提交、终端历史交互以及稳定性修复。
+          </p>
+        </div>
+
+        <div class="enh-grid">
+          <article class="enh-card reveal">
+            <div class="enh-num">01</div>
+            <h3 data-i18n="enh.e1Title">原生支持 SSH 连接 macOS 主机</h3>
+            <p data-i18n="enh.e1Desc">
+              补齐 winc-server-Darwin-arm64 与 x86_64 远端服务二进制的构建、打包与签名流程，可直接远程打开 Mac mini / MacBook 项目目录并运行终端，彻底告别「不支持该主机系统」。
+            </p>
+            <div class="enh-meta">Darwin arm64 · Darwin x86_64 · Linux musl</div>
+          </article>
+
+          <article class="enh-card reveal">
+            <div class="enh-num">02</div>
+            <h3 data-i18n="enh.e2Title">SSH 连接弹窗全面重构</h3>
+            <p data-i18n="enh.e2Desc">
+              新增独立用户名输入框；支持直接粘贴完整 ssh 命令（如 ssh user@host -p 2222 -i key）自动拆分填入；支持一键保存到 ~/.ssh/config、记忆上次目录与常用远端目录置顶。
+            </p>
+            <div class="enh-meta">Smart Paste · ~/.ssh/config · Pinned Folders</div>
+          </article>
+
+          <article class="enh-card reveal">
+            <div class="enh-num">03</div>
+            <h3 data-i18n="enh.e3Title">Git 差异视图按块暂存 &amp; 暂存区默认开启</h3>
+            <p data-i18n="enh.e3Desc">
+              默认启用 Git 暂存区视图并修复多项暂存渲染细节；并排差异右键菜单支持「暂存此更改块 / 取消暂存此更改块（Stage / Unstage Hunk）」，精细拆分 commit 一气呵成。
+            </p>
+            <div class="enh-meta">Stage Hunk · Unstage Hunk · Staging Area ON</div>
+          </article>
+
+          <article class="enh-card reveal">
+            <div class="enh-num">04</div>
+            <h3 data-i18n="enh.e4Title">Commit &amp; Push 与草稿/历史持久化</h3>
+            <p data-i18n="enh.e4Desc">
+              支持 ⌘⇧↩ / Ctrl+Shift+Enter 提交并立即推送；提交卡片增加历史提交按钮与 ⌥↑/↓ 快捷回填；按仓库自动持久化未提交草稿，切换分支或仓库不丢字。
+            </p>
+            <div class="enh-meta">Commit &amp; Push · ⌥↑/↓ History · Per-Repo Drafts</div>
+          </article>
+
+          <article class="enh-card reveal">
+            <div class="enh-num">05</div>
+            <h3 data-i18n="enh.e5Title">工作台工具集 &amp; VS Code Git 图谱</h3>
+            <p data-i18n="enh.e5Desc">
+              补齐 Git 提交图谱（分支线着色与对比）、本地文件保存历史、全项目符号重命名、彩虹嵌套括号高亮、文件树双目录对比、跨文件书签列表、自定义主题与问题检查卡片。
+            </p>
+            <div class="enh-meta">Commit Graph · Local History · Symbol Rename · Diagnostics</div>
+          </article>
+
+          <article class="enh-card reveal">
+            <div class="enh-num">06</div>
+            <h3 data-i18n="enh.e6Title">终端长命令提醒 &amp; ⌘R 历史检索 + 稳定性加固</h3>
+            <p data-i18n="enh.e6Desc">
+              后台构建 ≥ 10 秒结束时显示绿/红徽章、直达提示条与桌面系统通知；新增 ⌘R 目录优先模糊历史面板；Git/终端/SSH 默认开箱即用，并修复全屏终端叠加粘滞 Diff 的 SIGABRT 崩溃。
+            </p>
+            <div class="enh-meta">Desktop Alerts · ⌘R History · Zero-Config · Crash Fix</div>
+          </article>
         </div>
       </div>
     </section>
@@ -247,17 +328,17 @@
 
         <div class="metrics-grid">
           <article class="metric-card reveal">
-            <div class="metric-value"><span class="count" data-target="119">119</span><span class="unit">ms</span></div>
+            <div class="metric-value">119<span class="unit">ms</span></div>
             <h3 class="metric-label" data-i18n="perf.m1Title">冷启动直达首帧</h3>
             <p class="metric-desc" data-i18n="perf.m1Desc">20 次冷启动实测中位数，按下回车瞬间即可开始编码。</p>
           </article>
           <article class="metric-card reveal">
-            <div class="metric-value"><span class="count" data-target="52">52</span><span class="unit">MB</span></div>
+            <div class="metric-value">52<span class="unit">MB</span></div>
             <h3 class="metric-label" data-i18n="perf.m2Title">十万行常驻内存</h3>
             <p class="metric-desc" data-i18n="perf.m2Desc">完整加载 100,000 行源码依然轻盈，多开项目毫无压力。</p>
           </article>
           <article class="metric-card reveal">
-            <div class="metric-value"><span class="count" data-target="220">220</span><span class="unit">ms</span></div>
+            <div class="metric-value">220<span class="unit">ms</span></div>
             <h3 class="metric-label" data-i18n="perf.m3Title">1 GB 超大文件</h3>
             <p class="metric-desc" data-i18n="perf.m3Desc">秒级打开 GB 级日志与数据文件，保持平滑滚动与语法高亮。</p>
           </article>
@@ -285,11 +366,11 @@
       </div>
     </section>
 
-    <!-- Apple Bento Feature Grid -->
+    <!-- Apple Bento Feature Grid + Full Capabilities Matrix -->
     <section class="section-light features-section" id="features">
       <div class="container">
         <div class="section-head reveal">
-          <p class="eyebrow" data-i18n="feat.eyebrow">为专注而生</p>
+          <p class="eyebrow" data-i18n="feat.eyebrow">完整软件特点</p>
           <h2 class="section-title" data-i18n-html="feat.title">顺手的工具，全都恰到好处。</h2>
         </div>
 
@@ -298,11 +379,11 @@
             <div class="bento-tag" data-i18n="feat.gitTag">Git 工作流</div>
             <h3 data-i18n="feat.gitTitle">审阅、按块暂存、一键提交并推送。</h3>
             <p data-i18n="feat.gitDesc">
-              词级高亮并排差异、差异视图右键按块暂存与取消暂存、Commit &amp; Push 快捷提交、按仓库保存草稿与历史说明，以及提交图谱、储藏管理和逐行 Blame。
+              词级高亮并排差异、差异视图右键按块暂存与取消暂存、Commit &amp; Push 快捷提交、按仓库保存草稿与历史说明，以及提交图谱、储藏管理（含单文件恢复）和逐行 Blame。
             </p>
             <div class="mini-chips">
               <span>Side-by-Side Diff</span>
-              <span>Stage Hunk</span>
+              <span>Stage / Unstage Hunk</span>
               <span>Commit &amp; Push</span>
               <span>Commit Graph</span>
               <span>Blame &amp; Stash</span>
@@ -313,7 +394,7 @@
             <div class="bento-tag" data-i18n="feat.termTag">内置终端</div>
             <h3 data-i18n="feat.termTitle">长命令提醒，⌘R 历史秒搜。</h3>
             <p data-i18n="feat.termDesc">
-              支持水平/垂直分屏与独立 PTY 辅助进程。构建超过 10 秒结束时给出绿/红标签徽章与桌面系统通知；按下 ⌘R 按当前目录优先模糊检索命令历史，并自动加载项目 Python 虚拟环境。
+              支持水平/垂直分屏与独立 PTY 辅助进程。构建超过 10 秒结束时给出绿/红标签徽章与桌面系统通知；按下 ⌘R 按当前目录优先模糊检索命令历史，并自动识别加载项目 Python 虚拟环境。
             </p>
           </article>
 
@@ -329,7 +410,7 @@
             <div class="bento-tag" data-i18n="feat.previewTag">全能预览</div>
             <h3 data-i18n="feat.previewTitle">源码与文档，一屏兼得。</h3>
             <p data-i18n="feat.previewDesc">
-              内置 Markdown（含数学公式与 Mermaid 图表）、SVG、图片无极缩放、PDF、Word（.docx）与表格（.xlsx / .csv）原生预览，随时一键切回源码。
+              内置 Markdown（含数学公式与 Mermaid 图表）、SVG、图片无极缩放（保持指针处不动）、PDF、Word（.docx）与表格（.xlsx / .csv）原生预览，随时一键切回源码。
             </p>
           </article>
 
@@ -337,16 +418,16 @@
             <div class="bento-tag" data-i18n="feat.editTag">高效编辑</div>
             <h3 data-i18n="feat.editTitle">多光标、Vim 模式与零配置格式化。</h3>
             <p data-i18n="feat.editDesc">
-              流畅多光标、全项目正则查找替换、原生输入法、实验性 Vim 模式、无需重型 LSP 的轻量定义与引用跳转，并无缝调用 rustfmt、Prettier、Ruff、gofmt。
+              流畅多光标、遵循 .gitignore 的全项目正则查找替换、原生输入法、实验性 Vim 模式、无需重型 LSP 的轻量定义跳转与符号重命名，并无缝调用 rustfmt、Prettier、Ruff、gofmt。
             </p>
           </article>
 
           <article class="bento-card span-2 bento-themes reveal">
             <div class="bento-themes-text">
               <div class="bento-tag" data-i18n="feat.uiTag">外观与细节</div>
-              <h3 data-i18n="feat.uiTitle">16 套精心调校的主题，完整中英双语。</h3>
+              <h3 data-i18n="feat.uiTitle">16 套精心调校的主题，支持自定义主题与手势。</h3>
               <p data-i18n="feat.uiDesc">
-                浅色与深色一应俱全，支持跟随系统外观自动切换、岛屿式圆角卡片布局、触控板与触摸屏精细手势。Git、终端与 SSH 模块均默认开箱即用，也可按需单独开关。
+                浅色与深色一应俱全并支持数据目录加载自定义主题，岛屿式圆角卡片布局、完整中英双语、触控板与触摸屏手势（500 ms 长按菜单）。Git、终端与 SSH 均默认开箱即用，也可按需单独开关。
               </p>
             </div>
             <div class="swatches" aria-hidden="true">
@@ -359,12 +440,61 @@
             </div>
           </article>
         </div>
+
+        <!-- Complete Apple Spec Table -->
+        <div class="spec-card reveal">
+          <div class="spec-head" data-i18n="spec.title">技术规格与能力清单</div>
+          <dl class="spec-list">
+            <div class="spec-row"><dt data-i18n="spec.k1">核心引擎</dt><dd data-i18n="spec.v1">Rust 2024、自研 CPU 光栅化渲染器、macOS 直写 IOSurface、无 Electron / WebView 依赖</dd></div>
+            <div class="spec-row"><dt data-i18n="spec.k2">编辑与导航</dt><dd data-i18n="spec.v2">多光标、GB 级文件滚动、彩虹括号着色、本地文件历史、跨文件符号重命名、项目目录对比、跨文件书签、实验性 Vim 模式</dd></div>
+            <div class="spec-row"><dt data-i18n="spec.k3">文件预览</dt><dd data-i18n="spec.v3">Markdown（数学公式 + Mermaid 图）、图片、SVG 分栏缩放、PDF（macOS / Windows）、Word（.docx）、表格（.xlsx / .csv）</dd></div>
+            <div class="spec-row"><dt data-i18n="spec.k4">格式化与检查</dt><dd data-i18n="spec.v4">内置识别并支持保存时格式化：rustfmt、Prettier、Black、Ruff、gofmt；内置问题检查卡片</dd></div>
+            <div class="spec-row"><dt data-i18n="spec.k5">交互与快捷键</dt><dd data-i18n="spec.v5">原生中文输入法、触控板像素缩放与触摸屏手势、完整简体中文与英文界面、内置 VS Code 与 IDEA 快捷键方案</dd></div>
+            <div class="spec-row"><dt data-i18n="spec.k6">开源协议</dt><dd data-i18n="spec.v6">Apache License 2.0 · 跨平台签名应用内更新与更新日志</dd></div>
+          </dl>
+        </div>
       </div>
     </section>
 
-    <!-- Engineering & CLI Dark Section -->
-    <section class="section-dark arch-section" id="architecture">
+    <!-- Repository Provenance, Crate Architecture & CLI Dark Section -->
+    <section class="section-dark arch-section" id="repos">
       <div class="container">
+        <div class="section-head center reveal">
+          <p class="eyebrow eyebrow-blue" data-i18n="repo.eyebrow">开源溯源与仓库说明</p>
+          <h2 class="section-title light" data-i18n="repo.title">致敬上游原仓库，持续维护增强版。</h2>
+          <p class="display-sub" data-i18n="repo.sub">
+            页面清晰标注原仓库与当前增强仓库的完整链接，方便对照特性与获取最新构建包。
+          </p>
+        </div>
+
+        <div class="repo-grid">
+          <article class="repo-card reveal">
+            <div class="repo-badge" data-i18n="repo.upBadge">原仓库 · Upstream</div>
+            <h3>DEEIX-AI / Winc</h3>
+            <p data-i18n="repo.upDesc">
+              Winc 原创项目上游仓库，奠定了纯 Rust 自研渲染引擎、岛屿式界面美学、多光标核心、多格式预览以及跨平台发布体系。
+            </p>
+            <div class="repo-links">
+              <a class="repo-btn" href="https://github.com/DEEIX-AI/Winc" target="_blank" rel="noopener" data-i18n="repo.visitUp">访问原仓库 ›</a>
+              <a class="repo-btn subtle" href="https://winc.si" target="_blank" rel="noopener" data-i18n="repo.upSite">原版官网 winc.si ›</a>
+              <a class="repo-btn subtle" href="https://github.com/DEEIX-AI/Winc/releases" target="_blank" rel="noopener" data-i18n="repo.upRel">原版 Releases ›</a>
+            </div>
+          </article>
+
+          <article class="repo-card is-current reveal">
+            <div class="repo-badge is-blue" data-i18n="repo.curBadge">当前仓库 · shuguangnet 增强版</div>
+            <h3>shuguangnet / Winc</h3>
+            <p data-i18n="repo.curDesc">
+              在原仓库基础上持续优化：新增 macOS SSH 远程服务打包、SSH 弹窗重构、Git Diff 按块暂存与 Commit &amp; Push、终端长命令提醒与 ⌘R 历史面板，以及关键稳定性修复。
+            </p>
+            <div class="repo-links">
+              <a class="repo-btn is-primary" href="https://github.com/shuguangnet/Winc" target="_blank" rel="noopener" data-i18n="repo.visitCur">访问当前仓库 ›</a>
+              <a class="repo-btn subtle" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="repo.curRel">当前仓库 Releases ›</a>
+              <a class="repo-btn subtle" href="https://github.com/shuguangnet/Winc/commits/dev" target="_blank" rel="noopener" data-i18n="repo.commits">查看优化提交 ›</a>
+            </div>
+          </article>
+        </div>
+
         <div class="arch-grid">
           <div class="reveal">
             <p class="eyebrow eyebrow-blue" data-i18n="arch.eyebrow">精工架构</p>
@@ -409,13 +539,20 @@ cargo build 2&gt;&amp;1 | winc -</code></pre>
     <section class="section-white download-section" id="download">
       <div class="container">
         <div class="section-head center reveal">
-          <p class="eyebrow" data-i18n="dl.eyebrow">立即体验</p>
+          <p class="eyebrow" data-i18n="dl.eyebrow">下载中心</p>
           <h2 class="section-title" data-i18n="dl.title">选择你的平台，即刻启程。</h2>
           <p class="dl-sub">
-            <span data-i18n="dl.latest">最新版本</span>
+            <span data-i18n="dl.latest">当前仓库最新发布</span>
             <span class="version-pill" id="release-version">GitHub Releases</span>
             <span class="dl-sep">·</span>
-            <a href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.allReleases">查看全部历史版本与 SHA256 校验 ›</a>
+            <a href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.allReleases">当前仓库 Releases ›</a>
+            <span class="dl-sep">·</span>
+            <a href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener" data-i18n="dl.actions">CI 最新全平台构建产物 ›</a>
+            <span class="dl-sep">·</span>
+            <a href="https://github.com/DEEIX-AI/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.upReleases">原仓库 Releases ›</a>
+          </p>
+          <p class="dl-hint" id="dl-availability-note" data-i18n="dl.availabilityNote">
+            提示：如当前公开 Release 暂仅附带部分平台安装包，对应按钮将自动引导至当前仓库 Releases 或最新 GitHub Actions 构建页面。
           </p>
         </div>
 
@@ -429,7 +566,7 @@ cargo build 2&gt;&amp;1 | winc -</code></pre>
               <span class="rec-badge" data-i18n="dl.recommended">推荐用于你的设备</span>
             </div>
             <h3>macOS</h3>
-            <p class="dl-req" data-i18n="dl.macReq">macOS 11 及以上 · Apple 芯片与 Intel 原生支持</p>
+            <p class="dl-req" data-i18n="dl.macReq">macOS 11 及以上 · Apple 芯片与 Intel 原生支持（内置 macOS / Linux 远端服务）</p>
             <div class="dl-links">
               <a class="btn btn-primary btn-full" id="dl-mac-arm64" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.macArm">下载 Apple 芯片版 (.dmg)</a>
               <a class="btn btn-secondary btn-full" id="dl-mac-x64" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.macX64">下载 Intel 版 (.dmg)</a>
@@ -448,10 +585,10 @@ cargo build 2&gt;&amp;1 | winc -</code></pre>
             <h3>Linux</h3>
             <p class="dl-req" data-i18n="dl.linuxReq">x86_64 · X11 与 Wayland · AppImage / deb / rpm / Arch</p>
             <div class="dl-links">
-              <a class="btn btn-primary btn-full" id="dl-linux-appimage" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener">AppImage (x86_64)</a>
+              <a class="btn btn-primary btn-full" id="dl-linux-appimage" href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener">AppImage (x86_64)</a>
               <div class="dl-row-2">
-                <a class="btn btn-secondary" id="dl-linux-deb" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener">.deb</a>
-                <a class="btn btn-secondary" id="dl-linux-rpm" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener">.rpm</a>
+                <a class="btn btn-secondary" id="dl-linux-deb" href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener">.deb</a>
+                <a class="btn btn-secondary" id="dl-linux-rpm" href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener">.rpm</a>
               </div>
             </div>
           </article>
@@ -467,13 +604,27 @@ cargo build 2&gt;&amp;1 | winc -</code></pre>
             <h3>Windows</h3>
             <p class="dl-req" data-i18n="dl.winReq">Windows 10 1809 及以上 · x86_64 · 支持 WSL</p>
             <div class="dl-links">
-              <a class="btn btn-primary btn-full" id="dl-win-exe" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.winExe">下载安装程序 (.exe)</a>
+              <a class="btn btn-primary btn-full" id="dl-win-exe" href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener" data-i18n="dl.winExe">下载安装程序 (.exe)</a>
               <div class="dl-row-2">
-                <a class="btn btn-secondary" id="dl-win-msi" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener">.msi</a>
-                <a class="btn btn-secondary" id="dl-win-zip" href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener" data-i18n="dl.winZip">便携 ZIP</a>
+                <a class="btn btn-secondary" id="dl-win-msi" href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener">.msi</a>
+                <a class="btn btn-secondary" id="dl-win-zip" href="https://github.com/shuguangnet/Winc/actions/workflows/release.yml" target="_blank" rel="noopener" data-i18n="dl.winZip">便携 ZIP</a>
               </div>
             </div>
           </article>
+        </div>
+
+        <!-- Source Build Box -->
+        <div class="source-box reveal">
+          <div class="source-box-head">
+            <div>
+              <h3 data-i18n="dl.srcTitle">从源码一键构建最新增强版</h3>
+              <p data-i18n="dl.srcDesc">直接拉取 shuguangnet/Winc 的最新 dev 分支体验全部前沿优化，或在 macOS 一键打包本地 .dmg：</p>
+            </div>
+            <button class="copy-btn copy-btn-light" id="copy-build" type="button" data-i18n="arch.copy">复制</button>
+          </div>
+          <pre class="source-code"><code>git clone https://github.com/shuguangnet/Winc.git &amp;&amp; cd Winc
+cargo run --release                      # 直接编译运行最新版
+cargo xtask server &amp;&amp; cargo xtask dmg    # macOS 打包带远端服务的 .dmg</code></pre>
         </div>
       </div>
     </section>
@@ -483,14 +634,15 @@ cargo build 2&gt;&amp;1 | winc -</code></pre>
   <footer class="footer">
     <div class="container">
       <p class="footer-note" data-i18n="footer.note">
-        Winc 以 Apache-2.0 协议开源，采用 Rust 2024 构建。下载包与构建产物均托管于 GitHub Releases。
+        Winc 以 Apache-2.0 协议开源，采用 Rust 2024 构建。上游原仓库为 DEEIX-AI/Winc（winc.si），当前增强仓库为 shuguangnet/Winc。
       </p>
       <div class="footer-bar">
-        <span>Copyright © 2026 Winc · shuguangnet</span>
+        <span>Winc · shuguangnet (Fork of DEEIX-AI/Winc)</span>
         <div class="footer-links">
-          <a href="https://github.com/shuguangnet/Winc" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/shuguangnet/Winc" target="_blank" rel="noopener" data-i18n="footer.curRepo">当前仓库</a>
+          <a href="https://github.com/DEEIX-AI/Winc" target="_blank" rel="noopener" data-i18n="footer.upRepo">原仓库</a>
           <a href="https://github.com/shuguangnet/Winc/releases" target="_blank" rel="noopener">Releases</a>
-          <a href="https://github.com/shuguangnet/Winc/issues" target="_blank" rel="noopener">Issues</a>
+          <a href="https://github.com/shuguangnet/Winc/actions" target="_blank" rel="noopener">Actions</a>
           <a href="https://github.com/shuguangnet/Winc/blob/dev/LICENSE" target="_blank" rel="noopener">Apache-2.0</a>
         </div>
       </div>

@@ -23,7 +23,7 @@ const ERROR_LINES: u64 = 20_000;
 
 /// 重新运行 `text` 要发给 shell 的字节：⌃U 清掉提示符后面已经敲的字，命令按粘贴的方式送进去
 /// （开了括号粘贴时多行命令不会一行一行地跑），再回车。
-fn rerun_bytes(text: &str, modes: Modes) -> Vec<u8> {
+pub(super) fn rerun_bytes(text: &str, modes: Modes) -> Vec<u8> {
     let mut bytes = vec![0x15];
     input::paste(text, modes, &mut bytes);
     bytes.push(b'\r');
@@ -137,18 +137,15 @@ impl App {
 
     /// 一条命令结束了。
     ///
-    /// 不在看这个标签时标签上亮一个点；运行得久、窗口又不在前台时让程序坞
-    /// 图标跳动一次，回到窗口时提示结果。
+    /// 记录到历史命令列表；不在看这个标签时标签上亮一个点并记下完成摘要；
+    /// 运行超过 [`LONG_COMMAND`] 且未正在盯着该终端时，前台窗口直接弹出带「查看终端」按钮的提示条，
+    /// 窗口不在前台时让程序坞图标跳动一次并在回到窗口时提示结果。
     fn terminal_command_finished(&mut self, index: usize, block: &Block) {
         let failed = failed_with_output(block);
-        let t = &mut self.terminal;
-        // 窗口不在前台但面板上就是这个标签时不用点：回来时看到的就是它。
-        if !(t.open && t.active == index) {
-            t.tabs[index].unseen = Some(failed);
-        }
-        if self.window.focused || block.duration.is_none_or(|d| d < LONG_COMMAND) {
-            return;
-        }
+        let tab_id = self.terminal.tabs[index].id;
+        let cwd = super::history::cwd_string(&self.terminal.tabs[index].cwd);
+        self.record_terminal_command(&block.text, cwd, block.exit, block.duration);
+
         let name = command_name(block);
         let duration = format_duration(block.duration.unwrap_or(0));
         let message = match block.exit {
@@ -164,7 +161,27 @@ impl App {
                 duration = duration
             ),
         };
-        t.pending_notice = Some(message);
+
+        let t = &mut self.terminal;
+        let visible_tab = t.open && t.active == index;
+        // 窗口不在前台但面板上就是这个标签时不用点：回来时看到的就是它。
+        if !visible_tab {
+            t.tabs[index].unseen = Some(failed);
+            t.tabs[index].last_finished = Some(message.clone());
+        }
+        if block.duration.is_none_or(|d| d < LONG_COMMAND) {
+            return;
+        }
+        if self.window.focused {
+            // 窗口在前台但用户正在看编辑区、其他标签或收起了面板：立即提醒并附带直达按钮。
+            if !(visible_tab && self.focus == Focus::Terminal) {
+                self.notify_with(message, crate::app::NoticeAction::ShowTerminal(tab_id));
+            }
+            return;
+        }
+        t.pending_notice = Some(message.clone());
+        t.pending_notice_tab = Some(tab_id);
+        crate::system::send_notification("Winc", &message);
         if let Some(window) = &self.window.handle {
             window.request_user_attention(Some(winit::window::UserAttentionType::Informational));
         }
@@ -193,8 +210,9 @@ impl App {
                 self.notify(message);
             }
         } else {
-            if message.is_some() {
-                t.pending_notice = message;
+            if let Some(message) = message {
+                crate::system::send_notification("Winc", &message);
+                t.pending_notice = Some(message);
             }
             if let Some(window) = &self.window.handle {
                 window
@@ -206,14 +224,25 @@ impl App {
 
     /// 窗口回到前台：把不在时结束的长命令的结果提示出来。
     pub(crate) fn terminal_window_focused(&mut self) {
-        if let Some(message) = self.terminal.pending_notice.take() {
-            self.notify(message);
+        let notice = self.terminal.pending_notice.take();
+        let tab_id = self.terminal.pending_notice_tab.take();
+        if let Some(message) = notice {
+            let already_showing = tab_id.is_some_and(|id| {
+                self.terminal.open && self.terminal.tab().is_some_and(|tab| tab.id == id)
+            });
+            match tab_id {
+                Some(id) if !already_showing => {
+                    self.notify_with(message, crate::app::NoticeAction::ShowTerminal(id));
+                }
+                _ => self.notify(message),
+            }
         }
         let t = &mut self.terminal;
         if t.open
             && let Some(tab) = t.tabs.get_mut(t.active)
         {
             tab.unseen = None;
+            tab.last_finished = None;
         }
     }
 

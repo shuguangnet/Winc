@@ -514,6 +514,7 @@ impl App {
             MenuCommand::Paste => self.terminal_paste(),
             MenuCommand::SelectAll => self.terminal_select_all(),
             MenuCommand::TerminalFind => self.open_terminal_find(),
+            MenuCommand::TerminalHistory => self.open_terminal_history(),
             MenuCommand::TerminalClear => self.clear_terminal(),
             MenuCommand::TerminalMaximize => self.toggle_terminal_maximized(),
             MenuCommand::TerminalDock => self.toggle_terminal_position(),

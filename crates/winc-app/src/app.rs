@@ -590,8 +590,10 @@ impl Hover {
             self,
             Hover::TreeTool(_)
                 | Hover::TerminalHeader(
-                    terminal::HeaderHit::Position
+                    terminal::HeaderHit::Tab(_)
+                        | terminal::HeaderHit::Position
                         | terminal::HeaderHit::Maximize
+                        | terminal::HeaderHit::History
                         | terminal::HeaderHit::ShellMenu
                         | terminal::HeaderHit::Find(_)
                         | terminal::HeaderHit::Hide

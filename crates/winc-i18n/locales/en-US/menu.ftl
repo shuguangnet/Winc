@@ -95,6 +95,7 @@ menu-detect-language = Detect from File Name
 menu-search-dismiss = Remove from Results
 menu-terminal-clear = Clear Terminal
 menu-terminal-maximize = Maximize Panel
+menu-terminal-history = Command History…
 menu-terminal-close = Close Terminal
 menu-terminal-copy-command = Copy Command
 menu-terminal-copy-output = Copy Output

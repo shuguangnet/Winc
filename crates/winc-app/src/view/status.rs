@@ -408,7 +408,7 @@ pub(super) fn draw_status(app: &mut App, frame: &mut Frame<'_>) {
         icons::terminal(frame, center, color.alpha(opacity), bar);
         let unseen = app.terminal.tabs.iter().filter_map(|t| t.unseen);
         if !open && let Some(failed) = unseen.reduce(|a, b| a || b) {
-            let dot = if failed { p.error } else { p.accent };
+            let dot = if failed { p.error } else { p.git_added };
             let at = Rect::new(pill.right() - 7.0, pill.y + 2.0, 5.0, 5.0);
             frame.rect_clipped(at, dot.alpha(opacity), 2.5, bar);
         }

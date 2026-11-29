@@ -22,6 +22,9 @@ pub const BADGE_COLORS: usize = 10;
 /// 记住的提交信息的条数上限，与输入框的输入历史相同。
 pub const MAX_COMMIT_MESSAGES: usize = 50;
 
+/// 跨重启保留的终端历史命令条数上限（带目录信息，供「按目录优先」检索）。
+pub const MAX_TERMINAL_HISTORY: usize = 200;
+
 impl State {
     /// 把提交过的信息 `message` 记为最新的一条：相同的旧条目移到最前，超过上限时丢掉最旧的。
     pub fn remember_commit_message(&mut self, message: &str) {
@@ -31,6 +34,19 @@ impl State {
         self.commit_messages.retain(|m| m != message);
         self.commit_messages.insert(0, message.to_owned());
         self.commit_messages.truncate(MAX_COMMIT_MESSAGES);
+    }
+
+    /// 把终端里执行过的命令连同目录记为最新的一条（同目录同命令去重并移到最前）。
+    pub fn remember_terminal_command(&mut self, command: &str, cwd: &str) {
+        let command = command.trim();
+        if command.is_empty() {
+            return;
+        }
+        self.terminal_history
+            .retain(|(c, d)| c != command || d != cwd);
+        self.terminal_history
+            .insert(0, (command.to_owned(), cwd.to_owned()));
+        self.terminal_history.truncate(MAX_TERMINAL_HISTORY);
     }
 }
 
@@ -68,6 +84,8 @@ pub struct State {
     /// 提交过的信息，最新的在前，最多 `MAX_COMMIT_MESSAGES` 条。提交信息框里按 `↑` 翻阅，
     /// 提交按钮的菜单里列出最近的几条；所有窗口和仓库共用，下次启动沿用。
     pub commit_messages: Vec<String>,
+    /// 终端里执行过的命令及工作目录 `(command, cwd)`，最新的在前，最多 `MAX_TERMINAL_HISTORY` 条。
+    pub terminal_history: Vec<(String, String)>,
     /// 提交前检查这次新增的内容里有没有 TODO、FIXME，有时先确认。所有窗口和仓库共用。
     pub commit_check_todo: bool,
     /// 提交前用格式化工具整理要提交的文件。所有窗口和仓库共用。
@@ -597,6 +615,20 @@ impl State {
             .take(MAX_COMMIT_MESSAGES)
             .map(str::to_owned)
             .collect();
+        state.terminal_history = (root.get("terminalHistory").and_then(Json::as_array))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|item| {
+                let obj = item.as_object()?;
+                let cmd = obj.get("command").and_then(Json::as_str)?.trim();
+                if cmd.is_empty() {
+                    return None;
+                }
+                let cwd = obj.get("cwd").and_then(Json::as_str).unwrap_or("");
+                Some((cmd.to_owned(), cwd.to_owned()))
+            })
+            .take(MAX_TERMINAL_HISTORY)
+            .collect();
         state.commit_check_todo = root.get("commitCheckTodo").and_then(Json::as_bool) == Some(true);
         state.commit_reformat = root.get("commitReformat").and_then(Json::as_bool) == Some(true);
         state.pdf_thumbnails_hidden = root
@@ -737,6 +769,16 @@ impl State {
         if !self.commit_messages.is_empty() {
             let messages = self.commit_messages.iter().map(|m| Json::String(m.clone()));
             fields.push(("commitMessages", Json::Array(messages.collect())));
+        }
+        if !self.terminal_history.is_empty() {
+            let items = self.terminal_history.iter().map(|(cmd, cwd)| {
+                let mut entry = vec![("command", Json::String(cmd.clone()))];
+                if !cwd.is_empty() {
+                    entry.push(("cwd", Json::String(cwd.clone())));
+                }
+                Json::object(entry)
+            });
+            fields.push(("terminalHistory", Json::Array(items.collect())));
         }
         if self.commit_check_todo {
             fields.push(("commitCheckTodo", Json::Bool(true)));

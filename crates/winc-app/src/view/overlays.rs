@@ -338,6 +338,12 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
             app_mut.remote_picker_host().unwrap_or_default().to_owned()
         } else if app_mut.overlays.picker.vim_list.is_some() {
             String::new()
+        } else if app_mut.overlays.picker.terminal_history.is_some() {
+            if cfg!(target_os = "macos") {
+                t!("terminal-history-hint-mac").to_owned()
+            } else {
+                t!("terminal-history-hint").to_owned()
+            }
         } else if app_mut.overlays.picker.languages {
             let count = winc_syntax::languages().len();
             t!("workspace-picker-languages", count = count)
@@ -379,6 +385,8 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
             Some(_) => t!("workspace-picker-remote-folders-placeholder"),
             None => t!("workspace-picker-remote-hosts-placeholder"),
         }
+    } else if app.overlays.picker.terminal_history.is_some() {
+        t!("terminal-history-placeholder")
     } else if let Some(list) = &app.overlays.picker.vim_list {
         match list.kind {
             winc_vim::Listing::Registers => t!("workspace-picker-vim-registers"),
@@ -423,6 +431,10 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
     }
     if app.overlays.picker.vim_list.is_some() {
         draw_vim_rows(app, frame, &parts);
+        return;
+    }
+    if app.overlays.picker.terminal_history.is_some() {
+        draw_terminal_history_rows(app, frame, &parts);
         return;
     }
     if app.overlays.picker.languages {
@@ -849,6 +861,107 @@ fn draw_language_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
         let at = (row.x + PICKER_TEXT_X, row);
         let clip = Rect::new(clip.x, clip.y, (right - clip.x).max(0.0), clip.h);
         marked_label(frame, app, app.fonts.ui, at, title, &marked, p.text, clip);
+    }
+}
+
+/// 绘制终端历史命令列表：左侧显示退出状态或提示符图标，中间是命令文本（高亮模糊命中字符），
+/// 右侧显示「当前目录」标签与耗时。
+fn draw_terminal_history_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
+    let p = app.palette;
+    let list = parts.list;
+    let Some(history) = &app.overlays.picker.terminal_history else {
+        return;
+    };
+    if app.overlays.picker.hits.is_empty() {
+        let row = Rect::new(list.x, list.y, list.w, list.h.min(PICKER_ROW));
+        let message = if history.items.is_empty() {
+            t!("terminal-history-empty")
+        } else {
+            t!("terminal-history-no-match")
+        };
+        ui_text(
+            frame,
+            app,
+            list.x + PICKER_TEXT_X,
+            row,
+            message,
+            p.text_dim,
+            list,
+        );
+        return;
+    }
+
+    let scroll = app.overlays.picker.scroll;
+    for i in parts.visible(scroll, app.overlays.picker.hits.len()) {
+        let Some(entry) = history.items.get(app.overlays.picker.hits[i]) else {
+            continue;
+        };
+        let row = parts.row(i, scroll);
+        let clip = row.intersect(list);
+        draw_pick_row(app, frame, row, i, clip);
+
+        let cy = icon_center_y(app, row, app.fonts.ui);
+        let icon_x = row.x + PICKER_ICON_X + icons::FILE_WIDTH / 2.0;
+        match entry.exit {
+            Some(0) => icons::check(frame, (icon_x, cy), 8.5, p.git_added, clip),
+            Some(_) => icons::close(frame, (icon_x, cy), 7.5, p.git_deleted, clip),
+            None => icons::chevron(
+                frame,
+                (icon_x, cy),
+                7.5,
+                icons::Direction::Right,
+                p.text_dim,
+                clip,
+            ),
+        }
+
+        let mut right = row.right() - 12.0;
+        if let Some(ms) = entry.duration {
+            let dur = crate::app::terminal::format_duration(ms);
+            let w = frame.measure(FontKind::Ui, app.fonts.ui_small, &dur);
+            right -= w;
+            ui_text_small(frame, app, right, row, &dur, p.text_dim, clip);
+            right -= 10.0;
+        }
+        if entry.same_dir {
+            let label = t!("terminal-history-current-dir");
+            let w = frame.measure(FontKind::Ui, app.fonts.ui_small, label);
+            let pill_w = w + 10.0;
+            let pill_h = 16.0;
+            let pill = Rect::new(
+                right - pill_w,
+                (row.y + (row.h - pill_h) / 2.0).round(),
+                pill_w,
+                pill_h,
+            );
+            frame.rect_clipped(pill, p.hover, 4.0, clip);
+            ui_text_small(frame, app, pill.x + 5.0, row, label, p.accent, clip);
+            right = pill.x - 10.0;
+        }
+
+        let multiline = entry.command.contains('\n');
+        let display: Cow<'_, str> = if multiline {
+            Cow::Owned(entry.command.replace('\n', " ↵ "))
+        } else {
+            Cow::Borrowed(&entry.command)
+        };
+        let marked = if multiline {
+            Vec::new()
+        } else {
+            app.terminal_history_matched(i)
+        };
+        let at = (row.x + PICKER_TEXT_X, row);
+        let text_clip = Rect::new(clip.x, clip.y, (right - clip.x).max(0.0), clip.h);
+        marked_label(
+            frame,
+            app,
+            app.fonts.ui,
+            at,
+            &display,
+            &marked,
+            p.text,
+            text_clip,
+        );
     }
 }
 

@@ -513,6 +513,8 @@ pub enum MenuCommand {
     MarkdownLineNumbers,
     /// 终端：查找。
     TerminalFind,
+    /// 终端的右键菜单：打开历史命令检索面板。
+    TerminalHistory,
     /// 终端：清屏和回滚缓冲。
     TerminalClear,
     /// 终端：最大化面板（最大化时打勾）。
@@ -715,6 +717,7 @@ impl MenuCommand {
             MenuCommand::RevealSource => t!("menu-reveal-source"),
             MenuCommand::MarkdownLineNumbers => t!("menu-markdown-line-numbers"),
             MenuCommand::TerminalFind => t!("cmd-find"),
+            MenuCommand::TerminalHistory => t!("menu-terminal-history"),
             MenuCommand::TerminalClear => t!("menu-terminal-clear"),
             MenuCommand::TerminalMaximize => t!("menu-terminal-maximize"),
             MenuCommand::NewTerminal => t!("cmd-new-terminal"),
@@ -876,6 +879,7 @@ impl MenuCommand {
             MenuCommand::Paste => Action::Paste,
             MenuCommand::SelectAll => Action::SelectAll,
             MenuCommand::TerminalFind => Action::FindInTerminal,
+            MenuCommand::TerminalHistory => Action::TerminalCommandHistory,
             MenuCommand::TerminalClear => Action::ClearTerminal,
             MenuCommand::TerminalMaximize => Action::MaximizeTerminal,
             MenuCommand::TerminalDock => Action::ToggleTerminalPosition,

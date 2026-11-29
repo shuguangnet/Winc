@@ -206,6 +206,8 @@ pub(crate) struct TermTab {
     pub folded: Vec<u32>,
     /// 不在看这个标签时有命令结束了，标签上亮一个点：最后结束的那条失败了没有。
     pub unseen: Option<bool>,
+    /// 后台结束的最后一条命令的摘要（用于标签悬停提示，切到该标签后清除）。
+    pub last_finished: Option<String>,
     /// 面板上放得下几行（0 表示和屏幕一样）。
     ///
     /// 新的尺寸告诉了辅助进程、重排好的屏幕还没回来时，
@@ -314,6 +316,7 @@ impl TermTab {
             early_blocks: None,
             folded: Vec::new(),
             unseen: None,
+            last_finished: None,
             shown: 0,
             resizing: None,
             ahead: false,

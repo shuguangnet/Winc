@@ -240,6 +240,7 @@ cmd-scroll-terminal-bottom = 终端：滚动到底部
 cmd-rename-terminal = 终端：重命名
 cmd-previous-command = 终端：上一条命令
 cmd-next-command = 终端：下一条命令
+cmd-terminal-history = 终端：历史命令
 cmd-fold-output = 终端：折叠命令的输出
 cmd-unfold-output = 终端：展开命令的输出
 cmd-next-error = 终端：下一处错误

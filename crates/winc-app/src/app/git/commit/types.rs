@@ -437,6 +437,10 @@ pub enum CommitTarget {
     Branch,
     /// 分支行右端的同步控件：同步、发布或获取，见 [`crate::app::App::git_sync`]。
     Sync,
+    /// 分支行下方的突出快捷按钮：执行 `git pull --rebase`（拉取并变基）。
+    PullRebase,
+    /// 冲突或进行中操作横幅正文区域：点击打开第一个冲突文件并定位到冲突点。
+    ConflictBanner,
     /// 拆分按钮左边的「提交」。
     Commit,
     /// 拆分按钮右边的下拉箭头：弹「提交并推送」；卡片太窄、放不下勾选框时还有「修改上一次提交」。
@@ -526,10 +530,12 @@ pub(crate) struct CommitParts {
     pub header: Rect,
     /// 标题行右端的「Git 日志」「刷新」「⋯」三个按钮。
     pub tools: [(Rect, CommitTarget); 3],
-    /// 合并、变基等操作暂停时改动列表上方的说明条及其右端的「中止」按钮。
+    /// 合并、变基等操作暂停或存在冲突文件时改动列表上方的说明条，以及右端可选的「中止」按钮。
     ///
-    /// 没有进行中的操作时为 `None`。
-    pub banner: Option<(Rect, Rect)>,
+    /// 没有进行中的操作且没有冲突文件时为 `None`。
+    pub banner: Option<(Rect, Option<Rect>)>,
+    /// 分支行下方的突出「拉取并变基 (`git pull --rebase`)」快捷按钮；非仓库或浏览历史提交时为 `None`。
+    pub pull_rebase: Option<Rect>,
     /// 视图底部的提交卡片：提交信息和底行的勾选框、按钮都在里面。
     ///
     /// 不显示（见 [`crate::app::App::commit_compose_shown`]）时为 `None`，下面几项都是空矩形。

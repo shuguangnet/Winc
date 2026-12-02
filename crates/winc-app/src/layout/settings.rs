@@ -182,11 +182,22 @@ impl SettingsPage {
                     Setting::GitAutoFetch,
                 ]),
             ],
-            SettingsPage::Modules => vec![plain(vec![
-                Setting::GitModule,
-                Setting::TerminalModule,
-                Setting::RemoteModule,
-            ])],
+            SettingsPage::Modules => vec![
+                plain(vec![
+                    Setting::GitModule,
+                    Setting::TerminalModule,
+                    Setting::RemoteModule,
+                ]),
+                Section {
+                    title: Some(t!("settings-section-arthas")),
+                    items: vec![
+                        Setting::ArthasOss,
+                        Setting::ArthasAutoCompile,
+                        Setting::ArthasUseRedefine,
+                        Setting::ArthasBootUrl,
+                    ],
+                },
+            ],
             SettingsPage::Format => {
                 let mut sections = vec![
                     plain(vec![
@@ -422,6 +433,14 @@ pub enum Setting {
     TerminalModule,
     /// 远程模块的开关。
     RemoteModule,
+    /// Arthas 阿里云 OSS 地址与凭据配置入口按钮。
+    ArthasOss,
+    /// Arthas 热部署上传前是否自动增量编译。
+    ArthasAutoCompile,
+    /// Arthas 热部署是否使用 `redefine` 模式（关闭时默认 `retransform`）。
+    ArthasUseRedefine,
+    /// 容器内缺少 `arthas-boot.jar` 时的自定义下载地址。
+    ArthasBootUrl,
     /// 「快捷键」页顶部的搜索框。
     ///
     /// 该页没有设置项，选中这一项即表示停留在该页。
@@ -539,9 +558,13 @@ impl Setting {
             | Setting::GitAutoFetch
             | Setting::GitTree
             | Setting::DiffInline => SettingsPage::Git,
-            Setting::GitModule | Setting::TerminalModule | Setting::RemoteModule => {
-                SettingsPage::Modules
-            }
+            Setting::GitModule
+            | Setting::TerminalModule
+            | Setting::RemoteModule
+            | Setting::ArthasOss
+            | Setting::ArthasAutoCompile
+            | Setting::ArthasUseRedefine
+            | Setting::ArthasBootUrl => SettingsPage::Modules,
             Setting::KeySearch => SettingsPage::Keys,
         }
     }
@@ -627,6 +650,10 @@ impl Setting {
             Setting::GitPath => t!("settings-git-path"),
             Setting::TerminalModule => t!("settings-terminal-module"),
             Setting::RemoteModule => t!("settings-remote-module"),
+            Setting::ArthasOss => t!("settings-arthas-oss"),
+            Setting::ArthasAutoCompile => t!("settings-arthas-auto-compile"),
+            Setting::ArthasUseRedefine => t!("settings-arthas-use-redefine"),
+            Setting::ArthasBootUrl => t!("settings-arthas-boot-url"),
             Setting::KeySearch => t!("settings-key-search"),
         }
     }
@@ -681,6 +708,10 @@ impl Setting {
             Setting::SkipOnSave => Some(t!("settings-skip-on-save-desc")),
             Setting::GitModule => Some(t!("settings-git-module-desc")),
             Setting::RemoteModule => Some(t!("settings-remote-module-desc")),
+            Setting::ArthasOss => Some(t!("settings-arthas-oss-desc")),
+            Setting::ArthasAutoCompile => Some(t!("settings-arthas-auto-compile-desc")),
+            Setting::ArthasUseRedefine => Some(t!("settings-arthas-use-redefine-desc")),
+            Setting::ArthasBootUrl => Some(t!("settings-arthas-boot-url-desc")),
             Setting::GitConfirmPush => Some(t!("settings-git-confirm-push-desc")),
             Setting::GitRememberCredentials => Some(t!("settings-git-remember-credentials-desc")),
             Setting::SystemProxy => Some(t!("settings-system-proxy-desc")),
@@ -752,6 +783,8 @@ impl Setting {
             | Setting::GitStagingArea
             | Setting::TerminalModule
             | Setting::RemoteModule
+            | Setting::ArthasAutoCompile
+            | Setting::ArthasUseRedefine
             | Setting::TerminalCopyOnSelect
             | Setting::TerminalConfirmClose
             | Setting::TerminalPrompt
@@ -760,7 +793,8 @@ impl Setting {
             Setting::FormatCommand(_)
             | Setting::FixCommand(_)
             | Setting::TerminalShell
-            | Setting::GitPath => SettingControl::Command,
+            | Setting::GitPath
+            | Setting::ArthasBootUrl => SettingControl::Command,
             Setting::SkipOnSave
             | Setting::Language
             | Setting::BackgroundImage
@@ -783,7 +817,7 @@ impl Setting {
             | Setting::Repository
             | Setting::Community
             | Setting::License => SettingControl::Link,
-            Setting::Updates => SettingControl::Button,
+            Setting::Updates | Setting::ArthasOss => SettingControl::Button,
         }
     }
 }
@@ -1363,7 +1397,10 @@ fn row_height(
             rows * tile.1 + (rows - 1.0) * THEME_GRID_GAP + THEME_GRID_PAD * 2.0
         }
         SettingControl::Command
-            if !matches!(setting, Setting::TerminalShell | Setting::GitPath) =>
+            if !matches!(
+                setting,
+                Setting::TerminalShell | Setting::GitPath | Setting::ArthasBootUrl
+            ) =>
         {
             SETTINGS_ROW_TALL
         }
@@ -1394,7 +1431,7 @@ pub fn description_lines<'a>(
     room: f32,
     measure: &mut dyn FnMut(&str) -> f32,
 ) -> Vec<&'a str> {
-    if setting == Setting::Updates {
+    if matches!(setting, Setting::Updates | Setting::ArthasOss) {
         return vec![text];
     }
     let mut lines = crate::layout::wrap_text(text, room, measure);

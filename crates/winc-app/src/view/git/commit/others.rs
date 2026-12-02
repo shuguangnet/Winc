@@ -443,13 +443,24 @@ fn draw_other_group(
     };
     let count = app.other_status(repo, |_, status| count(status));
     let row = CommitTarget::OtherGroup(repo, group);
+    let is_conflicts = group == OtherGroup::Conflicts;
     let staged = group == OtherGroup::Staged;
     let stage = CommitTarget::OtherGroupStage(repo, !staged);
     let hover = app.pointer.hover;
-    let hovered = hover == Hover::Commit(row) || hover == Hover::Commit(stage);
+    let hovered = hover == Hover::Commit(row) || (!is_conflicts && hover == Hover::Commit(stage));
     shade_hovered(app, frame, (list, band), row);
-    if staging && hovered {
+    if staging && hovered && !is_conflicts {
         draw_stage_button(app, frame, (list, band), stage, !staged, hits);
+    } else if is_conflicts {
+        let pill_row = Rect::new(band.x, band.y, band.w + 4.0 - END_PAD, band.h);
+        draw_count_pill_in(
+            app,
+            frame,
+            pill_row,
+            &count.unwrap_or(0).to_string(),
+            (p.git_conflict.alpha(0.18), p.git_conflict),
+            list,
+        );
     } else {
         draw_count_pill(app, frame, band, &count.unwrap_or(0).to_string(), list);
     }
@@ -475,7 +486,11 @@ fn draw_other_group(
         check + ICON,
         band,
         group.title(),
-        p.text_muted,
+        if is_conflicts {
+            p.git_conflict
+        } else {
+            p.text_muted
+        },
         list,
     );
     hits.push((band.intersect(list), row));

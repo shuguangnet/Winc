@@ -94,6 +94,7 @@ fn draw_card(app: &mut App, frame: &mut Frame<'_>, layout: &DialogLayout) {
         FormKind::Question(..)
         | FormKind::Remote { .. }
         | FormKind::Connect
+        | FormKind::ArthasOss
         | FormKind::GoToRevision
         | FormKind::CompareRevision { .. }
         | FormKind::RenameGroup
@@ -331,11 +332,14 @@ fn draw_question(app: &mut App, frame: &mut Frame<'_>, layout: &DialogLayout) {
         (layout.fourth, DialogPart::Fourth),
     ];
     let connecting = matches!(dialog.kind, FormKind::Connect);
+    let arthas_oss = matches!(dialog.kind, FormKind::ArthasOss);
     for (input, (rect, part)) in view.inputs.iter().zip(fields) {
         draw_field(app, frame, rect, part, &plan, input.placeholder);
     }
     let check_label = if connecting {
         t!("workspace-remote-dialog-save-config")
+    } else if arthas_oss {
+        t!("arthas-oss-dialog-use-redefine")
     } else {
         t!("git-question-remember")
     };

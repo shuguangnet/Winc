@@ -487,6 +487,27 @@ pub fn editor_menu(editable: bool, selected: bool, bookmarked: bool) -> Vec<Menu
     menu
 }
 
+/// 返回 Java 编辑区右键中的「Arthas 热部署与诊断 (Erda)」子菜单项。
+///
+/// `has_method` 表示光标当前是否位于某个方法内，控制方法级 `jad`/`watch`/`trace` 的可用状态。
+pub fn arthas_menu(has_method: bool) -> Vec<MenuEntry> {
+    use MenuCommand::*;
+    use MenuEntry::{Item, Separator};
+
+    vec![
+        Item(ArthasHotSwapErda, true),
+        Item(ArthasHotSwapSession, true),
+        Separator,
+        Item(ArthasDecompile, true),
+        Item(ArthasDecompileMethod, has_method),
+        Item(ArthasClassLoader, true),
+        Item(ArthasWatch, has_method),
+        Item(ArthasTrace, has_method),
+        Separator,
+        Item(ArthasConfigureOss, true),
+    ]
+}
+
 /// 返回终端里的菜单项：右键点在命令块上时（`block`：报了命令行，能不能重新运行）先是复制命令、
 /// 复制输出、重新运行；然后复制（有选区时）、粘贴（程序还在运行时）、全选，查找、清屏，最大化
 /// 面板，新建、关闭终端。

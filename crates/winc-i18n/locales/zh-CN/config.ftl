@@ -64,3 +64,4 @@ config-label-vim-yank-highlight = 复制后高亮的毫秒数
 config-label-repository-scan-depth = 仓库扫描深度
 config-label-lines = 行数
 config-label-contrast = 对比度
+config-label-arthas-url-expire = OSS 签名有效期（秒）

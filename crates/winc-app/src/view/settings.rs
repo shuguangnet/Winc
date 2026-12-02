@@ -383,6 +383,12 @@ fn draw_row(app: &mut App, frame: &mut Frame<'_>, row: &SettingRow, clip: Rect) 
                     let text = ellipsize(frame, &text, app.fonts.ui_small, room);
                     ui_text_small(frame, app, x, bottom, &text, color, clip);
                 }
+                // Arthas OSS：已配置时直接显示当前地址与 Erda 下载域名，未配置时显示说明。
+                Setting::ArthasOss => {
+                    let (text, color) = arthas_oss_status(app);
+                    let text = ellipsize(frame, &text, app.fonts.ui_small, room);
+                    ui_text_small(frame, app, x, bottom, &text, color, clip);
+                }
                 // 说明按布局时的宽度折行，最后一行仍放不下时在末尾截短。
                 setting => {
                     let text = setting.description().unwrap_or_default();
@@ -418,8 +424,10 @@ fn draw_row(app: &mut App, frame: &mut Frame<'_>, row: &SettingRow, clip: Rect) 
 
     match row.setting.control() {
         SettingControl::Font => draw_field(app, frame, row, clip),
-        // 「Git 程序」是填写的路径，没有可选的菜单：始终画成输入框。
-        SettingControl::Command if editing || row.setting == Setting::GitPath => {
+        // 「Git 程序」与「arthas-boot.jar 地址」是手填的路径/URL，没有下拉菜单：始终画成输入框。
+        SettingControl::Command
+            if editing || matches!(row.setting, Setting::GitPath | Setting::ArthasBootUrl) =>
+        {
             draw_field(app, frame, row, clip)
         }
         SettingControl::Command => {
@@ -514,8 +522,19 @@ fn draw_row(app: &mut App, frame: &mut Frame<'_>, row: &SettingRow, clip: Rect) 
             None
         }
         SettingControl::Button => {
-            // 不支持应用内更新时说明行已写明原因，不显示按钮；正在检查、下载时按钮变淡。
-            if app.updates_supported() {
+            if row.setting == Setting::ArthasOss {
+                let label = t!("settings-arthas-configure");
+                draw_action_button(
+                    app,
+                    frame,
+                    row.control,
+                    label,
+                    ButtonRole::Normal,
+                    true,
+                    hovered,
+                );
+            } else if app.updates_supported() {
+                // 不支持应用内更新时说明行已写明原因，不显示按钮；正在检查、下载时按钮变淡。
                 let enabled = app.can_check_updates();
                 let label = t!("settings-check-now");
                 let role = ButtonRole::Normal;
@@ -616,6 +635,30 @@ fn found_text(version: &str) -> String {
 
 /// 「关于」页「更新」一行下方的状态文字和颜色；也是状态栏更新按钮的悬停提示（见
 /// `status::update_tooltip`）。
+/// 返回「阿里云 OSS 地址与凭据」一行的状态文字和颜色：已配置时展示当前地址与可选 Erda 域名。
+fn arthas_oss_status(app: &App) -> (String, Color) {
+    let p = app.palette;
+    let url = crate::app::arthas::oss::format_oss_address(
+        app.config.arthas_oss_endpoint.as_deref().unwrap_or(""),
+        app.config.arthas_oss_bucket.as_deref().unwrap_or(""),
+        app.config.arthas_oss_prefix.as_deref().unwrap_or(""),
+    );
+    if url.is_empty() {
+        return (t!("settings-arthas-oss-desc").to_owned(), p.text_muted);
+    }
+    let text = match app
+        .config
+        .arthas_oss_download_endpoint
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(download) => format!("{url} · Erda: {download}"),
+        None => url,
+    };
+    (text, p.accent)
+}
+
 pub(in crate::view) fn update_status(app: &App) -> (String, Color) {
     use crate::winc::UpdateState;
     let p = app.palette;
@@ -727,6 +770,10 @@ fn draw_field(app: &mut App, frame: &mut Frame<'_>, row: &SettingRow, clip: Rect
         }
         Setting::TerminalShell => (None, t!("settings-terminal-shell-placeholder")),
         Setting::GitPath => (app.config.git_path.clone(), t!("settings-git-path-auto")),
+        Setting::ArthasBootUrl => (
+            app.config.arthas_boot_url.clone(),
+            t!("settings-arthas-boot-url-default"),
+        ),
         _ => (app.config.editor_font.clone(), t!("settings-font-default")),
     };
     // 字体输入框的文字不进入右端的下拉按钮。

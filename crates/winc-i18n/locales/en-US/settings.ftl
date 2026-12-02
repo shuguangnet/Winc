@@ -289,3 +289,17 @@ settings-zoom = Zoom { $zoom }%
 settings-config-backed-up = The configuration file couldn’t be parsed; it was saved as { $path } and the new settings were written
 settings-config-comments-backed-up = Comments in the configuration file can’t be kept when writing settings; the original was saved as { $path }
 settings-config-write-failed = Couldn’t write the configuration file: { $error }
+
+## Arthas hot swap (Java / Erda).
+
+settings-section-arthas = Arthas Hot Swap (Java / Erda)
+settings-arthas-oss = Aliyun OSS & Credentials
+settings-arthas-oss-desc = Configure Aliyun OSS URL, AccessKey (stored in OS keychain), and Erda download endpoint
+settings-arthas-configure = Configure…
+settings-arthas-auto-compile = Auto-compile before upload
+settings-arthas-auto-compile-desc = Run incremental Maven or Gradle compile when .class files are missing or stale
+settings-arthas-use-redefine = Use redefine for hot swap
+settings-arthas-use-redefine-desc = When off, generates rollback-safe retransform commands by default
+settings-arthas-boot-url = arthas-boot.jar URL
+settings-arthas-boot-url-desc = Download URL when arthas-boot.jar isn’t preinstalled in Erda pods
+settings-arthas-boot-url-default = Default official URL

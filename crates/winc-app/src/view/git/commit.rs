@@ -157,6 +157,7 @@ pub(in crate::view) fn draw_commit(
     let widths = context_widths(app, frame, parts.branch);
     let widths = app.track_context_row(widths);
     draw_context(app, frame, &parts, widths, &mut hits);
+    draw_pull_rebase(app, frame, &parts, &mut hits);
     draw_banner(app, frame, &parts, &mut hits);
     draw_worktrees(app, frame, &parts, &mut hits);
     // 储藏一组：先按此刻的滚动上限收紧位置（储藏删掉、组收起后不会停在空白处），各行画完再把

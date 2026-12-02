@@ -186,23 +186,11 @@ fn stepping_past_the_last_change_opens_the_commits_next_file() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 返回历史差异文件列表当前的各行（借用提交视图的列表排出）。
-fn log_rows(app: &mut App) -> std::rc::Rc<crate::app::git::commit::CommitRows> {
-    app.with_log_list(|app| app.commit_rows()).unwrap()
-}
-
-/// 点击历史差异文件列表的第 `row` 行（列表没有滚动）。
-fn click_log_row(app: &mut App, row: usize) {
-    let list = app.commit_parts().list;
-    let y = list.y + (row as f32 + 0.5) * crate::app::git::commit::COMMIT_ROW;
-    click(app, (list.x + 40.0, y));
-}
-
-/// 历史差异的侧栏借用提交视图的改动列表，只列出该提交改动的文件：目录可以收起、展开，
-/// 日志改选其他提交后仍对应原提交，点击文件在同一个差异标签中打开。
+/// 从日志打开历史提交的差异时不接管也不修改左侧 Git 操作区域（与 VS Code 一致）：
+/// 侧栏收起时保持收起，展开在提交视图时保持工作区改动、Pull --rebase 与提交图完整可见；
+/// 仍可在差异标签内按顺序切换到同一提交的其他文件。
 #[test]
-fn commit_diff_sidebar_lists_only_that_commits_changed_files() {
-    use crate::app::git::commit::CommitRow;
+fn commit_diff_keeps_the_git_sidebar_untouched_and_steps_commit_files() {
     use crate::app::git::log::LogTarget;
 
     let Some((mut app, root)) = git_app("git-log-file-tree", false) else {
@@ -218,7 +206,6 @@ fn commit_diff_sidebar_lists_only_that_commits_changed_files() {
     show_all_log(&mut app);
     let log_index = app.editor.active.unwrap();
     app.set_sidebar(false);
-    // 显示方式与提交视图共用，默认平铺；该测试检查树形。
     app.git.commit.set_flat(false);
     app.press_log(LogTarget::File(0));
     paint(&mut app);
@@ -226,25 +213,15 @@ fn commit_diff_sidebar_lists_only_that_commits_changed_files() {
     let diff_index = app.editor.active.unwrap();
     let doc = app.editor.active().unwrap().id;
     let tabs = app.editor.documents.len();
-    assert!(app.sidebar_open() && app.log_diff_tree().is_some());
-    assert!(!app.commit_shown());
-    // 组标题、`src`、`src/nested`、`one.txt`、`two.txt`：工作区里未跟踪的文件不在其中。
-    let rows = log_rows(&mut app);
-    assert_eq!(rows.len(), 5);
-    assert!(matches!(&rows[1], CommitRow::Dir { label, .. } if label == "src"));
-    assert!(matches!(&rows[2], CommitRow::Dir { label, .. } if label == "nested"));
-    click_log_row(&mut app, 2);
-    assert_eq!(log_rows(&mut app).len(), 4);
-    click_log_row(&mut app, 2);
-    assert_eq!(log_rows(&mut app).len(), 5);
+    assert!(!app.sidebar_open(), "侧栏收起时打开提交差异不强制弹出侧栏");
+    assert!(app.log_diff_tree().is_none(), "不替换左侧 Git 操作区");
 
-    // 日志标签改选另一个提交后，原差异的侧栏仍然可以打开原提交的其他文件。
+    // 切回日志选择其他提交后再切回差异标签，仍能按原提交的文件列表继续切换相邻文件。
     app.activate_tab(log_index);
     app.select_log_row(1);
-    assert!(app.log_diff_tree().is_none());
     app.activate_tab(diff_index);
     paint(&mut app);
-    click_log_row(&mut app, 4);
+    assert!(app.step_log_file(true));
     let active = app.editor.active().unwrap();
     assert_eq!(active.id, doc);
     assert_eq!(app.editor.documents.len(), tabs);
@@ -253,11 +230,10 @@ fn commit_diff_sidebar_lists_only_that_commits_changed_files() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 历史差异的文件列表：逐个切换文件按列表的显示顺序进行；收起的目录在打开其中的文件时
-/// 展开；侧栏只在新建差异标签时打开，之后保留用户的选择；提交视图可以在文件列表与工作区
-/// 改动之间切换；关闭差异标签后文件列表随之作废。
+/// 历史差异按树形显示顺序切换同一提交的相邻文件；打开差异或按 `ShowCommit` 时绝不篡改用户
+/// 左侧的 Git 工作区操作区或文件树视图；关闭差异标签后文件切换状态随之作废。
 #[test]
-fn commit_diff_tree_follows_its_order_and_the_users_sidebar() {
+fn commit_diff_steps_in_tree_order_without_replacing_the_sidebar() {
     use crate::app::git::log::LogTarget;
     use crate::layout::SidebarView;
 
@@ -271,6 +247,7 @@ fn commit_diff_tree_follows_its_order_and_the_users_sidebar() {
     git_in(&root, &["add", "a.txt", "src/b.txt"]);
     git_in(&root, &["commit", "-q", "-m", "Two files"]);
     app.git_refresh();
+    app.show_commit();
     show_all_log(&mut app);
     let log_index = app.editor.active.unwrap();
     app.git.commit.set_flat(false);
@@ -278,6 +255,7 @@ fn commit_diff_tree_follows_its_order_and_the_users_sidebar() {
     paint(&mut app);
     let title = |app: &App| app.editor.active().unwrap().title.clone().unwrap();
     assert!(title(&app).starts_with("a.txt · "));
+    assert!(app.commit_shown() && app.log_diff_tree().is_none());
     assert!(
         app.next_log_file(true).is_none(),
         "a.txt 是列表中最后一个文件"
@@ -285,21 +263,17 @@ fn commit_diff_tree_follows_its_order_and_the_users_sidebar() {
     let (_, at, name, total) = app.next_log_file(false).unwrap();
     assert_eq!((at, name.as_str(), total), (0, "b.txt", 2));
 
-    // 收起 `src` 后切换到其中的文件：目录随之展开。行依次是组标题、`src`、`b.txt`、`a.txt`。
-    assert_eq!(log_rows(&mut app).len(), 4);
-    click_log_row(&mut app, 1);
-    assert_eq!(log_rows(&mut app).len(), 3);
     assert!(app.step_log_file(false));
     assert!(title(&app).starts_with("b.txt · "));
-    assert_eq!(log_rows(&mut app).len(), 4);
+    assert!(app.commit_shown() && app.log_diff_tree().is_none());
 
-    // 提交视图在文件列表与工作区改动之间切换。
+    // 反复按 `ShowCommit` 始终保持左侧完整的 Git 工作区操作视图，不会切换到单次提交文件列表。
     app.show_commit();
     assert!(app.log_diff_tree().is_none() && app.commit_shown());
     app.show_commit();
-    assert!(app.log_diff_tree().is_some() && !app.commit_shown());
+    assert!(app.log_diff_tree().is_none() && app.commit_shown());
 
-    // 差异标签已存在时，从日志再打开文件不改动用户选择的侧栏视图。
+    // 侧栏停留在文件树视图时，从日志再打开文件同样保持文件树不变。
     let diff_index = app.editor.active.unwrap();
     app.set_sidebar_view(SidebarView::Files);
     app.activate_tab(log_index);
@@ -310,18 +284,16 @@ fn commit_diff_tree_follows_its_order_and_the_users_sidebar() {
     // 关闭差异标签后文件列表作废。
     app.activate_tab(diff_index);
     app.set_sidebar_view(SidebarView::Commit);
-    assert!(app.log_diff_tree().is_some());
+    assert!(app.commit_shown() && app.log_diff_tree().is_none());
     app.close_tab(diff_index);
     assert!(app.next_log_file(true).is_none() && app.next_log_file(false).is_none());
 
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 历史差异侧栏标题行的按钮在树形与列表之间切换文件列表，与提交视图的更改列表共用同一个
-/// 设置；树形中只有一个子目录的各级按设置「紧凑目录」合成一行（「src/nested」）。
+/// 切换提交视图的树形/列表布局时，历史差异的文件切换顺序也随之保持一致。
 #[test]
-fn commit_diff_tree_switches_between_tree_and_list() {
-    use crate::app::git::commit::CommitRow;
+fn commit_diff_file_stepping_follows_commit_view_layout() {
     use crate::app::git::log::LogTarget;
 
     let Some((mut app, root)) = git_app("git-log-file-tree-layout", false) else {
@@ -333,47 +305,25 @@ fn commit_diff_tree_switches_between_tree_and_list() {
     git_in(&root, &["add", "a.txt", "src/nested/b.txt"]);
     git_in(&root, &["commit", "-q", "-m", "Two files"]);
     app.git_refresh();
+    app.show_commit();
     show_all_log(&mut app);
     app.git.commit.set_flat(false);
     app.press_log(LogTarget::File(0));
     paint(&mut app);
-    let press = |app: &mut App| {
-        let button = app.log_diff_layout_button();
-        click(app, (button.x + 4.0, button.y + 4.0));
-    };
-    // 树形：组标题、`src/nested`、`b.txt`、`a.txt`。
-    let rows = log_rows(&mut app);
-    assert_eq!(rows.len(), 4);
-    assert!(matches!(&rows[1], CommitRow::Dir { label, .. } if label == "src/nested"));
-
-    // 关闭设置「紧凑目录」后逐级显示：组标题、`src`、`nested`、`b.txt`、`a.txt`。
-    app.config.compact_folders = Some(false);
-    app.apply_compact_folders();
-    let rows = log_rows(&mut app);
-    assert_eq!(rows.len(), 5);
-    assert!(matches!(&rows[1], CommitRow::Dir { label, .. } if label == "src"));
-    app.config.compact_folders = Some(true);
-    app.apply_compact_folders();
-
-    press(&mut app);
-    assert!(app.git.commit.flat());
-    assert_eq!(log_rows(&mut app).len(), 3);
-
-    // 悬停按钮时提示点击后切换成哪一种显示方式。
-    let button = app.log_diff_layout_button();
-    app.on_mouse_move(button.x + 4.0, button.y + 4.0);
-    paint(&mut app);
-    assert!(app.pointer.hover.has_tooltip(), "停留满提示延迟后显示提示");
-    let tip = crate::view::tests::tooltip(&app).map(|(_, text)| text);
+    // 树形布局下目录在前，`src/nested/b.txt` 排在 `a.txt` 之前。
     assert_eq!(
-        tip.as_deref(),
-        Some(winc_i18n::t!("workspace-tip-show-as-tree"))
+        app.next_log_file(false).map(|(_, _, name, _)| name),
+        Some("b.txt".to_owned())
     );
+    assert!(app.commit_shown() && app.log_diff_tree().is_none());
 
-    // 在提交视图中切换显示方式，文件列表随之重排。
+    // 切到平铺列表后，按路径排序 `a.txt` 在前、`src/nested/b.txt` 在后。
     app.toggle_commit_layout();
-    assert!(!app.git.commit.flat());
-    assert_eq!(log_rows(&mut app).len(), 4);
+    assert!(app.git.commit.flat());
+    assert_eq!(
+        app.next_log_file(true).map(|(_, _, name, _)| name),
+        Some("b.txt".to_owned())
+    );
 
     let _ = std::fs::remove_dir_all(&root);
 }

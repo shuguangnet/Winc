@@ -218,3 +218,4 @@ menu-shortcut-add = 添加快捷键…
 menu-shortcut-remove = 移除快捷键
 menu-shortcuts-reset-all = 恢复全部默认快捷键
 menu-shortcut-reset = 恢复默认
+menu-arthas = Arthas 热部署与诊断 (Erda)

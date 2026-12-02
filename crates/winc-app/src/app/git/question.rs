@@ -462,11 +462,16 @@ impl App {
         }
     }
 
-    /// 当前的询问对话框是否提供「记住密码」。
+    /// 当前的询问对话框是否提供勾选框（「记住密码」或 Arthas 的 `redefine` 模式切换）。
     pub(in crate::app) fn question_remembers(&self) -> bool {
-        let asking = (self.overlays.form_dialog.as_ref())
-            .is_some_and(|dialog| matches!(dialog.kind, FormKind::Question(..)));
-        asking && self.git.branch.remember.is_some()
+        let Some(dialog) = self.overlays.form_dialog.as_ref() else {
+            return false;
+        };
+        match dialog.kind {
+            FormKind::Question(..) => self.git.branch.remember.is_some(),
+            FormKind::ArthasOss => true,
+            _ => false,
+        }
     }
 
     /// 提交询问对话框。

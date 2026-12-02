@@ -53,7 +53,21 @@ pub(in crate::view) fn tint(p: &Palette, conflict: &Conflict, line: usize) -> Op
     }
 }
 
+/// 返回冲突中一行左侧竖向标识条的颜色，让滚动浏览时能一眼定位所有冲突点。
+pub(in crate::view) fn edge_color(p: &Palette, conflict: &Conflict, line: usize) -> Option<Color> {
+    use crate::app::git::merge::{Part, part_of};
+    match part_of(conflict, line)? {
+        Part::Ours => Some(p.diff_modified.mark),
+        Part::Theirs => Some(p.diff_added.mark),
+        Part::Base => Some(p.diff_deleted.mark),
+        Part::Marker => Some(p.git_conflict),
+    }
+}
+
 /// 在 `band`（文字区中该行的范围，逻辑像素）上绘制第 `i` 段冲突（共 `count` 段）的标记行 `line`。
+///
+/// `editing_line` 为真时用户正把光标或选区放在该标记行上进行手动编辑：保留原始标记文本与光标，
+/// 不覆盖整行；起始标记行仍把快捷按钮靠右画出，兼顾手动编辑与一键采用。
 #[allow(clippy::too_many_arguments)]
 pub(in crate::view) fn draw_marker(
     app: &App,
@@ -63,12 +77,50 @@ pub(in crate::view) fn draw_marker(
     conflict: &Conflict,
     line: usize,
     band: Rect,
+    editing_line: bool,
     hits: &mut Vec<(Rect, MergeTarget)>,
 ) {
     if app.merge_panes_placed() && line == conflict.start && conflict_folded(app, line) {
         return draw_folded_conflict(app, frame, i, count, band, hits);
     }
     let p = app.palette;
+    if editing_line {
+        if line != conflict.start {
+            return;
+        }
+        let h = (band.h - 4.0).max(12.0);
+        let widths: [f32; 4] = ACTIONS.map(|action| {
+            let target = for_conflict(action, i);
+            frame.measure(FontKind::Ui, app.fonts.ui_small, label(target)) + 12.0
+        });
+        let total: f32 = widths.iter().sum::<f32>() + 2.0 * (ACTIONS.len() - 1) as f32;
+        let mut x = (band.right() - 14.0 - total).max(band.x + 140.0);
+        for (action, w) in ACTIONS.into_iter().zip(widths) {
+            let target = for_conflict(action, i);
+            let rect = Rect::new(x, band.y + (band.h - h) / 2.0, w, h);
+            if rect.right() > band.right() - 4.0 {
+                break;
+            }
+            let bg = if app.pointer.hover == Hover::Merge(target) {
+                p.hover
+            } else {
+                p.editor_bg.alpha(0.92)
+            };
+            frame.rect_clipped(rect, bg, RADIUS_ROW, band);
+            ui_text_small(
+                frame,
+                app,
+                rect.x + 6.0,
+                band,
+                label(target),
+                p.accent,
+                band,
+            );
+            hits.push((rect.intersect(band), target));
+            x = rect.right() + 2.0;
+        }
+        return;
+    }
     let side = |who: &str, name: &str| {
         if name.is_empty() {
             who.to_owned()
@@ -95,7 +147,11 @@ pub(in crate::view) fn draw_marker(
         frame.rect_clipped(rule, p.diff_added.word, 0.0, band);
         return;
     };
+    // 先铺编辑器底色盖住原始 `<<<<<<<` / `=======` 文本，再铺柔和色条，避免文字重影。
+    frame.rect_clipped(band, p.editor_bg, 0.0, band);
     frame.rect_clipped(band, color, 0.0, band);
+    let stripe = Rect::new(band.x, band.y, 3.0, band.h);
+    frame.rect_clipped(stripe, p.git_conflict, 0.0, band);
     let mut x = ui_text_small(frame, app, band.x + TEXT_PAD, band, &title, p.text, band) + 14.0;
     if line != conflict.start {
         return;

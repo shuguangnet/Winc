@@ -547,6 +547,32 @@ impl App {
             MenuCommand::RemoveBookmark => self.set_bookmark(false),
             MenuCommand::ListBookmarks => self.list_bookmarks(),
             MenuCommand::CopyReference => self.copy_reference(false),
+            MenuCommand::ArthasConfigureOss => self.open_arthas_oss_dialog(),
+            MenuCommand::ArthasHotSwapErda => {
+                self.run_arthas_hot_swap(
+                    crate::app::arthas::commands::HotSwapCommandKind::ErdaOneLiner,
+                );
+            }
+            MenuCommand::ArthasHotSwapSession => {
+                self.run_arthas_hot_swap(
+                    crate::app::arthas::commands::HotSwapCommandKind::ArthasSession,
+                );
+            }
+            MenuCommand::ArthasDecompile => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::JadClass);
+            }
+            MenuCommand::ArthasDecompileMethod => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::JadMethod);
+            }
+            MenuCommand::ArthasClassLoader => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::ClassLoader);
+            }
+            MenuCommand::ArthasWatch => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::Watch);
+            }
+            MenuCommand::ArthasTrace => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::Trace);
+            }
             _ => {}
         }
     }

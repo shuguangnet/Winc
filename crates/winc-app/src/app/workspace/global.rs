@@ -110,7 +110,6 @@ impl ReplaceTally {
 }
 
 /// 全局搜索面板的状态。
-#[derive(Default)]
 pub struct GlobalSearch {
     /// 后台项目搜索引擎，同时保存搜索结果。
     pub engine: ProjectSearch,
@@ -172,6 +171,42 @@ pub struct GlobalSearch {
     pub(crate) overflow: Option<ResultOverflow>,
     /// 各文件行名字随鼠标展开、收回的过渡，与文件树相同，按文件路径区分。
     pub(crate) names: crate::app::TreeLabels,
+}
+
+impl Default for GlobalSearch {
+    fn default() -> Self {
+        Self {
+            engine: ProjectSearch::default(),
+            query: TextField::default(),
+            replace: TextField::default(),
+            include: TextField::default(),
+            exclude: TextField::default(),
+            case_sensitive: false,
+            whole_word: false,
+            regex: false,
+            include_ignored: false,
+            field_lines: (0, 0),
+            field_motion: None,
+            replace_open: false,
+            // 默认展开「包含」「排除」筛选框，打开全局搜索时即可直接看到并修改正在筛选的文件夹。
+            details_open: true,
+            replace_fx: Presence::default(),
+            details_fx: Presence::default(),
+            fx_primed: false,
+            motion: None,
+            collapsed: HashSet::new(),
+            scroll: 0.0,
+            selected: None,
+            due: None,
+            replacing: None,
+            row_replacing: Vec::new(),
+            rows: Vec::new(),
+            rows_version: None,
+            preview: None,
+            overflow: None,
+            names: crate::app::TreeLabels::default(),
+        }
+    }
 }
 
 /// 搜索结果中写全名的文件行，见 [`GlobalSearch::overflow`]。
@@ -340,9 +375,12 @@ impl App {
     /// 返回搜索面板各部分的布局。
     pub(crate) fn panel_parts(&self) -> PanelParts {
         let g = &self.panels.global;
-        // 搜完了没有结果时不写统计行，结果列表里居中写「没有找到结果」（`draw_empty_state`）。
-        let summary =
-            (!g.query.text().is_empty() && !self.no_search_results()) || g.engine.error().is_some();
+        // 搜完了没有结果时不写统计行，结果列表里居中写「没有找到结果」（`draw_empty_state`）；
+        // 若用户手动收起了筛选栏但仍设置了「包含」目录，保留统计行以提示当前筛选范围。
+        let hidden_filter = !g.details_open && !g.include.text().trim().is_empty();
+        let summary = (!g.query.text().is_empty() && !self.no_search_results())
+            || g.engine.error().is_some()
+            || hidden_filter;
         let (replace, details) = (g.replace_share(), g.details_share());
         PanelParts::new(
             self.panel_rect(),
@@ -506,6 +544,12 @@ impl App {
 
         if replace {
             self.panels.global.replace_open = true;
+        }
+        // 已有目录/文件筛选条件时始终展开筛选栏，避免筛选中的文件夹被折叠隐藏。
+        if !self.panels.global.include.text().trim().is_empty()
+            || !self.panels.global.exclude.text().trim().is_empty()
+        {
+            self.panels.global.details_open = true;
         }
 
         self.focus = if replace && !self.panels.global.query.text().is_empty() {

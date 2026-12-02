@@ -246,6 +246,16 @@ impl CommitState {
         self.layout += 1;
     }
 
+    /// 强制展开「冲突」分组及其下的全部目录，避免发生冲突时冲突文件被折叠隐藏。
+    pub(in crate::app) fn expand_conflicts(&mut self) {
+        let i = CommitGroup::Conflicts.index();
+        if self.collapsed[i] || !self.collapsed_dirs[i].is_empty() {
+            self.collapsed[i] = false;
+            self.collapsed_dirs[i].clear();
+            self.layout += 1;
+        }
+    }
+
     /// 设定是否把只有一个子目录、没有文件的各级目录合成一行。
     pub(crate) fn set_compact(&mut self, compact: bool) {
         if self.compact != compact {

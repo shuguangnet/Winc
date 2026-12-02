@@ -11,6 +11,8 @@ use super::*;
 /// 多仓库时其他仓库一节里的一组。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum OtherGroup {
+    /// 合并、变基、拣选等产生的冲突文件，排在最上方。
+    Conflicts,
     /// 暂存区视图：已暂存的更改。
     Staged,
     /// 勾选式：已跟踪文件的更改；暂存区视图：尚未暂存的更改（含未跟踪的文件）。
@@ -23,6 +25,7 @@ impl OtherGroup {
     /// 组标题，与当前仓库同名的组用同一段文字。
     pub(crate) fn title(self) -> &'static str {
         match self {
+            OtherGroup::Conflicts => t!("git-commit-group-conflicts"),
             OtherGroup::Staged => t!("git-commit-group-staged"),
             OtherGroup::Changes => t!("git-commit-group-changes"),
             OtherGroup::Untracked => t!("git-commit-group-untracked"),
@@ -32,10 +35,13 @@ impl OtherGroup {
     /// 文件 `entry` 是否在这一组里。
     pub(crate) fn holds(self, entry: &Entry, staging: bool) -> bool {
         match (self, staging) {
+            (OtherGroup::Conflicts, _) => entry.conflicted(),
             (OtherGroup::Staged, _) => commits_staged(entry),
-            (OtherGroup::Changes, true) => entry.unstaged.is_some() || !commits_staged(entry),
-            (OtherGroup::Changes, false) => !entry.untracked(),
-            (OtherGroup::Untracked, _) => entry.untracked(),
+            (OtherGroup::Changes, true) => {
+                !entry.conflicted() && (entry.unstaged.is_some() || !commits_staged(entry))
+            }
+            (OtherGroup::Changes, false) => !entry.conflicted() && !entry.untracked(),
+            (OtherGroup::Untracked, _) => !entry.conflicted() && entry.untracked(),
         }
     }
 }
@@ -170,11 +176,19 @@ impl App {
             if folded.contains(&(repo.clone(), None)) {
                 continue;
             }
-            let groups = match staging {
-                true => [OtherGroup::Staged, OtherGroup::Changes],
-                false => [OtherGroup::Changes, OtherGroup::Untracked],
+            let groups: &[OtherGroup] = match staging {
+                true => &[
+                    OtherGroup::Conflicts,
+                    OtherGroup::Staged,
+                    OtherGroup::Changes,
+                ],
+                false => &[
+                    OtherGroup::Conflicts,
+                    OtherGroup::Changes,
+                    OtherGroup::Untracked,
+                ],
             };
-            for group in groups {
+            for &group in groups {
                 let entries = status.entries.iter().enumerate();
                 let files: Vec<usize> = entries
                     .filter(|(_, e)| group.holds(e, staging))
@@ -410,7 +424,7 @@ impl App {
     }
 
     /// 键盘在改动列表里移动选中时：当前仓库一节收起着就先展开，选中的文件露出来。
-    pub(super) fn unfold_current_section(&mut self) {
+    pub(in crate::app::git) fn unfold_current_section(&mut self) {
         if self.current_section_folded() {
             self.toggle_other_fold(None, None);
         }

@@ -64,3 +64,4 @@ config-label-vim-yank-highlight = milliseconds a yank stays highlighted
 config-label-repository-scan-depth = repository scan depth
 config-label-lines = line count
 config-label-contrast = contrast
+config-label-arthas-url-expire = OSS signed URL lifetime (seconds)

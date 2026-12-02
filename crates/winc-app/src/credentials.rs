@@ -135,6 +135,40 @@ pub(crate) fn forget_all() -> usize {
     hosts(&names)
 }
 
+/// 返回 Arthas OSS `AccessKeySecret` 在系统凭据存储中的条目名。
+fn oss_entry(endpoint: &str, bucket: &str, access_key_id: &str) -> Option<String> {
+    let endpoint = endpoint.trim();
+    let bucket = bucket.trim();
+    let access_key_id = access_key_id.trim();
+    if endpoint.is_empty() || bucket.is_empty() || access_key_id.is_empty() {
+        return None;
+    }
+    Some(format!("oss://{access_key_id}@{bucket}.{endpoint}"))
+}
+
+/// 读取为指定 OSS 配置保存的 `AccessKeySecret`；未保存或不可用时返回 `None`。
+pub(crate) fn oss_secret(endpoint: &str, bucket: &str, access_key_id: &str) -> Option<String> {
+    let name = oss_entry(endpoint, bucket, access_key_id)?;
+    imp::get(&name).filter(|secret| !secret.is_empty())
+}
+
+/// 保存指定 OSS 配置的 `AccessKeySecret` 到系统凭据存储，返回是否成功。
+pub(crate) fn save_oss_secret(
+    endpoint: &str,
+    bucket: &str,
+    access_key_id: &str,
+    secret: &str,
+) -> bool {
+    let Some(name) = oss_entry(endpoint, bucket, access_key_id) else {
+        return false;
+    };
+    if secret.is_empty() {
+        imp::delete(&name);
+        return true;
+    }
+    imp::set(&name, secret)
+}
+
 /// 返回条目 `names` 涉及的地址数：同一地址的两个条目只计一次。
 fn hosts(names: &[String]) -> usize {
     let mut hosts: Vec<&str> = names

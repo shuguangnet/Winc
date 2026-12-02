@@ -99,8 +99,10 @@ const BUTTON_PAD: f32 = 10.0;
 ///
 /// 取 2：只有一行时底行的按钮比信息本身还高，看起来像一个按钮而不是写信息的地方。
 const MESSAGE_MIN_LINES: usize = 2;
-/// 说明条的高度（逻辑像素）；说明条在合并、变基暂停时显示于提交信息上方。
+/// 说明条的高度（逻辑像素）；说明条在合并、变基暂停或存在冲突文件时显示于列表上方。
 const BANNER_H: f32 = 28.0;
+/// 顶部突出「拉取并变基 (`git pull --rebase`)」快捷按钮的高度（逻辑像素）。
+const PULL_REBASE_H: f32 = 28.0;
 /// 视图底部「上一次提交」那一栏的高度（逻辑像素），上沿是一条分隔线。
 ///
 /// 取 `BANNER_H`，两处单行栏等高。
@@ -755,14 +757,23 @@ impl App {
         ((branch.upstream.is_none() && !branch.gone) || status.ahead > 0).then_some(last)
     }
 
-    /// 返回说明条及其上方间隔的总高度；没有暂停的合并、变基等操作时为 0。
-    fn commit_banner_height(&self) -> f32 {
-        let operation = self.git.status.as_ref().and_then(|s| s.operation);
-        if operation.is_some() {
-            BANNER_H + SIDEBAR_GAP
+    /// 返回顶部「拉取并变基 (`git pull --rebase`)」按钮及其上方间隔的总高度；不在仓库中时为 0。
+    fn commit_pull_rebase_height(&self) -> f32 {
+        if self.git.root.is_some() {
+            PULL_REBASE_H + SIDEBAR_GAP
         } else {
             0.0
         }
+    }
+
+    /// 返回说明条及其上方间隔的总高度；既没有暂停的合并、变基等操作也没有冲突文件时为 0。
+    fn commit_banner_height(&self) -> f32 {
+        let shown = self
+            .git
+            .status
+            .as_ref()
+            .is_some_and(|s| s.operation.is_some() || s.entries.iter().any(Entry::conflicted));
+        if shown { BANNER_H + SIDEBAR_GAP } else { 0.0 }
     }
 
     /// 返回提交信息框按行数应有的高度（逻辑像素）：[`MESSAGE_MIN_LINES`] 行起，最多
@@ -772,6 +783,7 @@ impl App {
         let want = lines as f32 * MESSAGE_LINE + 2.0 * MESSAGE_PAD;
         let fixed = SIDEBAR_HEADER
             + CONTEXT_ROW
+            + self.commit_pull_rebase_height()
             + self.commit_banner_height()
             + 2.0 * SIDEBAR_LIST_GAP
             + FOOTER_GAP
@@ -881,8 +893,8 @@ impl App {
 
     /// 打开提交视图（⌃⇧G），焦点放进提交信息。
     ///
-    /// 当前标签是从日志打开的差异时，提交视图已经可见则在该差异的文件树与工作区改动之间
-    /// 切换，否则显示文件树（见 [`App::toggle_log_diff_tree`]）。
+    /// 始终保留完整的左侧 Git 工作区操作视图（分支、Pull --rebase、改动列表、提交图与提交框），
+    /// 不会因为正在查看某个历史提交的差异而被替换为单次提交的文件列表（与 VS Code 保持一致）。
     pub(in crate::app) fn show_commit(&mut self) {
         // 不是仓库：仍然打开提交视图，那里写明原因并给出初始化和克隆的入口；没有可以写的提交
         // 信息，焦点不动。
@@ -894,17 +906,11 @@ impl App {
             self.request_redraw();
             return;
         }
-        // 从日志打开的差异标签中，提交视图在文件树与工作区改动之间切换。
-        self.toggle_log_diff_tree();
         if !self.panels.sidebar.visible {
             self.set_sidebar(true);
         }
         self.set_sidebar_view(crate::layout::SidebarView::Commit);
-        if self.log_diff_tree().is_some() {
-            self.reveal_log_diff_file();
-        } else {
-            self.git_refresh();
-        }
+        self.git_refresh();
         self.focus = self.commit_view_focus();
         // 提交图在这个视图第一次显示时读取（之后随 `HEAD` 变化一起更新）。
         let head = self.git.status.as_ref().and_then(|s| s.oid.clone());

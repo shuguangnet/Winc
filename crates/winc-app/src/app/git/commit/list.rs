@@ -43,7 +43,7 @@ impl App {
         }
     }
 
-    /// 只选中 `path`（清掉多选），在预览标签里打开它的差异；列表滚到让它露出来。
+    /// 只选中 `path`（清掉多选），在预览标签里打开它的差异；冲突文件则直接打开源文件并定位到冲突点。
     ///
     /// 浏览历史提交的文件时（`commit.browse`），在该提交的差异标签中打开这个文件。
     pub(in crate::app::git) fn select_commit_file(&mut self, path: PathBuf) {
@@ -57,6 +57,16 @@ impl App {
             if let Some(index) = index {
                 self.open_log_diff_file(index);
             }
+            return;
+        }
+        let conflicted = self.git.status.as_ref().is_some_and(|status| {
+            status
+                .entries
+                .iter()
+                .any(|e| e.path == path && e.conflicted())
+        });
+        if conflicted && self.may_be_file(&path) {
+            self.open_conflict_file(&path);
             return;
         }
         self.git_preview_changes(&path);

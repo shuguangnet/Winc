@@ -17,6 +17,8 @@ pub enum NoticeAction {
     FormatSettings,
     /// 「查看输出」：在只读标签中打开 Git 操作的输出。
     GitOutput,
+    /// 「查看冲突」：展开提交视图的冲突列表并打开第一个冲突文件、定位到冲突点。
+    GitConflicts,
     /// 「重新连接」：重新连接远端主机并回到其上的目录。
     Reconnect(PathBuf),
     /// 「取消」：取消正在进行的到远端主机的连接。
@@ -55,6 +57,7 @@ impl NoticeAction {
             NoticeAction::ShowOutput(_) | NoticeAction::GitOutput => {
                 t!("workspace-notice-show-output")
             }
+            NoticeAction::GitConflicts => t!("workspace-notice-resolve-conflicts"),
             NoticeAction::Install { .. } => t!("workspace-notice-install"),
             NoticeAction::FormatSettings => t!("workspace-notice-open-settings"),
             NoticeAction::Reconnect(_) => t!("workspace-notice-reconnect"),
@@ -185,6 +188,7 @@ impl App {
                 self.settings_show_page(SettingsPage::Format);
             }
             NoticeAction::GitOutput => self.show_git_output(),
+            NoticeAction::GitConflicts => self.show_conflicts(),
             NoticeAction::Reconnect(folder) => {
                 self.reopen_remote(&folder);
             }

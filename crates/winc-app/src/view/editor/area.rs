@@ -547,22 +547,49 @@ impl Screen<'_> {
         }
     }
 
-    /// 为合并冲突的当前、对方、共同祖先各铺一种底色；标记行在文字绘制后绘制为标题。
+    /// 为合并冲突的当前、对方、共同祖先各铺一种底色，并在左侧画一条冲突边线；标记行在文字绘制后绘制为标题。
     fn draw_conflict_tints(&self, frame: &mut Frame<'_>, conflicts: &[Conflict]) {
         let p = self.app.palette;
         let text_rect = self.text_rect;
         for conflict in conflicts {
             let lines = conflict.lines();
             for line in lines.start.max(self.visible.start)..lines.end.min(self.visible.end) {
-                if let Some(color) =
-                    git::merge::tint(p, conflict, line).filter(|_| self.shown(line))
-                {
-                    let h = self.doc.rows_of(line) as f32 * self.lh;
-                    let band = Rect::new(text_rect.x, self.row_y(line), text_rect.w, h);
+                if !self.shown(line) {
+                    continue;
+                }
+                let h = self.doc.rows_of(line) as f32 * self.lh;
+                let band = Rect::new(text_rect.x, self.row_y(line), text_rect.w, h);
+                if let Some(color) = git::merge::tint(p, conflict, line) {
                     frame.rect_clipped(band, color, 0.0, text_rect);
+                } else if self.editing_conflict_line(line) {
+                    // 光标位于冲突标记行以便手动编辑时，只铺淡底色，保留原始标记和光标。
+                    frame.rect_clipped(band, p.git_conflict.alpha(0.14), 0.0, text_rect);
+                }
+                if let Some(bar) = git::merge::edge_color(p, conflict, line) {
+                    let stripe = Rect::new(text_rect.x, band.y, 3.0, band.h);
+                    frame.rect_clipped(stripe, bar, 0.0, text_rect);
                 }
             }
         }
+    }
+
+    /// 光标或选区是否正落在冲突标记行 `line` 上，用于保留原始标记文本以便用户直接手动编辑。
+    fn editing_conflict_line(&self, line: usize) -> bool {
+        if self.app.merge_panes_placed() {
+            return false;
+        }
+        if self.caret_line == line {
+            return true;
+        }
+        if !self.selection.is_empty() {
+            let text = self.doc.text();
+            let from = text.pos_to_line_col(self.selection.from()).0;
+            let to = text.pos_to_line_col(self.selection.to()).0;
+            if (from..=to).contains(&line) {
+                return true;
+            }
+        }
+        false
     }
 
     /// 标出改动卡片打开的一处：当前内容铺一层比卡片中原内容更浅的改动底色，使大段改动仍不遮挡
@@ -685,6 +712,7 @@ impl Screen<'_> {
                         conflict,
                         line,
                         band,
+                        self.editing_conflict_line(line),
                         hits,
                     );
                 }

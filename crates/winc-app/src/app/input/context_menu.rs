@@ -123,6 +123,22 @@ pub enum MenuCommand {
     CopyRelativePath,
     /// 编辑区：复制 `路径:行`。
     CopyReference,
+    /// Java 编辑区：配置 Arthas 阿里云 OSS 地址与凭据。
+    ArthasConfigureOss,
+    /// Java 编辑区：编译并上传 `.class` 到 OSS，复制 Erda 一键热部署命令。
+    ArthasHotSwapErda,
+    /// Java 编辑区：编译并上传 `.class` 到 OSS，复制 Arthas 会话热部署命令。
+    ArthasHotSwapSession,
+    /// Java 编辑区：复制反编译类命令 `jad`。
+    ArthasDecompile,
+    /// Java 编辑区：复制反编译方法命令 `jad`。
+    ArthasDecompileMethod,
+    /// Java 编辑区：复制 `sc -d` 类加载器排查命令。
+    ArthasClassLoader,
+    /// Java 编辑区：复制 `watch` 方法观测命令。
+    ArthasWatch,
+    /// Java 编辑区：复制 `trace` 方法追踪命令。
+    ArthasTrace,
     Rename,
     Delete,
     /// 文件树里多选时：在编辑区打开选中的各个文件（目录跳过）；搜索结果里：打开这一行所在的
@@ -576,6 +592,14 @@ impl MenuCommand {
             MenuCommand::CopyPath => t!("cmd-copy-path"),
             MenuCommand::CopyRelativePath => t!("cmd-copy-relative-path"),
             MenuCommand::CopyReference => t!("cmd-copy-reference"),
+            MenuCommand::ArthasConfigureOss => t!("cmd-arthas-configure-oss"),
+            MenuCommand::ArthasHotSwapErda => t!("cmd-arthas-hot-swap-erda"),
+            MenuCommand::ArthasHotSwapSession => t!("cmd-arthas-hot-swap-session"),
+            MenuCommand::ArthasDecompile => t!("cmd-arthas-decompile"),
+            MenuCommand::ArthasDecompileMethod => t!("cmd-arthas-decompile-method"),
+            MenuCommand::ArthasClassLoader => t!("cmd-arthas-classloader"),
+            MenuCommand::ArthasWatch => t!("cmd-arthas-watch"),
+            MenuCommand::ArthasTrace => t!("cmd-arthas-trace"),
             MenuCommand::Rename => t!("cmd-rename-file"),
             MenuCommand::Delete => t!("cmd-delete-file"),
             MenuCommand::Download => t!("menu-download"),
@@ -860,6 +884,14 @@ impl MenuCommand {
             MenuCommand::CopyPath => Action::CopyPath,
             MenuCommand::CopyRelativePath => Action::CopyRelativePath,
             MenuCommand::CopyReference => Action::CopyReference,
+            MenuCommand::ArthasConfigureOss => Action::ConfigureArthasOss,
+            MenuCommand::ArthasHotSwapErda => Action::ArthasHotSwapErda,
+            MenuCommand::ArthasHotSwapSession => Action::ArthasHotSwapSession,
+            MenuCommand::ArthasDecompile => Action::ArthasDecompile,
+            MenuCommand::ArthasDecompileMethod => Action::ArthasDecompileMethod,
+            MenuCommand::ArthasClassLoader => Action::ArthasClassLoader,
+            MenuCommand::ArthasWatch => Action::ArthasWatch,
+            MenuCommand::ArthasTrace => Action::ArthasTrace,
             MenuCommand::Rename => Action::RenameFile,
             MenuCommand::Delete => Action::DeleteFile,
             MenuCommand::Close => Action::CloseTab,

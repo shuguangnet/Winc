@@ -30,6 +30,7 @@ impl App {
                 tools,
                 location: None,
                 branch: Rect::new(panel.x, header.bottom(), panel.w, 0.0),
+                pull_rebase: None,
                 banner: None,
                 card: None,
                 message: Rect::default(),
@@ -54,10 +55,27 @@ impl App {
         let branch = Rect::new(inner_x, context_y, inner_w, CONTEXT_ROW);
         // 仓库按钮在上下文一行的左端，选择面板从这一行下面展开，和各行同宽。
         let location = (self.git.repositories.len() >= 2).then_some(branch);
+        // 顶部突出的 `git pull --rebase` 快捷操作按钮，紧接分支行下方。
+        let pull_rebase = (self.commit_pull_rebase_height() > 0.0).then(|| {
+            Rect::new(
+                inner_x,
+                branch.bottom() + SIDEBAR_GAP,
+                inner_w,
+                PULL_REBASE_H,
+            )
+        });
+        let above_banner = pull_rebase.map_or(branch.bottom(), |rect| rect.bottom());
+        let has_operation = self
+            .git
+            .status
+            .as_ref()
+            .is_some_and(|s| s.operation.is_some());
         let banner = (self.commit_banner_height() > 0.0).then(|| {
-            let rect = Rect::new(inner_x, branch.bottom() + SIDEBAR_GAP, inner_w, BANNER_H);
-            let w = BANNER_ABORT_W.min(rect.w);
-            let abort = Rect::new(rect.right() - 2.0 - w, rect.y + 2.0, w, rect.h - 4.0);
+            let rect = Rect::new(inner_x, above_banner + SIDEBAR_GAP, inner_w, BANNER_H);
+            let abort = has_operation.then(|| {
+                let w = BANNER_ABORT_W.min(rect.w);
+                Rect::new(rect.right() - 2.0 - w, rect.y + 2.0, w, rect.h - 4.0)
+            });
             (rect, abort)
         });
 
@@ -85,7 +103,7 @@ impl App {
             Default::default()
         };
         let (commit, commit_menu, push) = buttons;
-        let top = banner.map_or(branch.bottom(), |(rect, _)| rect.bottom());
+        let top = banner.map_or(above_banner, |(rect, _)| rect.bottom());
         let list_y = top + SIDEBAR_LIST_GAP;
         let above = match (card, undo) {
             // 卡片滑入、滑出时这段间隔按露出比例伸缩，卡片完全收起时列表的下沿与视图底部重合。
@@ -124,6 +142,7 @@ impl App {
             tools,
             location,
             branch,
+            pull_rebase,
             banner,
             card,
             message,

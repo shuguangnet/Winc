@@ -683,3 +683,170 @@ fn a_stopped_rebase_shows_its_progress_and_can_skip_the_commit() {
     assert!(text.contains("let value_10 = 1000; // other"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 提交视图顶部的突出「Pull --rebase」按钮执行 `git pull --rebase`：遇到冲突时无需等待监视器即可
+/// 立即列出冲突文件、自动展开冲突分组并打开冲突文件定位到冲突点，单击冲突文件同样直接打开源文件
+/// 供手动修改代码解决并标记为已解决。
+#[test]
+fn pull_rebase_button_is_prominent_and_surfaces_conflicts_for_manual_editing() {
+    use winc_editor::git::Operation;
+
+    let Some((mut app, root)) = git_app("git-pull-rebase-conflict-btn", false) else {
+        return;
+    };
+    let remote = search_folder("git-pull-rebase-conflict-remote");
+    let _ = std::fs::remove_dir_all(&remote);
+    std::fs::create_dir_all(&remote).unwrap();
+    git_in(&remote, &["init", "--bare", "-q"]);
+
+    let file = root.join("src/main.rs");
+    std::fs::write(&file, "line1\nlet v = 0;\nline3\n").unwrap();
+    git_in(&root, &["add", "-A"]);
+    git_in(&root, &["commit", "-q", "-m", "base"]);
+    git_in(
+        &root,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    git_in(&root, &["push", "-q", "-u", "origin", "main"]);
+
+    // 上游提交一版修改，本地分叉提交另一版修改，触发 `git pull --rebase` 冲突。
+    std::fs::write(&file, "line1\nlet v = 1; // upstream\nline3\n").unwrap();
+    git_in(&root, &["commit", "-q", "-am", "upstream"]);
+    git_in(&root, &["push", "-q", "origin", "main"]);
+    git_in(&root, &["reset", "-q", "--hard", "HEAD~1"]);
+    std::fs::write(&file, "line1\nlet v = 2; // local\nline3\n").unwrap();
+    git_in(&root, &["commit", "-q", "-am", "local"]);
+    app.git_refresh();
+
+    app.run_action(Action::ShowCommit);
+    paint(&mut app);
+    let parts = app.commit_parts();
+    let pull_btn = parts.pull_rebase.expect("显示突出的 Pull --rebase 按钮");
+    assert!(pull_btn.y >= parts.branch.bottom());
+    assert!(pull_btn.bottom() <= parts.list.y);
+    assert!(
+        app.hits
+            .commit
+            .iter()
+            .any(|(r, t)| *t == CommitTarget::PullRebase && *r == pull_btn)
+    );
+    app.on_mouse_move(pull_btn.x + 8.0, pull_btn.y + 8.0);
+    let tip = crate::view::tests::tooltip(&app).map(|(_, text)| text);
+    assert!(
+        tip.as_deref().is_some_and(|s| s.contains("pull --rebase")),
+        "tip={tip:?}"
+    );
+
+    // 点击「Pull --rebase」按钮触发变基冲突：无需额外手动刷新即可立即看到冲突文件并定位冲突点。
+    app.press_commit(CommitTarget::PullRebase);
+    let status = app.git.status.clone().unwrap();
+    assert_eq!(status.operation, Some(Operation::Rebase));
+    assert_eq!(status.unresolved.len(), 1);
+    assert_eq!(
+        app.commit_rows().first(),
+        Some(&CommitRow::Group(CommitGroup::Conflicts))
+    );
+    assert!(!app.git.commit.group_collapsed(CommitGroup::Conflicts));
+    // 自动打开冲突源文件（非差异标签），光标直接落在冲突点内，便于手动编辑。
+    let active = app.editor.active.expect("自动打开了冲突文件");
+    let doc = &app.editor.documents[active];
+    assert!(
+        doc.diff.is_none(),
+        "冲突文件应以可编辑源码打开，而非差异预览"
+    );
+    assert_eq!(
+        doc.path.as_deref(),
+        Some(winc_editor::canonical_path(&file).as_path())
+    );
+    let caret_line = doc.text().pos_to_line_col(doc.selection.head).0;
+    let conflicts = app.conflicts(active);
+    assert_eq!(conflicts.len(), 1);
+    assert!(conflicts[0].lines().contains(&caret_line));
+
+    // 单击提交视图中的冲突文件行同样打开源文件并定位到冲突点（而非只读 Diff 预览）。
+    paint(&mut app);
+    let file_target = app
+        .hits
+        .commit
+        .iter()
+        .find_map(|(_, t)| match *t {
+            CommitTarget::File(i) => Some(CommitTarget::File(i)),
+            _ => None,
+        })
+        .expect("列表中存在冲突文件行");
+    assert!(
+        app.hits
+            .commit
+            .iter()
+            .any(|(_, t)| *t == CommitTarget::ConflictBanner)
+    );
+    app.press_commit(file_target);
+    let active = app.editor.active.unwrap();
+    assert!(app.editor.documents[active].diff.is_none());
+
+    // 手动修改代码删除冲突标记并合并逻辑，点击「标记为已解决」完成暂存。
+    let range = app.conflicts(active)[0].lines();
+    let doc = &mut app.editor.documents[active];
+    crate::app::git::changes::replace_lines(doc, range, "let v = 3; // manually merged\n".into())
+        .unwrap();
+    assert!(app.conflicts(active).is_empty());
+    paint(&mut app);
+    assert!(
+        app.hits
+            .merge
+            .iter()
+            .any(|(_, t)| *t == MergeTarget::MarkResolved)
+    );
+    app.press_merge(MergeTarget::MarkResolved);
+    let status = app.git.status.clone().unwrap();
+    assert!(status.entries.iter().all(|e| !e.conflicted()));
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&remote);
+}
+
+/// 没有进行中的 merge/rebase（例如 `stash pop` 或 `--autostash` 恢复产生的冲突）时，提交视图仍
+/// 显示冲突横幅，点击横幅可直接打开冲突文件并定位到冲突点。
+#[test]
+fn standalone_stash_conflict_without_operation_shows_clickable_conflict_banner() {
+    let Some((mut app, root)) = git_app("git-stash-conflict-banner", false) else {
+        return;
+    };
+    let file = root.join("src/main.rs");
+    std::fs::write(&file, "let a = 1;\n").unwrap();
+    git_in(&root, &["add", "-A"]);
+    git_in(&root, &["commit", "-q", "-m", "base"]);
+    std::fs::write(&file, "let a = 2;\n").unwrap();
+    git_in(&root, &["stash", "push", "-q"]);
+    std::fs::write(&file, "let a = 3;\n").unwrap();
+    git_in(&root, &["commit", "-q", "-am", "main"]);
+    let pop = Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .args(["stash", "pop"])
+        .output()
+        .unwrap();
+    assert!(!pop.status.success());
+
+    app.git_refresh();
+    app.run_action(Action::ShowCommit);
+    paint(&mut app);
+    let status = app.git.status.as_ref().unwrap();
+    assert_eq!(status.operation, None);
+    assert_eq!(status.unresolved.len(), 1);
+    let (banner, abort) = app.commit_parts().banner.expect("应显示独立冲突横幅");
+    assert!(abort.is_none());
+    assert!(
+        app.hits
+            .commit
+            .iter()
+            .any(|(r, t)| *t == CommitTarget::ConflictBanner && *r == banner)
+    );
+    // 点击冲突横幅直接打开冲突文件并定位到冲突点。
+    app.press_commit(CommitTarget::ConflictBanner);
+    let active = app.editor.active.expect("打开冲突文件");
+    assert!(app.editor.documents[active].diff.is_none());
+    assert_eq!(app.conflicts(active).len(), 1);
+
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -643,10 +643,32 @@ impl App {
                         let count = winc_editor::git::STATUS_LIMIT;
                         self.notify(t!("git-status-truncated", count = count));
                     }
+                    let had_conflicts = self.git.status.as_ref().is_some_and(|old| {
+                        old.entries.iter().any(winc_editor::git::Entry::conflicted)
+                    });
+                    let conflict_count = status.entries.iter().filter(|e| e.conflicted()).count();
                     let rows = self.commit_shown().then(|| self.commit_rows());
                     let old = self.git.status.replace(status);
                     self.carry_checks_in();
                     self.begin_commit_shift(old, rows);
+                    let reveal = std::mem::take(&mut self.git.reveal_conflicts);
+                    if conflict_count > 0 && (!had_conflicts || reveal) {
+                        self.git.commit.expand_conflicts();
+                        self.unfold_current_section();
+                        self.git.commit.scroll = 0.0;
+                        if reveal {
+                            self.show_conflicts();
+                            // 已有更具体的操作警告（如「保留在储藏中」）时保留原消息，仅附加上「查看冲突」按钮。
+                            let message = if self.notice.action.is_none()
+                                && let Some(existing) = self.notice.text.clone()
+                            {
+                                existing
+                            } else {
+                                t!("git-conflict-detected-notice", count = conflict_count)
+                            };
+                            self.notify_with(message, crate::app::NoticeAction::GitConflicts);
+                        }
+                    }
                     if let Some(refs) = outcome.refs {
                         let before = std::mem::replace(&mut self.git.branches, refs.branches);
                         self.git.stashes = refs.stashes;

@@ -353,6 +353,17 @@ fn draw_summary(app: &App, frame: &mut Frame<'_>, parts: &PanelParts) {
         (text, p.text_muted)
     };
 
+    let include = g.include.text().trim();
+    let text = if !g.details_open && !include.is_empty() {
+        if text.is_empty() {
+            format!("{}: {include}", t!("workspace-search-include"))
+        } else {
+            format!("{text} · {include}")
+        }
+    } else {
+        text
+    };
+
     // 文本与输入框里的文字对齐。
     let x = row.x + PANEL_LEFT;
     let max = (parts.query.right() - x).max(0.0);
@@ -996,6 +1007,33 @@ pub(in crate::view) fn tooltip(app: &App) -> Option<(Rect, String)> {
                 (None, SyncState::NoRemote | SyncState::Hidden) => t!("git-tip-fetch").to_owned(),
             };
             Some((rect, label))
+        }
+        Hover::Commit(target @ CommitTarget::PullRebase) => {
+            let rect = app.hits.commit.iter().find(|(_, t)| *t == target)?.0;
+            let label = if let Some(task) = app.git.branch.running.as_deref() {
+                t!("workspace-status-branch-running", task = task)
+            } else if app
+                .git
+                .status
+                .as_ref()
+                .is_some_and(|s| s.operation.is_some())
+            {
+                t!("git-pull-rebase-tip-conflict").to_owned()
+            } else if app.git.remotes.is_empty() {
+                t!("git-pull-rebase-tip-no-remote").to_owned()
+            } else if let Some(upstream) = (app.git.branches.iter())
+                .find(|b| b.current)
+                .and_then(|b| b.upstream.as_deref())
+            {
+                t!("git-pull-rebase-tip-upstream", upstream = upstream)
+            } else {
+                t!("git-pull-rebase-tip").to_owned()
+            };
+            Some((rect, label))
+        }
+        Hover::Commit(target @ CommitTarget::ConflictBanner) => {
+            let rect = app.hits.commit.iter().find(|(_, t)| *t == target)?.0;
+            Some((rect, t!("git-conflict-banner-tip").to_owned()))
         }
         Hover::Commit(CommitTarget::GraphRow(i)) => {
             let rect = app

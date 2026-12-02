@@ -259,6 +259,25 @@ pub struct Config {
     ///
     /// 没写的语言自动选择工具。
     pub fix_commands: BTreeMap<String, String>,
+    /// Arthas 热部署上传使用的阿里云 OSS Endpoint（如 `oss-cn-hangzhou.aliyuncs.com`）。
+    pub arthas_oss_endpoint: Option<String>,
+    /// Arthas 热部署使用的 OSS Bucket 名称。
+    pub arthas_oss_bucket: Option<String>,
+    /// Arthas 热部署上传到 OSS 的对象目录前缀（如 `arthas-hotfix/`）。
+    pub arthas_oss_prefix: Option<String>,
+    /// Erda 容器内下载 `.class` 时使用的 OSS 地址或内网域名（未设置时沿用上传 Endpoint）。
+    pub arthas_oss_download_endpoint: Option<String>,
+    /// 阿里云 OSS 的 `AccessKey` ID（Secret 存放在系统凭据库中，不写入配置文件）。
+    pub arthas_oss_access_key_id: Option<String>,
+    /// OSS 签名下载链接的有效期（秒）；`0` 表示生成不带签名的公开链接，默认见
+    /// [`Config::ARTHAS_URL_EXPIRE_DEFAULT`]。
+    pub arthas_oss_url_expire_secs: Option<u32>,
+    /// 容器内缺少 `arthas-boot.jar` 时的下载地址（可填内网 OSS 链接），未设置时用官方默认地址。
+    pub arthas_boot_url: Option<String>,
+    /// 热部署命令是否优先使用 `redefine`；默认为否（优先使用可回滚的 `retransform`）。
+    pub arthas_use_redefine: Option<bool>,
+    /// 上传 `.class` 前在产物缺失或旧于源码时自动增量编译，默认为是。
+    pub arthas_auto_compile: Option<bool>,
 }
 
 /// 终端里哪一边的 ⌥ 当 Meta 用；另一边仍然输入 `å`、`∑` 这类字符。
@@ -527,6 +546,10 @@ impl Config {
     ///
     /// 上限 21 是 WCAG 对比度的最大值，即黑底白字之比。
     pub const CONTRAST_RANGE: std::ops::RangeInclusive<f32> = 0.0..=21.0;
+    /// Arthas OSS 签名下载链接有效期的默认值（15 分钟）。
+    pub const ARTHAS_URL_EXPIRE_DEFAULT: u32 = 900;
+    /// Arthas OSS 签名下载链接有效期的合法范围（秒，`0` 表示不签名，上限 7 天）。
+    pub const ARTHAS_URL_EXPIRE_RANGE: std::ops::RangeInclusive<f32> = 0.0..=604_800.0;
 
     /// 读取用户级配置，返回配置和读取过程中发现的问题（可能有多条）。
     ///

@@ -205,6 +205,7 @@ impl App {
                 git
             },
             remote: Default::default(),
+            arthas: Default::default(),
             trash: crate::system::move_to_trash,
             closing: Default::default(),
             ask_on_quit: Arc::new(AtomicBool::new(false)),

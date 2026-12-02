@@ -304,11 +304,19 @@ fn settings_keyboard_walks_every_item_and_adjusts() {
     assert_eq!(app.settings.selected, Setting::KeySearch);
     assert_eq!(app.settings_layout().page, SettingsPage::Keys);
     assert_eq!(app.focus, Focus::KeySearch);
-    // 向回走一步，回到模块页最后的远程开关，焦点回到浮层；再往回是终端开关和 Git 开关；再走
-    // 一步，回到终端页的最后一项（macOS 上是「Meta 键」，其他平台是「关闭前确认」）。
+    // 向回走过模块页底部的四项 Arthas 设置，再回到远程、终端和 Git 开关；再走一步回到终端页的
+    // 最后一项（macOS 上是「Meta 键」，其他平台是「关闭前确认」）。
+    app.settings_move(false);
+    assert_eq!(app.settings.selected, Setting::ArthasBootUrl);
+    assert_eq!(app.focus, Focus::Settings);
+    app.settings_move(false);
+    assert_eq!(app.settings.selected, Setting::ArthasUseRedefine);
+    app.settings_move(false);
+    assert_eq!(app.settings.selected, Setting::ArthasAutoCompile);
+    app.settings_move(false);
+    assert_eq!(app.settings.selected, Setting::ArthasOss);
     app.settings_move(false);
     assert_eq!(app.settings.selected, Setting::RemoteModule);
-    assert_eq!(app.focus, Focus::Settings);
     app.settings_move(false);
     assert_eq!(app.settings.selected, Setting::TerminalModule);
     app.settings_move(false);
@@ -1292,4 +1300,26 @@ fn the_window_frame_is_noted_once_resizing_settles() {
     assert_eq!(app.window.frame_due, None);
 
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn arthas_settings_entry_opens_oss_dialog_and_is_searchable() {
+    let mut app = blank_app(false);
+    app.open_settings();
+    app.settings_show_page(SettingsPage::Modules);
+    paint(&mut app);
+
+    // 在设置搜索框中搜 "arthas" 或 "oss" 都能直接命中入口。
+    let found_oss = Setting::found("oss", &app.settings.languages, app.settings_modules());
+    assert!(found_oss.contains(&Setting::ArthasOss));
+    let found_arthas = Setting::found("arthas", &app.settings.languages, app.settings_modules());
+    assert!(found_arthas.contains(&Setting::ArthasBootUrl));
+
+    // 点击「配置…」按钮会关闭设置浮层并直接弹出 Arthas OSS 配置对话框。
+    click_part(&mut app, SettingsPart::Action(Setting::ArthasOss));
+    assert!(!app.settings.open);
+    assert_eq!(
+        app.overlays.form_dialog.as_ref().map(|d| &d.kind),
+        Some(&crate::app::git::form::FormKind::ArthasOss)
+    );
 }

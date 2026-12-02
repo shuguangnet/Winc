@@ -463,6 +463,7 @@ impl App {
             | UserEvent::GitBase
             | UserEvent::GitOperated
             | UserEvent::RemoteConnected
+            | UserEvent::ArthasDone
             | UserEvent::RemoteListed
             | UserEvent::RemoteWatching
             | UserEvent::FormatPlanned

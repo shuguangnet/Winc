@@ -81,21 +81,6 @@ impl App {
         std::mem::swap(&mut self.git.status, &mut self.git.log.status);
     }
 
-    /// 在提交视图中切换显示历史差异文件列表与工作区改动：提交视图已经可见时切换，
-    /// 否则显示文件列表。当前标签不是从日志打开的差异时不做处理。
-    pub(in crate::app) fn toggle_log_diff_tree(&mut self) {
-        let visible =
-            self.panels.sidebar.visible && self.panels.sidebar.view == SidebarView::Commit;
-        let Some(id) = self.editor.active().map(|doc| doc.id) else {
-            return;
-        };
-        if self.steps_log_files(id)
-            && let Some(tree) = &mut self.git.log.tree
-        {
-            tree.shown = !visible || !tree.shown;
-        }
-    }
-
     /// 返回侧栏标题行中切换树形与列表的按钮区域：提交视图「⋯」按钮的位置。
     pub(crate) fn log_diff_layout_button(&self) -> Rect {
         self.commit_parts().tools[2].0
@@ -126,8 +111,13 @@ impl App {
     /// 在差异标签中打开当前文件列表中的第 `file` 个文件（在后台读取）。
     pub(in crate::app::git) fn open_log_diff_file(&mut self, file: usize) {
         if let Some(tree) = &self.git.log.tree {
-            let show_tree = tree.shown;
-            self.load_log_diff_with(Arc::clone(&tree.source), file, show_tree);
+            let from_graph = self
+                .git
+                .graph
+                .expanded
+                .as_deref()
+                .is_some_and(|oid| oid == tree.source.new.as_str());
+            self.load_log_diff_with(Arc::clone(&tree.source), file, !from_graph);
         }
     }
 

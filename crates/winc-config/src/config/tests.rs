@@ -385,6 +385,15 @@ fn round_trips_through_json() {
         )]),
         fix_on_save: Some(true),
         fix_commands: BTreeMap::from([("python".to_string(), "ruff check --fix -".to_string())]),
+        arthas_oss_endpoint: Some("oss-cn-hangzhou.aliyuncs.com".to_string()),
+        arthas_oss_bucket: Some("my-hotfix".to_string()),
+        arthas_oss_prefix: Some("arthas/".to_string()),
+        arthas_oss_download_endpoint: Some("oss-cn-hangzhou-internal.aliyuncs.com".to_string()),
+        arthas_oss_access_key_id: Some("LTAI5tTestKey".to_string()),
+        arthas_oss_url_expire_secs: Some(1800),
+        arthas_boot_url: Some("https://internal.example.com/arthas-boot.jar".to_string()),
+        arthas_use_redefine: Some(true),
+        arthas_auto_compile: Some(false),
     };
 
     let (parsed, problems) = Config::parse(&config.to_json());
@@ -774,5 +783,20 @@ fn open_worktree_reads_its_three_values_and_rejects_others() {
     }
     let (config, problems) = Config::parse(r#"{ "git": { "openWorktree": "tab" } }"#);
     assert_eq!(config.git_open_worktree, None);
+    assert_eq!(problems.len(), 1);
+}
+
+#[test]
+fn arthas_section_validates_expire_secs() {
+    let (config, problems) = Config::parse(
+        r#"{ "arthas": { "ossEndpoint": "oss-cn-hangzhou.aliyuncs.com", "ossBucket": "demo", "ossUrlExpireSecs": 900, "useRedefine": false } }"#,
+    );
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(config.arthas_oss_bucket.as_deref(), Some("demo"));
+    assert_eq!(config.arthas_oss_url_expire_secs, Some(900));
+    assert_eq!(config.arthas_use_redefine, Some(false));
+
+    let (bad, problems) = Config::parse(r#"{ "arthas": { "ossUrlExpireSecs": 12.5 } }"#);
+    assert_eq!(bad.arthas_oss_url_expire_secs, None);
     assert_eq!(problems.len(), 1);
 }

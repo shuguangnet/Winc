@@ -333,10 +333,96 @@ pub(super) fn draw_sync(
 /// 和 6。
 const LAST_COMMIT_TEXT: f32 = 21.0;
 
-/// 绘制合并、变基等暂停时提交信息上方的说明条。
+/// 绘制分支行下方突出的「拉取并变基 (`git pull --rebase`)」主按钮。
 ///
-/// 说明条显示进行中的操作和仍有冲突的文件数，右端为「中止」。仍有冲突时底色和图标使用冲突色；
-/// 冲突全部解决后改用淡强调色，提示用户可以提交。
+/// 这是日常开发中最常用的同步方式，因此以醒目的强调色整行按钮展示在顶部；落后上游时在右侧显示
+/// 落后提交数胶囊，运行中切换为旋转进度态，存在未完成冲突或无远程仓库时自动淡化提示。
+pub(super) fn draw_pull_rebase(
+    app: &App,
+    frame: &mut Frame<'_>,
+    parts: &CommitParts,
+    hits: &mut Vec<(Rect, CommitTarget)>,
+) {
+    let Some(rect) = parts.pull_rebase else {
+        return;
+    };
+    let p = app.palette;
+    let clip = app.layout.sidebar.intersect(rect);
+    let running = app.git.branch.running.is_some();
+    let blocked = app
+        .git
+        .status
+        .as_ref()
+        .is_some_and(|s| s.operation.is_some());
+    let no_remote = app.git.remotes.is_empty();
+    let enabled = !running && !blocked && !no_remote;
+    let hovered = enabled && app.pointer.hover == Hover::Commit(CommitTarget::PullRebase);
+
+    let (fill, ink) = if enabled {
+        (p.accent_fill, p.text_on_accent)
+    } else if running {
+        (p.accent.alpha(0.18), p.accent)
+    } else {
+        (p.accent.alpha(0.10), p.accent.alpha(0.55))
+    };
+    frame.rounded(rect, fill, RADIUS_ROW);
+    if hovered {
+        frame.rect_clipped(rect, p.text_on_accent.alpha(0.12), RADIUS_ROW, rect);
+    }
+
+    let size = app.fonts.ui_small;
+    let behind = app.git.status.as_ref().map_or(0, |s| s.behind);
+    let badge = (enabled && behind > 0).then(|| format!("↓{behind}"));
+    let badge_w = badge
+        .as_deref()
+        .map_or(0.0, |b| frame.measure(FontKind::Ui, size, b) + 12.0 + 6.0);
+    let full = t!("git-pull-rebase-button");
+    let short = t!("git-pull-rebase-button-short");
+    let icon_room = 18.0;
+    let label_text = if running {
+        app.git
+            .branch
+            .running
+            .as_deref()
+            .map(|task| t!("workspace-status-branch-running", task = task))
+            .unwrap_or_else(|| short.to_owned())
+    } else if icon_room + frame.measure(FontKind::Ui, size, full) + badge_w + 16.0 <= rect.w {
+        full.to_owned()
+    } else {
+        short.to_owned()
+    };
+    let text_w = frame.measure(FontKind::Ui, size, &label_text);
+    let content_w = (icon_room + text_w + badge_w).min((rect.w - 12.0).max(0.0));
+    let start_x = (rect.x + (rect.w - content_w) / 2.0).round();
+    let cy = rect.y + rect.h / 2.0;
+    let icon_pos = (start_x + 7.0, cy);
+    if running {
+        icons::sync_turned(frame, icon_pos, icons::spin_turn(), ink, clip);
+    } else {
+        icons::download(frame, icon_pos, ink, clip);
+    }
+    let text_x = start_x + icon_room;
+    let text_room = (rect.right() - 6.0 - badge_w - text_x).max(0.0);
+    let shown = fit(frame, &label_text, size, text_room, false);
+    ui_text_small(frame, app, text_x, rect, &shown, ink, clip);
+
+    if let Some(badge) = badge {
+        let bw = frame.measure(FontKind::Ui, size, &badge) + 10.0;
+        let bx =
+            (text_x + frame.measure(FontKind::Ui, size, &shown) + 6.0).min(rect.right() - 6.0 - bw);
+        let pill = Rect::new(bx, rect.y + 5.0, bw, rect.h - 10.0);
+        frame.rect_clipped(pill, p.text_on_accent.alpha(0.22), pill.h / 2.0, clip);
+        caps_label(frame, app, size, (pill.x + 5.0, pill), &badge, ink, clip);
+    }
+
+    hits.push((rect, CommitTarget::PullRebase));
+}
+
+/// 绘制合并、变基等暂停或存在冲突文件时改动列表上方的说明条。
+///
+/// 说明条显示进行中的操作和仍有冲突的文件数，有进行中操作时右端为「中止」；存在冲突文件时点击
+/// 说明条正文可直接打开第一个冲突文件并定位到冲突点。仍有冲突时底色和图标使用冲突色；冲突全部
+/// 解决后改用淡强调色，提示用户可以提交。
 pub(super) fn draw_banner(
     app: &App,
     frame: &mut Frame<'_>,
@@ -346,22 +432,50 @@ pub(super) fn draw_banner(
     let (Some((rect, abort)), Some(status)) = (parts.banner, app.git.status.as_ref()) else {
         return;
     };
-    let Some(operation) = status.operation else {
-        return;
-    };
     let p = app.palette;
     let clip = app.layout.sidebar.intersect(rect);
     let unresolved = status.unresolved.len();
-    let conflicted = status
-        .entries
-        .iter()
-        .any(winc_editor::git::Entry::conflicted);
+    let conflict_entries = status.entries.iter().filter(|e| e.conflicted()).count();
+    let conflicted = conflict_entries > 0;
+    let Some(operation) = status.operation else {
+        if !conflicted {
+            return;
+        }
+        let tint = if unresolved > 0 {
+            p.git_conflict
+        } else {
+            p.accent
+        };
+        let hovered = app.pointer.hover == Hover::Commit(CommitTarget::ConflictBanner);
+        let alpha = if hovered { 0.20 } else { 0.14 };
+        frame.rounded(rect, tint.alpha(alpha), RADIUS_ROW);
+        let size = app.fonts.ui_small;
+        let mut x = rect.x + 8.0;
+        if unresolved > 0 {
+            icons::warning(frame, (x + 6.0, icon_center_y(app, rect, size)), tint, clip);
+            x += 18.0;
+        }
+        let text = if unresolved > 0 {
+            t!("git-conflict-banner-only", count = unresolved)
+        } else {
+            t!("git-conflict-banner-resolved").to_owned()
+        };
+        ui_text_small(frame, app, x, rect, &text, p.text, clip);
+        hits.push((rect, CommitTarget::ConflictBanner));
+        return;
+    };
     let tint = if unresolved > 0 {
         p.git_conflict
     } else {
         p.accent
     };
-    frame.rounded(rect, tint.alpha(0.12), RADIUS_ROW);
+    let body_hovered =
+        conflicted && app.pointer.hover == Hover::Commit(CommitTarget::ConflictBanner);
+    frame.rounded(
+        rect,
+        tint.alpha(if body_hovered { 0.20 } else { 0.12 }),
+        RADIUS_ROW,
+    );
     // 变基时写明进度：正在处理第几个提交，共几个。
     let op = match status.progress {
         Some((at, total)) => format!("{} {at}/{total}", operation.label()),
@@ -379,23 +493,29 @@ pub(super) fn draw_banner(
         icons::warning(frame, (x + 6.0, icon_center_y(app, rect, size)), tint, clip);
         x += 18.0;
     }
-    let room = Rect::new(rect.x, rect.y, abort.x - 4.0 - rect.x, rect.h);
+    let body_right = abort.map_or(rect.right() - 4.0, |a| a.x - 4.0);
+    let room = Rect::new(rect.x, rect.y, (body_right - rect.x).max(0.0), rect.h);
     ui_text_small(frame, app, x, rect, &text, p.text, clip.intersect(room));
-    let hovered = app.pointer.hover == Hover::Commit(CommitTarget::Abort);
-    draw_button(frame, p, abort, clip, hovered, false);
-    let w = frame.measure(FontKind::Ui, size, t!("git-operation-abort"));
-    let color = if hovered { p.text } else { p.text_muted };
-    let text_x = (abort.x + (abort.w - w) / 2.0).round();
-    ui_text_small(
-        frame,
-        app,
-        text_x,
-        abort,
-        t!("git-operation-abort"),
-        color,
-        clip,
-    );
-    hits.push((abort, CommitTarget::Abort));
+    if let Some(abort) = abort {
+        let hovered = app.pointer.hover == Hover::Commit(CommitTarget::Abort);
+        draw_button(frame, p, abort, clip, hovered, false);
+        let w = frame.measure(FontKind::Ui, size, t!("git-operation-abort"));
+        let color = if hovered { p.text } else { p.text_muted };
+        let text_x = (abort.x + (abort.w - w) / 2.0).round();
+        ui_text_small(
+            frame,
+            app,
+            text_x,
+            abort,
+            t!("git-operation-abort"),
+            color,
+            clip,
+        );
+        hits.push((abort, CommitTarget::Abort));
+    }
+    if conflicted {
+        hits.push((room, CommitTarget::ConflictBanner));
+    }
 }
 
 /// 绘制「上一次提交」一栏：提交信息的第一行、提交时间，右端是「撤销」和「⋯」。

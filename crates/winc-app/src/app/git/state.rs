@@ -235,6 +235,8 @@ pub(crate) struct GitState {
     ///
     /// 状态中只能看出 `HEAD` 和分支的变化，标签的增删看不出。
     pub(super) logs_outdated: bool,
+    /// 刚完成的操作可能产生了合并冲突：下一次读到含冲突的状态时自动展开提交视图并打开冲突文件。
+    pub(super) reveal_conflicts: bool,
     /// 已打开的 Git 差异标签；状态刷新后按需原地更新，标签关闭时移除。
     pub(super) diff_tabs: HashMap<DocumentId, DiffTab>,
     /// 最近一次切换文件时的（差异标签，切换到的文件）。
@@ -331,6 +333,7 @@ impl Default for GitState {
             again: false,
             refs_wanted: false,
             logs_outdated: false,
+            reveal_conflicts: false,
             diff_tabs: HashMap::new(),
             stepped: None,
             preview_seq: 0,
@@ -432,6 +435,7 @@ impl GitState {
         }
         self.again = false;
         self.refs_wanted = false;
+        self.reveal_conflicts = false;
         self.root = None;
         self.tool.forget();
         self.status = None;

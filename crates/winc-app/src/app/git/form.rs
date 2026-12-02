@@ -57,6 +57,8 @@ pub(crate) enum FormKind {
     Rebase(Box<RebaseForm>),
     /// 连接远端主机：主机、端口，见 [`crate::app::remote`]。
     Connect,
+    /// 配置 Arthas 阿里云 OSS 地址、`AccessKey` 与 Erda 下载域名，见 [`crate::app::arthas`]。
+    ArthasOss,
     /// 推送：远程、目标分支、待推送的提交，可一并推送标签。
     Push(Box<PushForm>),
 }
@@ -100,6 +102,7 @@ impl FormKind {
             FormKind::Question(prompt, origin) => Some(QuestionView::of(prompt, origin.as_deref())),
             FormKind::Remote { editing } => Some(QuestionView::remote(editing.as_deref())),
             FormKind::Connect => Some(QuestionView::connect()),
+            FormKind::ArthasOss => Some(crate::app::arthas::oss_dialog_view()),
             FormKind::GoToRevision => Some(QuestionView::go_to_revision()),
             FormKind::RenameSymbol { name } => Some(QuestionView::rename_symbol(name)),
             FormKind::CompareRevision { commit } => Some(QuestionView::compare_revision(commit)),
@@ -302,6 +305,9 @@ impl App {
         if matches!(dialog.kind, FormKind::Connect) {
             self.connect_dialog_closed();
         }
+        if matches!(dialog.kind, FormKind::ArthasOss) {
+            self.arthas.pending_hot_swap = None;
+        }
         self.ime.field_preedit.clear();
         if self.focus == Focus::Dialog {
             self.focus = dialog.back;
@@ -363,6 +369,7 @@ impl App {
                 self.remote_plan(editing.as_deref(), dialog.name.text(), dialog.second.text())
             }
             FormKind::Connect => self.connect_plan(dialog),
+            FormKind::ArthasOss => self.arthas_oss_plan(dialog),
             FormKind::Push(form) => self.push_plan(dialog, form),
             FormKind::RenameSymbol { name } => {
                 let new = dialog.name.text().trim();
@@ -573,6 +580,10 @@ impl App {
             self.submit_connect();
             return;
         }
+        if matches!(dialog.kind, FormKind::ArthasOss) {
+            self.submit_arthas_oss();
+            return;
+        }
         if matches!(dialog.kind, FormKind::GoToRevision) {
             let revision = dialog.name.text().trim().to_owned();
             self.close_form_dialog();
@@ -649,6 +660,7 @@ impl App {
             }
             FormKind::Question(..)
             | FormKind::Connect
+            | FormKind::ArthasOss
             | FormKind::GoToRevision
             | FormKind::CompareRevision { .. }
             | FormKind::RenameGroup

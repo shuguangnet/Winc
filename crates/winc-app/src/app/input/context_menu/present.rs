@@ -438,6 +438,16 @@ impl App {
                     !doc.selection.is_empty(),
                     bookmarked,
                 );
+                // Java 源码文件：追加 Arthas (Erda) 热部署与反编译子菜单。
+                if crate::app::arthas::is_java_doc(doc) {
+                    let has_method = self
+                        .active_java_target()
+                        .is_some_and(|target| target.method.is_some());
+                    menu.extend([
+                        MenuEntry::Separator,
+                        MenuEntry::Submenu(t!("menu-arthas").into(), arthas_menu(has_method)),
+                    ]);
+                }
                 // Git 模块开着、文件在仓库里：最后是所选代码的历史和「逐行追溯」开关。
                 if doc.path.as_deref().is_some_and(|p| self.in_repo(p)) {
                     let history = Action::GitSelectionHistory;

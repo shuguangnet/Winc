@@ -602,6 +602,8 @@ impl App {
             Setting::GitStagingArea => self.config.git_staging_area != Some(false),
             Setting::TerminalModule => self.terminal_enabled(),
             Setting::RemoteModule => self.remote_enabled(),
+            Setting::ArthasAutoCompile => self.config.arthas_auto_compile != Some(false),
+            Setting::ArthasUseRedefine => self.config.arthas_use_redefine == Some(true),
             Setting::TerminalCopyOnSelect => self.config.terminal_copy_on_select == Some(true),
             Setting::TerminalConfirmClose => self.config.terminal_confirm_close != Some(false),
             Setting::TerminalPrompt => self.config.terminal_prompt != Some(false),
@@ -676,6 +678,8 @@ impl App {
             Setting::GitAutoFetch => self.config.git_auto_fetch = Some(on),
             Setting::TerminalModule => self.config.terminal_enabled = Some(on),
             Setting::RemoteModule => self.config.remote_enabled = Some(on),
+            Setting::ArthasAutoCompile => self.config.arthas_auto_compile = Some(on),
+            Setting::ArthasUseRedefine => self.config.arthas_use_redefine = Some(on),
             Setting::TerminalCopyOnSelect => self.config.terminal_copy_on_select = Some(on),
             Setting::TerminalConfirmClose => self.config.terminal_confirm_close = Some(on),
             Setting::TerminalPrompt => self.config.terminal_prompt = Some(on),
@@ -759,6 +763,7 @@ impl App {
             Some((task, id)) => task_commands(&self.config, task).get(id).cloned(),
             None if setting == Setting::TerminalShell => self.config.terminal_shell.clone(),
             None if setting == Setting::GitPath => self.config.git_path.clone(),
+            None if setting == Setting::ArthasBootUrl => self.config.arthas_boot_url.clone(),
             None => self.font_setting(setting).clone(),
         };
         let mut field = TextField::default();
@@ -878,6 +883,13 @@ impl App {
                 self.settings.error = None;
                 self.focus = Focus::Settings;
                 self.set_git_path(value);
+            }
+            None if setting == Setting::ArthasBootUrl => {
+                self.settings.editing = None;
+                self.settings.editing_original = None;
+                self.settings.error = None;
+                self.focus = Focus::Settings;
+                self.set_arthas_boot_url(value);
             }
             None => self.settings_commit_font(setting, value),
         }
@@ -1193,6 +1205,16 @@ impl App {
         self.config.git_path = path;
         self.save_config();
         self.git_program_changed();
+        self.request_redraw();
+    }
+
+    /// 设置容器缺少 `arthas-boot.jar` 时的自定义下载地址；`None` 表示使用官方默认地址。
+    pub(in crate::app) fn set_arthas_boot_url(&mut self, url: Option<String>) {
+        if self.config.arthas_boot_url == url {
+            return;
+        }
+        self.config.arthas_boot_url = url;
+        self.save_config();
         self.request_redraw();
     }
 

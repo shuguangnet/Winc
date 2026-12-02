@@ -9,7 +9,7 @@
 //! 绘制由 `view/git/merge.rs` 完成，可点击的区域在绘制时记入 `merge.hits`。
 
 use crate::app::scroll::set_scroll_line;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -633,7 +633,13 @@ impl App {
         };
         match target {
             Some(conflict) => {
-                let pos = doc.text().line_start(conflict.start);
+                // 光标落在冲突块内第一行可编辑代码上（若为空则落在起始标记行），便于直接手动修改代码。
+                let line = if conflict.start + 1 < conflict.end {
+                    conflict.start + 1
+                } else {
+                    conflict.start
+                };
+                let pos = doc.text().line_start(line);
                 self.select(pos, pos);
                 let doc = &mut self.editor.documents[index];
                 let row = doc.row_of(conflict.start);
@@ -644,6 +650,75 @@ impl App {
             None => self.flash(t!("git-merge-no-previous")),
         }
         true
+    }
+
+    /// 打开存在合并冲突的文件 `path` 供手动修改解决，并自动定位滚动到第一处冲突点。
+    pub(in crate::app) fn open_conflict_file(&mut self, path: &Path) {
+        self.open_path(path);
+        self.focus = crate::app::Focus::Editor;
+        self.jump_to_first_conflict();
+        self.request_redraw();
+    }
+
+    /// 将当前编辑器文档滚动并定位到第一处冲突点（若文档中存在冲突标记）。
+    pub(in crate::app) fn jump_to_first_conflict(&mut self) -> bool {
+        let Some(index) = self.editor.active else {
+            return false;
+        };
+        let conflicts = self.conflicts(index);
+        let Some(first) = conflicts.first() else {
+            return false;
+        };
+        let line = if first.start + 1 < first.end {
+            first.start + 1
+        } else {
+            first.start
+        };
+        let doc = &self.editor.documents[index];
+        let pos = doc.text().line_start(line);
+        self.select(pos, pos);
+        let doc = &mut self.editor.documents[index];
+        let row = doc.row_of(first.start);
+        set_scroll_line(doc, row.saturating_sub(3) as f64);
+        self.clamp_scroll();
+        true
+    }
+
+    /// 打开当前仓库中第一个存在冲突的文件并定位到第一处冲突点；没有冲突文件时返回 `false`。
+    pub(in crate::app) fn open_first_conflict(&mut self) -> bool {
+        let path = self.git.status.as_ref().and_then(|status| {
+            status.unresolved.first().cloned().or_else(|| {
+                status
+                    .entries
+                    .iter()
+                    .find(|e| e.conflicted())
+                    .map(|e| e.path.clone())
+            })
+        });
+        let Some(path) = path else {
+            return false;
+        };
+        self.select_commit_files(vec![path.clone()]);
+        if self.may_be_file(&path) {
+            self.open_conflict_file(&path);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// 展示冲突列表并打开第一个冲突文件：展开提交视图与「冲突」分组、滚回顶部，并在编辑器中定位冲突点。
+    pub(in crate::app) fn show_conflicts(&mut self) {
+        self.git.commit.expand_conflicts();
+        self.unfold_current_section();
+        self.git.commit.scroll = 0.0;
+        if !self.panels.sidebar.visible {
+            self.set_sidebar(true);
+        }
+        self.set_sidebar_view(crate::layout::SidebarView::Commit);
+        self.check_disk();
+        let _ = self.open_first_conflict();
+        self.request_redraw();
     }
 
     /// 在三栏合并中滚动到下一段（`forward`）或上一段冲突，光标不变。

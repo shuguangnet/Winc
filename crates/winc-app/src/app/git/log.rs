@@ -489,8 +489,6 @@ pub(in crate::app) enum Loaded {
         /// 文件在 `source.files` 中的下标。
         file: usize,
         title: String,
-        /// 是否在侧栏切换为该提交的文件列表；从侧栏提交图直接点击文件时为 `false`，以保留提交图可见。
-        show_tree: bool,
         view: Result<Box<DiffView>, String>,
     },
 }
@@ -1148,18 +1146,21 @@ impl App {
         self.load_log_diff_with(source, i, true);
     }
 
-    /// 在后台加载 `source` 中第 `i` 个文件的提交差异；`show_tree` 控制是否在侧栏切换为历史差异文件列表。
+    /// 在后台加载 `source` 中第 `i` 个文件的提交差异。
+    ///
+    /// 遵循 VS Code 交互：打开历史提交详情或差异时绝不替换左侧 Git 操作区域，保持工作区更改、
+    /// 提交框与提交图完整可见。`short_title` 为真时使用紧凑标题 `文件名 · 版本`。
     pub(in crate::app) fn load_log_diff_with(
         &mut self,
         source: Arc<LogDiffSource>,
         i: usize,
-        show_tree: bool,
+        short_title: bool,
     ) {
         let Some(file) = source.files.get(i) else {
             return;
         };
         let name = winc_editor::display_name(&file.path);
-        let title = if show_tree {
+        let title = if short_title {
             format!("{name} · {}", source.version)
         } else {
             match &source.old {
@@ -1198,7 +1199,6 @@ impl App {
                 source,
                 file: i,
                 title,
-                show_tree,
                 view,
             });
         });

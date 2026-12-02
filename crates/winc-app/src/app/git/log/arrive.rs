@@ -190,29 +190,20 @@ impl App {
                     source,
                     file,
                     title,
-                    show_tree,
                     view,
                     ..
                 } => match view {
                     Ok(view) => {
-                        // 只在新建差异标签且允许切换到历史文件树时打开侧栏的文件树；
-                        // 从侧栏提交图点击文件时保留原提交视图与提交图可见（与 VS Code 一致）。
-                        let new_tab = (self.git.log.preview)
-                            .and_then(|id| self.editor.document(id))
-                            .is_none();
+                        // 打开历史提交差异时绝不修改或遮挡左侧 Git 操作区与提交图（与 VS Code 一致）。
                         let index = self
                             .editor
                             .show_diff_in(self.git.log.preview, &title, *view);
                         self.git.log.preview = Some(self.editor.documents[index].id);
-                        self.select_log_diff(source, file, show_tree);
-                        if new_tab && show_tree {
-                            self.set_sidebar_view(crate::layout::SidebarView::Commit);
-                            self.set_sidebar(true);
+                        if self.git.graph.expanded.as_deref() == Some(source.new.as_str()) {
+                            self.git.graph.selected_file = Some(file);
                         }
+                        self.select_log_diff(source, file, false);
                         self.relayout();
-                        if show_tree {
-                            self.reveal_log_diff_file();
-                        }
                         self.clamp_scroll();
                         self.land_diff_file();
                     }

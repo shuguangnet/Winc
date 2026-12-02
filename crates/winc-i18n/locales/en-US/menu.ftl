@@ -224,3 +224,4 @@ menu-shortcut-add = Add Shortcut…
 menu-shortcut-remove = Remove Shortcut
 menu-shortcuts-reset-all = Reset All Shortcuts to Default
 menu-shortcut-reset = Reset to Default
+menu-arthas = Arthas Hot Swap & Diagnostics (Erda)

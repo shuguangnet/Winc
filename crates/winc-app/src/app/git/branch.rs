@@ -848,10 +848,14 @@ impl App {
             if self.form_operation_done(done.id, error) && error.is_some() {
                 continue;
             }
+            let mut may_conflict = false;
             match done.result {
                 Ok((_, Then::ConfirmRemove(check))) => self.confirm_remove_worktree(check),
                 Ok((_, Then::ConfirmForcePush(count))) => self.confirm_force_push(count),
-                Ok((_, Then::Warn(warning))) => self.notify(warning),
+                Ok((_, Then::Warn(warning))) => {
+                    may_conflict = true;
+                    self.notify(warning);
+                }
                 Ok((_, Then::RebasePlan(plan))) => self.open_rebase_dialog(*plan),
                 Ok((_, Then::ConfirmForceDelete(name))) => self.confirm_force_delete_branch(name),
                 Ok((summary, then)) => {
@@ -867,13 +871,19 @@ impl App {
                     self.git.branch.finished = Some(Clock::new(COMMITTED_SHOWN));
                 }
                 Err(e) => {
+                    may_conflict = true;
                     let what = done.what;
                     let message = t!("git-op-failed", what = &what, error = e);
                     self.report_git_failure(&what, message);
                 }
             }
-            // 切换分支、拉取、合并都会改工作区里的文件。
+            if may_conflict {
+                self.git.reveal_conflicts = true;
+            }
+            // 切换分支、拉取、合并、变基（包括失败停在冲突处）都会改工作区与 `.git` 状态：
+            // 立即重载磁盘文件并刷新 Git 状态，不依赖文件监视延迟。
             self.check_disk();
+            self.git_refresh();
         }
         self.request_redraw();
     }

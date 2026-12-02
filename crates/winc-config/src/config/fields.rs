@@ -58,6 +58,7 @@ pub(super) const SECTIONS: &[(&str, &[Field])] = &[
     ("remote", REMOTE),
     ("keyboard", KEYBOARD),
     ("format", FORMAT),
+    ("arthas", ARTHAS),
 ];
 
 /// 顶层的单值设置，写在各节之后。
@@ -749,6 +750,40 @@ const REMOTE: &[Field] = &[
             (!folders.is_empty()).then(|| Json::object(pairs))
         },
     },
+];
+
+/// `arthas` 一节：Java 热部署与反编译的 OSS 上传和 Erda 命令参数。
+const ARTHAS: &[Field] = &[
+    string_field!("ossEndpoint", arthas_oss_endpoint),
+    string_field!("ossBucket", arthas_oss_bucket),
+    string_field!("ossPrefix", arthas_oss_prefix),
+    string_field!("ossDownloadEndpoint", arthas_oss_download_endpoint),
+    string_field!("ossAccessKeyId", arthas_oss_access_key_id),
+    Field {
+        key: "ossUrlExpireSecs",
+        read: |config, value, name, problems| {
+            let label = t!("config-label-arthas-url-expire");
+            let range = Config::ARTHAS_URL_EXPIRE_RANGE;
+            config.arthas_oss_url_expire_secs = read_number(value, name, range, label, problems)
+                .filter(|v| {
+                    let whole = v.fract() == 0.0;
+                    if !whole {
+                        let value = v.to_string();
+                        problems.push(t!("config-not-integer", name = name, value = value));
+                    }
+                    whole
+                })
+                .map(|v| v as u32);
+        },
+        write: |config| {
+            config
+                .arthas_oss_url_expire_secs
+                .map(|secs| Json::Number(f64::from(secs)))
+        },
+    },
+    string_field!("bootUrl", arthas_boot_url),
+    bool_field!("useRedefine", arthas_use_redefine),
+    bool_field!("autoCompile", arthas_auto_compile),
 ];
 
 /// 把「远端目录 → 本机目录」的对象（`remote.localFolders`）读入 `out`，无法理解的地方记入

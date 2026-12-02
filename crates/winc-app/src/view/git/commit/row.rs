@@ -249,21 +249,31 @@ fn draw_group_row(
         app.git.commit.members_state(status, members)
     });
     r.checkbox(app, frame, group_check, cy, state);
-    // 组标题：小一号的次要色字，右端一个写文件数的小圆角徽标。
+    // 组标题：冲突组用醒目的冲突色与警告图标突出显示，其余组用次要色字。
+    let is_conflicts = group == CommitGroup::Conflicts;
+    let mut title_x = group_check + ICON;
+    if is_conflicts {
+        icons::warning(frame, (title_x + 5.0, cy), p.git_conflict, list);
+        title_x += 16.0;
+    }
     label(
         frame,
         app,
         app.fonts.ui_small,
-        (group_check + ICON, band),
+        (title_x, band),
         group.title(),
-        p.text_muted,
+        if is_conflicts {
+            p.git_conflict
+        } else {
+            p.text_muted
+        },
         list,
     );
     // 悬停时右端的文件数换成「回滚」，回滚这一组里勾上的文件，位置和文件行悬停时的按钮
     // 相同。冲突组没有：回滚冲突的文件会丢掉解决到一半的内容。
     // 暂存区视图中这个位置是「暂存全部」，「已暂存的更改」一组是「全部取消暂存」。
     let staging = r.staging;
-    let acts = hovered && !browse && group != CommitGroup::Conflicts;
+    let acts = hovered && !browse && !is_conflicts;
     let revert = (acts && (staging || state.is_some())).then(|| file_actions(band).1);
     match revert {
         Some(rect) => {
@@ -277,6 +287,17 @@ fn draw_group_row(
             let color = if on { p.text } else { p.text_muted };
             draw_action_icon(frame, target, center(rect), color, list);
             hits.push((rect.intersect(list), target));
+        }
+        None if is_conflicts => {
+            let row = Rect::new(band.x, band.y, band.w + 4.0 - END_PAD, band.h);
+            draw_count_pill_in(
+                app,
+                frame,
+                row,
+                &members.len().to_string(),
+                (p.git_conflict.alpha(0.18), p.git_conflict),
+                list,
+            );
         }
         None => draw_count_pill(app, frame, band, &members.len().to_string(), list),
     }
@@ -460,7 +481,9 @@ fn draw_file_row(
     ) || matches!(
         app.pointer.hover,
         Hover::Commit(CommitTarget::OpenFile(i))
-            if i == index && (!r.staging || group == Some(CommitGroup::Staged))
+            if i == index
+                && (!r.staging
+                    || matches!(group, Some(CommitGroup::Staged | CommitGroup::Conflicts)))
     ) || matches!(
         app.pointer.hover,
         Hover::Commit(CommitTarget::RevertFile(i))

@@ -5,6 +5,7 @@
 //! [`Action`](crate::keymap::Action)，或直接修改状态。
 
 pub(crate) mod animation;
+pub(crate) mod arthas;
 pub(crate) mod diff;
 pub(crate) mod editor;
 mod fields;
@@ -288,6 +289,8 @@ pub enum UserEvent {
     GitQuestion,
     /// 后台到远端主机的连接已建立或已失败。
     RemoteConnected,
+    /// 后台的 Arthas 编译与 OSS 上传已完成。
+    ArthasDone,
     /// 远程选择面板在后台读好了一个目录。
     RemoteListed,
     /// 后台对远端目录的监视已经启动。
@@ -659,6 +662,8 @@ impl Hover {
                 | Hover::Commit(
                     CommitTarget::Log
                         | CommitTarget::Sync
+                        | CommitTarget::PullRebase
+                        | CommitTarget::ConflictBanner
                         | CommitTarget::Location
                         | CommitTarget::WorktreeNew
                         | CommitTarget::WorktreeMenu(_)
@@ -1015,6 +1020,8 @@ pub struct App {
     pub git: git::GitState,
     /// 远程模块：正在进行的连接。
     pub remote: remote::RemoteState,
+    /// Java Arthas 热部署与 OSS 上传的后台状态。
+    pub arthas: arthas::ArthasState,
 
     // 右键菜单、关闭和退出
     /// 删除文件使用的函数：正常运行时移到废纸篓，测试中替换为直接删除，避免写入用户的废纸篓。
@@ -1140,6 +1147,7 @@ impl App {
             UserEvent::GitBase => self.poll_bases(),
             UserEvent::GitOperated => self.poll_branch_ops(),
             UserEvent::RemoteConnected => self.poll_remote(),
+            UserEvent::ArthasDone => self.poll_arthas(),
             UserEvent::RemoteListed => self.poll_remote_listings(),
             UserEvent::RemoteWatching => self.poll_remote_watcher(),
             UserEvent::FormatPlanned => self.poll_formatting(),

@@ -169,6 +169,32 @@ impl App {
             },
             CopyKeyPath => self.copy_key_path(),
             CopyReference => self.copy_reference(false),
+            ConfigureArthasOss => self.open_arthas_oss_dialog(),
+            ArthasHotSwapErda => {
+                self.run_arthas_hot_swap(
+                    crate::app::arthas::commands::HotSwapCommandKind::ErdaOneLiner,
+                );
+            }
+            ArthasHotSwapSession => {
+                self.run_arthas_hot_swap(
+                    crate::app::arthas::commands::HotSwapCommandKind::ArthasSession,
+                );
+            }
+            ArthasDecompile => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::JadClass);
+            }
+            ArthasDecompileMethod => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::JadMethod);
+            }
+            ArthasClassLoader => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::ClassLoader);
+            }
+            ArthasWatch => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::Watch);
+            }
+            ArthasTrace => {
+                self.run_arthas_copy_command(crate::app::arthas::ArthasCopyKind::Trace);
+            }
             CopyAbsoluteReference => self.copy_reference(true),
             OpenInTerminal => {
                 let target = self.shortcut_target();
@@ -557,6 +583,18 @@ impl App {
             // 只有打开的目录在远端主机上时才有连接可断开。
             Action::RemoteDisconnect
                 if !self.editor.root().is_some_and(winc_backend::is_remote) =>
+            {
+                return false;
+            }
+            // Arthas 热部署/反编译动作仅在当前编辑 Java 源码时出现在命令面板。
+            Action::ArthasHotSwapErda
+            | Action::ArthasHotSwapSession
+            | Action::ArthasDecompile
+            | Action::ArthasDecompileMethod
+            | Action::ArthasClassLoader
+            | Action::ArthasWatch
+            | Action::ArthasTrace
+                if !self.active_is_java() =>
             {
                 return false;
             }

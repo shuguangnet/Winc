@@ -873,3 +873,19 @@ git-merge-side-result = Result
 git-rebase-hint = ↑↓ select · { $alt }↑↓ move · P R E S F D set action
 git-merge-conflict-title = Conflict { $index } of { $count }
 git-merge-edit-conflict = Edit Manually
+git-pull-rebase-button = Pull --rebase
+git-pull-rebase-button-short = Pull --rebase
+git-pull-rebase-tip = Run git pull --rebase to replay local commits onto upstream
+git-pull-rebase-tip-upstream = Pull with rebase from { $upstream } (git pull --rebase)
+git-pull-rebase-tip-no-remote = Add a remote repository before pulling
+git-pull-rebase-tip-conflict = Resolve or abort the current conflict first
+git-conflict-banner-only = { $count ->
+    [one] 1 file has conflicts · Click to resolve
+   *[other] { $count } files have conflicts · Click to resolve
+}
+git-conflict-banner-resolved = Conflicts resolved · Click to open
+git-conflict-banner-tip = Open the conflicted file and jump to the first conflict to edit manually
+git-conflict-detected-notice = { $count ->
+    [one] 1 file has conflicts. Opened at the conflict marker so you can edit and resolve it
+   *[other] { $count } files have conflicts. Opened the first file at the conflict marker so you can edit and resolve it
+}

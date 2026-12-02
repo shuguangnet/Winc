@@ -155,6 +155,20 @@ impl App {
             CommitTarget::Location => self.open_places(true),
             CommitTarget::Branch => self.open_branch_picker(GitAnchor::Branch),
             CommitTarget::Sync => self.git_sync(),
+            CommitTarget::PullRebase => {
+                let busy = self.git.branch.running.is_some();
+                let blocked = self
+                    .git
+                    .status
+                    .as_ref()
+                    .is_some_and(|s| s.operation.is_some());
+                if !busy && !blocked && !self.git.remotes.is_empty() {
+                    self.run_branch_command(MenuCommand::GitPullRebase);
+                }
+            }
+            CommitTarget::ConflictBanner => {
+                let _ = self.open_first_conflict();
+            }
             // 按住 ⌥ 时按钮写的是「提交并推送」（见 `App::commit_pushes`）。
             CommitTarget::Commit if self.commit_pushes() => self.confirm_commit_and_push(),
             CommitTarget::Commit => self.git_commit(),
@@ -327,12 +341,19 @@ impl App {
                 return self.press_commit(target);
             }
             CommitTarget::OpenFile(i) => {
-                let Some(path) = self.commit_entry(i).map(|e| e.path.clone()) else {
+                let Some((path, conflicted)) = self
+                    .commit_entry(i)
+                    .map(|e| (e.path.clone(), e.conflicted()))
+                else {
                     return;
                 };
                 if self.may_be_file(&path) {
-                    self.open_path(&path);
-                    self.focus = Focus::Editor;
+                    if conflicted {
+                        self.open_conflict_file(&path);
+                    } else {
+                        self.open_path(&path);
+                        self.focus = Focus::Editor;
+                    }
                 } else {
                     self.flash(t!("git-commit-open-deleted"));
                 }

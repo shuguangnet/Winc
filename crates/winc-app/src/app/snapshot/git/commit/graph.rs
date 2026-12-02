@@ -776,6 +776,23 @@ fn the_expanded_files_open_in_the_editor() {
         app.commit_parts().graph.is_some(),
         "打开提交图文件差异后侧栏提交图仍保持可见"
     );
+    assert!(
+        app.commit_shown() && app.log_diff_tree().is_none(),
+        "打开提交图文件差异后左侧 Git 操作区不被替换"
+    );
+    // 再次点击提交视图或按 ⌃⇧G，以及从提交图进入日志详情再点开文件，左侧 Git 操作区与提交图始终完整保留。
+    app.show_commit();
+    paint(&mut app);
+    assert!(app.commit_shown() && app.log_diff_tree().is_none());
+    assert!(app.commit_parts().graph.is_some());
+    assert!(app.commit_parts().pull_rebase.is_some());
+    app.press_commit(CommitTarget::GraphOpenLog(0));
+    paint(&mut app);
+    app.press_log(crate::app::git::log::LogTarget::File(0));
+    paint(&mut app);
+    assert!(app.commit_shown() && app.log_diff_tree().is_none());
+    assert!(app.commit_parts().graph.is_some());
+    assert!(app.commit_parts().pull_rebase.is_some());
 
     // 点悬停的「打开文件」快捷按钮：打开工作区中的当前文件。
     app.press_commit(CommitTarget::GraphFileOpen(0));

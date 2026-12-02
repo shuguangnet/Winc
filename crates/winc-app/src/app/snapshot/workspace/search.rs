@@ -874,11 +874,20 @@ fn replace_and_filter_rows_slide_open() {
     let mut app = app_with(&dir, false);
     paint(&mut app);
     app.open_global_search(false);
+    // 默认展开「包含」「排除」筛选框，打开全局搜索即可直接看到正在筛选的文件夹。
+    assert!(app.panels.global.details_open);
+    paint(&mut app);
+    assert!(app.panel_parts().include.h > 0.0 && app.panel_parts().exclude.h > 0.0);
+
+    // 手动收起后再测试替换行与筛选行的展开动画。
+    app.panels.global.details_open = false;
+    paint(&mut app);
     app.edit_field(|f| f.insert("config"));
     app.run_global_search();
     finish_search(&mut app);
     let closed = app.panel_parts();
     assert_eq!(closed.replace.h, 0.0);
+    assert_eq!(closed.include.h, 0.0);
 
     // 没有窗口时不播放动画，两行直接完全展开。
     app.panels.global.replace_open = true;
@@ -913,6 +922,14 @@ fn replace_and_filter_rows_slide_open() {
     assert!(parts.results.y > closed.results.y && parts.results.y < open.results.y);
     assert!(app.animating());
     shoot(&mut app, "search-rows-sliding");
+
+    // 若已设置筛选目录且筛选栏被收起，再次打开全局搜索时会自动展开，避免筛选目录被隐藏。
+    app.panels.global.include.set_text("./src");
+    app.panels.global.details_open = false;
+    paint(&mut app);
+    assert!(app.panel_parts().summary.h > 0.0);
+    app.open_global_search(false);
+    assert!(app.panels.global.details_open);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

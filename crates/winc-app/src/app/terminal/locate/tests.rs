@@ -124,3 +124,41 @@ fn a_url_wrapped_over_several_rows_is_taken_whole() {
     assert_eq!(url_across(&rows, 0, 2), None);
     assert_eq!(url_across(&rows, 2, 9), None);
 }
+
+#[test]
+fn recognizes_java_stacktraces_and_maven_positions() {
+    let java = Line {
+        text: "\tat com.example.order.OrderService.create(OrderService.java:128)".into(),
+        ..Line::default()
+    };
+    let locs = locations(&java, true);
+    let found = locs
+        .iter()
+        .find(|l| l.path == "com/example/order/OrderService.java")
+        .unwrap_or_else(|| panic!("未识别 Java 调用栈: {locs:?}"));
+    assert_eq!(found.line, Some(128));
+    assert_eq!(found.col, None);
+
+    let java_mod = Line {
+        text: "    at app//com.example.App.main(App.java:15)".into(),
+        ..Line::default()
+    };
+    let locs = locations(&java_mod, true);
+    assert!(
+        locs.iter()
+            .any(|l| l.path == "com/example/App.java" && l.line == Some(15)),
+        "{locs:?}"
+    );
+
+    let maven = Line {
+        text: "[ERROR] /repo/src/main/java/App.java:[42,13] cannot find symbol".into(),
+        ..Line::default()
+    };
+    let locs = locations(&maven, false);
+    assert!(
+        locs.iter().any(|l| {
+            l.path == "/repo/src/main/java/App.java" && l.line == Some(42) && l.col == Some(13)
+        }),
+        "{locs:?}"
+    );
+}

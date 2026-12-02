@@ -146,6 +146,14 @@ pub enum MenuCommand {
     OpenFiles,
     /// 文件树里正好选中两个文件时：并排比较它们。
     CompareFiles,
+    /// 记住当前文件树文件作为比较基准。
+    SelectForCompare,
+    /// 将当前文件树文件与基准文件对比。
+    CompareWithSelected,
+    /// 将当前文档或选区与剪贴板内容对比。
+    CompareWithClipboard,
+    /// 发送当前 `.http` 文件光标处的 HTTP 请求。
+    RunHttpRequest,
     CompareFolders,
     Close,
     CloseOthers,
@@ -162,6 +170,8 @@ pub enum MenuCommand {
     MoveToSplitDown,
     /// 把标签设为只读（`true`）或恢复为可以编辑。
     ReadOnly(bool),
+    /// 固定或取消固定标签页（`true` 为固定，`false` 为取消固定）。
+    PinTab(bool),
     /// 把窗口里的全部标签设为只读（`true`）或恢复。
     ReadOnlyAll(bool),
     /// 「快捷键」页：按新键取代命令原有的快捷键。
@@ -613,12 +623,18 @@ impl MenuCommand {
             MenuCommand::CloseLeft => t!("menu-close-tabs-left"),
             MenuCommand::OpenFiles => t!("cmd-open-selected"),
             MenuCommand::CompareFiles => t!("menu-compare-selected"),
+            MenuCommand::SelectForCompare => t!("menu-select-for-compare"),
+            MenuCommand::CompareWithSelected => t!("menu-compare-with-selected"),
+            MenuCommand::CompareWithClipboard => t!("cmd-compare-with-clipboard"),
+            MenuCommand::RunHttpRequest => t!("cmd-run-http-request"),
             MenuCommand::CompareFolders => t!("menu-compare-folders"),
             MenuCommand::CommitCheck(true) => t!("menu-commit-check"),
             MenuCommand::CommitCheck(false) => t!("menu-commit-uncheck"),
             MenuCommand::CloseSaved => t!("menu-close-saved-tabs"),
             MenuCommand::ReadOnly(true) => t!("menu-set-read-only"),
             MenuCommand::ReadOnly(false) => t!("menu-clear-read-only"),
+            MenuCommand::PinTab(true) => t!("menu-pin-tab"),
+            MenuCommand::PinTab(false) => t!("menu-unpin-tab"),
             MenuCommand::ReadOnlyAll(true) => t!("menu-set-read-only-all"),
             MenuCommand::ReadOnlyAll(false) => t!("menu-clear-read-only-all"),
             MenuCommand::ShortcutChange => t!("menu-shortcut-change"),
@@ -901,6 +917,7 @@ impl MenuCommand {
             MenuCommand::MoveToSplitRight => Action::MoveToSplitRight,
             MenuCommand::MoveToSplitDown => Action::MoveToSplitDown,
             MenuCommand::ReadOnly(_) => Action::ToggleReadOnly,
+            MenuCommand::PinTab(_) => Action::TogglePinTab,
             MenuCommand::ReadOnlyAll(_) => Action::ToggleReadOnlyAll,
             MenuCommand::CloseAll => Action::CloseAllTabs,
             MenuCommand::NewWindow => Action::NewWindow,

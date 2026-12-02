@@ -12,11 +12,15 @@ pub enum Action {
     ShowCommands,
     QuickOpen,
     GoToSymbol,
+    GoToWorkspaceSymbol,
     GoToLine,
     GoToDefinition,
     FindReferences,
     RenameSymbol,
+    TriggerSuggest,
     CheckProblems,
+    NextProblem,
+    PreviousProblem,
     GoBack,
     GoForward,
     Settings,
@@ -37,7 +41,11 @@ pub enum Action {
     SaveAs,
     CloseTab,
     CloseOtherTabs,
+    CloseTabsToRight,
+    CloseTabsToLeft,
+    CloseSavedTabs,
     CloseAllTabs,
+    TogglePinTab,
     ReopenClosed,
     NextTab,
     PreviousTab,
@@ -114,6 +122,18 @@ pub enum Action {
     TransformToUppercase,
     TransformToLowercase,
     TransformToTitlecase,
+    FormatJson,
+    MinifyJson,
+    EscapeJson,
+    UnescapeJson,
+    Base64Encode,
+    Base64Decode,
+    UrlEncode,
+    UrlDecode,
+    ConvertTimestamp,
+    DeduplicateLines,
+    CompareWithClipboard,
+    RunHttpRequest,
     SortLinesAscending,
     SortLinesDescending,
     TrimTrailingWhitespace,
@@ -161,6 +181,7 @@ pub enum Action {
     ToggleRegex,
     FilterLines,
     FindInFiles,
+    OpenSearchInEditor,
     ReplaceInFiles,
     ReplaceAllInFiles,
     NextResult,
@@ -259,6 +280,7 @@ pub enum Action {
     GitFileHistory,
     /// 当前文件中选中的几行的历史。
     GitSelectionHistory,
+    GitCopyPermalink,
     GitBlame,
     ShowCommit,
     GitRevertChange,
@@ -351,11 +373,15 @@ impl Action {
             ShowCommands => t!("cmd-show-commands"),
             QuickOpen => t!("cmd-quick-open"),
             GoToSymbol => t!("cmd-go-to-symbol"),
+            GoToWorkspaceSymbol => t!("cmd-go-to-workspace-symbol"),
             GoToLine => t!("cmd-go-to-line"),
             GoToDefinition => t!("cmd-go-to-definition"),
             FindReferences => t!("cmd-find-references"),
             RenameSymbol => t!("cmd-rename-symbol"),
+            TriggerSuggest => t!("cmd-trigger-suggest"),
             CheckProblems => t!("cmd-check-problems"),
+            NextProblem => t!("cmd-next-problem"),
+            PreviousProblem => t!("cmd-previous-problem"),
             GoBack => t!("cmd-go-back"),
             GoForward => t!("cmd-go-forward"),
             Settings => t!("cmd-settings"),
@@ -374,7 +400,11 @@ impl Action {
             SaveAs => t!("cmd-save-as"),
             CloseTab => t!("cmd-close-tab"),
             CloseOtherTabs => t!("cmd-close-other-tabs"),
+            CloseTabsToRight => t!("menu-close-tabs-right"),
+            CloseTabsToLeft => t!("menu-close-tabs-left"),
+            CloseSavedTabs => t!("menu-close-saved-tabs"),
             CloseAllTabs => t!("cmd-close-all-tabs"),
+            TogglePinTab => t!("cmd-toggle-pin-tab"),
             ReopenClosed => t!("cmd-reopen-closed"),
             NextTab => t!("cmd-next-tab"),
             PreviousTab => t!("cmd-previous-tab"),
@@ -451,6 +481,18 @@ impl Action {
             TransformToUppercase => t!("cmd-transform-to-uppercase"),
             TransformToLowercase => t!("cmd-transform-to-lowercase"),
             TransformToTitlecase => t!("cmd-transform-to-titlecase"),
+            FormatJson => t!("cmd-format-json"),
+            MinifyJson => t!("cmd-minify-json"),
+            EscapeJson => t!("cmd-escape-json"),
+            UnescapeJson => t!("cmd-unescape-json"),
+            Base64Encode => t!("cmd-base64-encode"),
+            Base64Decode => t!("cmd-base64-decode"),
+            UrlEncode => t!("cmd-url-encode"),
+            UrlDecode => t!("cmd-url-decode"),
+            ConvertTimestamp => t!("cmd-convert-timestamp"),
+            DeduplicateLines => t!("cmd-deduplicate-lines"),
+            CompareWithClipboard => t!("cmd-compare-with-clipboard"),
+            RunHttpRequest => t!("cmd-run-http-request"),
             SortLinesAscending => t!("cmd-sort-lines-ascending"),
             SortLinesDescending => t!("cmd-sort-lines-descending"),
             TrimTrailingWhitespace => t!("cmd-trim-trailing-whitespace"),
@@ -497,6 +539,7 @@ impl Action {
             ToggleRegex => t!("cmd-toggle-regex"),
             FilterLines => t!("cmd-filter-lines"),
             FindInFiles => t!("cmd-find-in-files"),
+            OpenSearchInEditor => t!("cmd-open-search-in-editor"),
             ReplaceInFiles => t!("cmd-replace-in-files"),
             ReplaceAllInFiles => t!("cmd-replace-all-in-files"),
             NextResult => t!("cmd-next-result"),
@@ -559,6 +602,7 @@ impl Action {
             GitUnstageHunk => t!("cmd-git-unstage-hunk"),
             GitFileHistory => t!("cmd-git-file-history"),
             GitSelectionHistory => t!("cmd-git-selection-history"),
+            GitCopyPermalink => t!("cmd-git-copy-permalink"),
             GitBlame => t!("cmd-git-blame"),
             ShowCommit => t!("cmd-show-commit"),
             GitRevertChange => t!("cmd-git-revert-change"),
@@ -628,11 +672,15 @@ impl Action {
             ShowCommands => "Show All Commands",
             QuickOpen => "Go to File",
             GoToSymbol => "Go to Symbol in Editor",
+            GoToWorkspaceSymbol => "Go to Symbol in Workspace",
             GoToLine => "Go to Line",
             GoToDefinition => "Go to Definition",
             FindReferences => "Find All References",
             RenameSymbol => "Rename Symbol",
+            TriggerSuggest => "Trigger Suggest",
             CheckProblems => "Check for Problems",
+            NextProblem => "Go to Next Problem",
+            PreviousProblem => "Go to Previous Problem",
             GoBack => "Go Back",
             GoForward => "Go Forward",
             Settings => "Settings",
@@ -651,7 +699,11 @@ impl Action {
             SaveAs => "Save As",
             CloseTab => "Close Editor",
             CloseOtherTabs => "Close Other Editors",
+            CloseTabsToRight => "Close Editors to the Right",
+            CloseTabsToLeft => "Close Editors to the Left",
+            CloseSavedTabs => "Close Saved Editors",
             CloseAllTabs => "Close All Editors",
+            TogglePinTab => "Pin/Unpin Editor Tab",
             ReopenClosed => "Reopen Closed Editor",
             NextTab => "Open Next Editor",
             PreviousTab => "Open Previous Editor",
@@ -722,6 +774,18 @@ impl Action {
             TransformToUppercase => "Transform to Uppercase",
             TransformToLowercase => "Transform to Lowercase",
             TransformToTitlecase => "Transform to Title Case",
+            FormatJson => "JSON: Format",
+            MinifyJson => "JSON: Minify",
+            EscapeJson => "JSON: Escape String",
+            UnescapeJson => "JSON: Unescape String",
+            Base64Encode => "Base64: Encode",
+            Base64Decode => "Base64: Decode",
+            UrlEncode => "URL: Encode",
+            UrlDecode => "URL: Decode",
+            ConvertTimestamp => "Convert Timestamp",
+            DeduplicateLines => "Deduplicate Lines",
+            CompareWithClipboard => "Compare Active File with Clipboard",
+            RunHttpRequest => "HTTP: Send Request",
             SortLinesAscending => "Sort Lines Ascending",
             SortLinesDescending => "Sort Lines Descending",
             TrimTrailingWhitespace => "Trim Trailing Whitespace",
@@ -768,6 +832,7 @@ impl Action {
             ToggleRegex => "Toggle Regex",
             FilterLines => "Show Only Matching Lines",
             FindInFiles => "Find in Files",
+            OpenSearchInEditor => "Search: Open Results in Editor",
             ReplaceInFiles => "Replace in Files",
             ReplaceAllInFiles => "Replace All in Files",
             NextResult => "Focus Next Search Result",
@@ -830,6 +895,7 @@ impl Action {
             GitUnstageHunk => "Git: Unstage Change at Cursor",
             GitFileHistory => "Git: Show File History",
             GitSelectionHistory => "Git: Show History for Selection",
+            GitCopyPermalink => "Git: Copy Permalink",
             GitBlame => "Git: Toggle Blame",
             ShowCommit => "Git: Commit",
             GitRevertChange => "Git: Revert Change",
@@ -885,11 +951,15 @@ impl Action {
             ShowCommands
             | QuickOpen
             | GoToSymbol
+            | GoToWorkspaceSymbol
             | GoToLine
             | GoToDefinition
             | FindReferences
             | RenameSymbol
+            | TriggerSuggest
             | CheckProblems
+            | NextProblem
+            | PreviousProblem
             | GoBack
             | GoForward
             | Settings
@@ -907,7 +977,8 @@ impl Action {
             | ArthasWatch
             | ArthasTrace => Group::General,
             NewFile | OpenFile | OpenFolder | AddFolder | RemoteConnect | RemoteDisconnect
-            | Save | SaveAs | CloseTab | CloseOtherTabs | CloseAllTabs | ReopenClosed | NextTab
+            | Save | SaveAs | CloseTab | CloseOtherTabs | CloseTabsToRight | CloseTabsToLeft
+            | CloseSavedTabs | CloseAllTabs | TogglePinTab | ReopenClosed | NextTab
             | PreviousTab | CloseFolder | CloseWindow | CopyPath | CopyRelativePath
             | RevealInFinder | CopyActivePath | CopyKeyPath | RevealActiveFile | OpenInTerminal
             | Quit => Group::File,
@@ -952,6 +1023,18 @@ impl Action {
             | TransformToUppercase
             | TransformToLowercase
             | TransformToTitlecase
+            | FormatJson
+            | MinifyJson
+            | EscapeJson
+            | UnescapeJson
+            | Base64Encode
+            | Base64Decode
+            | UrlEncode
+            | UrlDecode
+            | ConvertTimestamp
+            | DeduplicateLines
+            | CompareWithClipboard
+            | RunHttpRequest
             | SortLinesAscending
             | SortLinesDescending
             | TrimTrailingWhitespace
@@ -986,8 +1069,8 @@ impl Action {
             | Fix => Group::Edit,
             Find | Replace | FindNext | FindPrevious | HighlightWord | ClearWordHighlights
             | ReplaceOne | ReplaceAll | SelectAllMatches | ToggleCase | ToggleWord
-            | ToggleRegex | FilterLines | FindInFiles | ReplaceInFiles | ReplaceAllInFiles
-            | NextResult | PreviousResult => Group::Find,
+            | ToggleRegex | FilterLines | FindInFiles | OpenSearchInEditor | ReplaceInFiles
+            | ReplaceAllInFiles | NextResult | PreviousResult => Group::Find,
             RenameFile
             | DeleteFile
             | DeleteFilePermanently
@@ -1049,6 +1132,7 @@ impl Action {
             | GitUnstageHunk
             | GitFileHistory
             | GitSelectionHistory
+            | GitCopyPermalink
             | GitBlame
             | ShowCommit
             | GitRevertChange
@@ -1148,7 +1232,19 @@ impl Action {
             | MarkdownItalic
             | MarkdownCode
             | MarkdownStrikethrough
-            | MarkdownHighlight => false,
+            | MarkdownHighlight
+            | FormatJson
+            | MinifyJson
+            | EscapeJson
+            | UnescapeJson
+            | Base64Encode
+            | Base64Decode
+            | UrlEncode
+            | UrlDecode
+            | ConvertTimestamp
+            | DeduplicateLines
+            | CompareWithClipboard
+            | RunHttpRequest => false,
             _ => self.group() == Group::Edit,
         }
     }
@@ -1191,6 +1287,7 @@ impl Action {
             | Action::GitUnstageHunk
             | Action::GitFileHistory
             | Action::GitSelectionHistory
+            | Action::GitCopyPermalink
             | Action::GitBlame
             | Action::ShowCommit
             | Action::GitRevertChange => Some(Module::Git),

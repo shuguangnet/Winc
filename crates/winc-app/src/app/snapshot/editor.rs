@@ -2,7 +2,9 @@
 
 use super::*;
 
+pub(super) mod completion;
 pub(super) mod cursors;
+pub(super) mod diagnostics;
 pub(super) mod editing;
 pub(super) mod folding;
 // 格式化的测试用 sh 脚本冒充格式化工具。
@@ -13,5 +15,6 @@ pub(super) mod paste;
 pub(super) mod rename;
 pub(super) mod scrollbar;
 pub(super) mod scrolling;
+pub(super) mod transform;
 mod vim;
 pub(super) mod whitespace;

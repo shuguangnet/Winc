@@ -586,6 +586,7 @@ impl App {
             return;
         };
         let query = self.panels.global.current_query();
+        self.remember_global_search_history();
 
         // 有未保存修改的文档按内存中的内容搜索。
         let dirty = self.dirty_ropes();
@@ -705,6 +706,7 @@ impl App {
 
         match button {
             PanelButton::Tool(PanelTool::Refresh) => self.run_global_search(),
+            PanelButton::Tool(PanelTool::OpenInEditor) => self.open_search_in_editor(),
             PanelButton::Tool(PanelTool::Clear) => {
                 g.engine.clear();
                 g.query.remember();

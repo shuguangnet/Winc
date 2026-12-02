@@ -297,15 +297,24 @@ fn command_palette_runs_commands_and_remembers_them() {
     // 行内格式只在可编辑的 Markdown 预览中列出。
     let installable = |a: &&crate::keymap::Action| {
         use crate::keymap::Action::{
-            InstallShellCommand, MarkdownBold, MarkdownCode, MarkdownHighlight, MarkdownItalic,
-            MarkdownStrikethrough, MoveToSplitDown, MoveToSplitRight, NextPane, PreviousPane,
-            UninstallShellCommand, Unsplit,
+            ArthasClassLoader, ArthasDecompile, ArthasDecompileMethod, ArthasHotSwapErda,
+            ArthasHotSwapSession, ArthasTrace, ArthasWatch, InstallShellCommand, MarkdownBold,
+            MarkdownCode, MarkdownHighlight, MarkdownItalic, MarkdownStrikethrough,
+            MoveToSplitDown, MoveToSplitRight, NextPane, PreviousPane, UninstallShellCommand,
+            Unsplit,
         };
-        // 窗格的命令只在拆分过、或有不止一个标签时列出。
+        // 窗格的命令只在拆分过、或有不止一个标签时列出；Arthas 命令只在 Java 源码中列出。
         !matches!(
             a,
             InstallShellCommand
                 | UninstallShellCommand
+                | ArthasHotSwapErda
+                | ArthasHotSwapSession
+                | ArthasDecompile
+                | ArthasDecompileMethod
+                | ArthasClassLoader
+                | ArthasWatch
+                | ArthasTrace
                 | MarkdownBold
                 | MarkdownItalic
                 | MarkdownCode

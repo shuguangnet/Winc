@@ -56,8 +56,12 @@ impl App {
             && let Some((index, _)) = self.tab_at(self.pointer.mouse.0, self.pointer.mouse.1)
             && self.editor.documents.get(index).is_some_and(|d| d.id == id)
         {
-            self.tabs.width_lock = self.tabs.widths.get(index).map(|&w| (index, w));
-            self.close_tab(index);
+            if button == MouseButton::Left && self.editor.documents[index].pinned {
+                self.toggle_pin_tab(index);
+            } else {
+                self.tabs.width_lock = self.tabs.widths.get(index).map(|&w| (index, w));
+                self.close_tab(index);
+            }
         }
 
         if button == MouseButton::Left

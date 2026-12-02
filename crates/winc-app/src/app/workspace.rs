@@ -15,6 +15,7 @@ pub(super) mod file_work;
 pub(super) mod files;
 pub(super) mod folders;
 pub(super) mod global;
+pub(crate) mod global_extra;
 pub(super) mod loading;
 pub(super) mod outline;
 pub(crate) mod panes;

@@ -118,6 +118,15 @@ editor-history-none = No local history for this file yet
 editor-history-side = Snapshot of { $time }
 editor-history-tab-title = Local History “{ $name }”
 editor-history-read-failed = Failed to read the history entry: { $error }
+transform-invalid-json = Invalid JSON text
+transform-invalid-base64 = Invalid Base64 string
+transform-invalid-utf8 = Decoded bytes are not valid UTF-8
+transform-invalid-url = Invalid URL encoding
+transform-invalid-timestamp = Unrecognized timestamp or date (use Unix s/ms or YYYY-MM-DD HH:MM:SS)
+http-running = An HTTP request is already running…
+http-no-request = No HTTP request found at cursor (e.g. GET https://...)
+http-sending = Sending { $method } { $url }…
+http-run-failed = HTTP request failed: { $error }
 
 ## Diff view.
 

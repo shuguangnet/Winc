@@ -369,6 +369,11 @@ impl App {
             return;
         }
         self.drop_symbols();
+        if self.picker_lists_workspace_symbols() {
+            self.overlays.picker.goto = None;
+            self.workspace_symbols_refresh();
+            return;
+        }
         if self.picker_lists_commands() {
             self.overlays.picker.goto = None;
             self.palette_refresh();
@@ -478,6 +483,7 @@ impl App {
 
         let files = !self.picker_lists_commands()
             && !self.picker_lists_symbols()
+            && !self.picker_lists_workspace_symbols()
             && !self.picker_lists_branches()
             && !self.picker_lists_locations()
             && !self.overlays.picker.folders
@@ -600,6 +606,10 @@ impl App {
         }
         if self.picker_lists_symbols() {
             self.symbols_accept();
+            return;
+        }
+        if self.picker_lists_workspace_symbols() {
+            self.workspace_symbols_accept();
             return;
         }
         let goto = self.overlays.picker.goto.take();
@@ -735,6 +745,8 @@ pub struct Picker {
     pub(crate) scroll: f32,
     /// 在快速打开中输入 `@` 时列出的当前文件的符号。
     pub(crate) symbols: Option<crate::app::editor::symbols::SymbolList>,
+    /// 在快速打开中输入 `#`（或 `⌘T`）时列出的工作区全局符号。
+    pub(crate) workspace_symbols: Option<crate::app::editor::symbols::WorkspaceSymbolList>,
     /// 转到定义找到多个位置时，卡片中列出的位置。
     pub(crate) places: Option<crate::app::editor::definition::Places>,
     /// 面板列出分支（分支选择器）时的各行。
@@ -792,6 +804,7 @@ impl Default for Picker {
             stale: false,
             scroll: 0.0,
             symbols: None,
+            workspace_symbols: None,
             places: None,
             branch_rows: None,
             location_rows: None,

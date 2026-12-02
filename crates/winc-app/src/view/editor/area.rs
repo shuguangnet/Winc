@@ -262,6 +262,7 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
         }
 
         screen.draw_conflict_markers(frame, &conflicts, &mut merge_hits);
+        screen.draw_diagnostics(frame);
     }
     app.hits.merge = merge_hits;
 
@@ -717,6 +718,128 @@ impl Screen<'_> {
                     );
                 }
             }
+        }
+    }
+
+    /// 在当前文档可见行上绘制诊断波浪线（错误红、警告琥珀）；鼠标悬停在波浪线上时绘制诊断详情卡片。
+    fn draw_diagnostics(&self, frame: &mut Frame<'_>) {
+        use crate::app::editor::diagnostics::DiagnosticLevel;
+
+        let Some(path) = self.doc.path.as_deref() else {
+            return;
+        };
+        let diags = self.app.diagnostics_for(path);
+        if diags.is_empty() {
+            return;
+        }
+        let p = self.app.palette;
+        let text = self.doc.text();
+        let line_count = text.line_count();
+        let (mx, my) = self.app.mouse();
+        let mut hovered: Option<(Rect, DiagnosticLevel, &str)> = None;
+
+        for diag in diags {
+            if diag.line >= line_count
+                || !self.visible.contains(&diag.line)
+                || !self.shown(diag.line)
+            {
+                continue;
+            }
+            let content = text.line_content(diag.line);
+            let slice = content.slice();
+            let line_len = slice.len_chars();
+            let col = diag.col.min(line_len);
+            let end_col = diag.end_col.filter(|&e| e > col).unwrap_or_else(|| {
+                // 没有明确结束列时取从 `col` 开始的词宽，至少画 2 格。
+                let mut e = col;
+                while e < line_len {
+                    let ch = slice.char(e);
+                    if ch.is_alphanumeric() || ch == '_' {
+                        e += 1;
+                    } else {
+                        break;
+                    }
+                }
+                if e == col {
+                    (col + 2).min(line_len.max(col + 1))
+                } else {
+                    e
+                }
+            });
+            let c0 = text::col_to_cell(slice, col, self.tab_width);
+            let c1 = text::col_to_cell(slice, end_col.min(line_len), self.tab_width).max(c0 + 2);
+            let x0 = self.origin_x + c0 as f32 * self.cell;
+            let x1 = self.origin_x + c1 as f32 * self.cell;
+            let line_y = self.row_y(diag.line);
+            if x1 < self.text_rect.x || x0 > self.text_rect.right() {
+                continue;
+            }
+
+            let color = match diag.level {
+                DiagnosticLevel::Error => p.error,
+                DiagnosticLevel::Warning => p.warning,
+                DiagnosticLevel::Info => p.accent,
+            };
+            // 绘制锯齿波浪线（步长 3px，振幅 1.5px）。
+            let base_y = line_y + self.lh - 2.0;
+            let step = 3.0f32;
+            let amp = 1.5f32;
+            let mut segs = Vec::new();
+            let mut x = x0.max(self.text_rect.x);
+            let limit = x1.min(self.text_rect.right());
+            let mut up = true;
+            while x < limit {
+                let nx = (x + step).min(limit);
+                let y0 = if up { base_y } else { base_y - amp };
+                let y1 = if up { base_y - amp } else { base_y };
+                segs.push(winc_render::Stroke::Line(x, y0, nx, y1));
+                x = nx;
+                up = !up;
+            }
+            if !segs.is_empty() {
+                frame.stroke(&segs, 1.15, color, self.text_rect);
+            }
+
+            let span_rect = Rect::new(x0, line_y, (x1 - x0).max(self.cell * 2.0), self.lh);
+            if hovered.is_none() && span_rect.contains(mx, my) {
+                hovered = Some((span_rect, diag.level, diag.message.as_str()));
+            }
+        }
+
+        // 鼠标悬停在某条诊断波浪线上时，在上方绘制精简的诊断详情浮窗。
+        if let Some((span, level, msg)) = hovered {
+            let label = format!("[{}] {msg}", level.tag());
+            let size = self.app.fonts.ui_small;
+            let pad_x = 10.0;
+            let max_w = (self.editor.w - 24.0).clamp(180.0, 520.0);
+            let shown = ellipsize(frame, &label, size, max_w - pad_x * 2.0);
+            let w = (frame.measure(FontKind::Ui, size, &shown) + pad_x * 2.0).min(max_w);
+            let h = 26.0;
+            let card_x = span
+                .x
+                .min(self.editor.right() - w - 12.0)
+                .max(self.editor.x + 8.0)
+                .round();
+            let card_y = if span.y - h - 4.0 >= self.editor.y + 4.0 {
+                span.y - h - 4.0
+            } else {
+                span.bottom() + 4.0
+            }
+            .round();
+            let card = Rect::new(card_x, card_y, w, h);
+            draw_card(frame, p, card, RADIUS_POPUP, p.popup_bg);
+            let accent = match level {
+                DiagnosticLevel::Error => p.error,
+                DiagnosticLevel::Warning => p.warning,
+                DiagnosticLevel::Info => p.accent,
+            };
+            frame.rect_clipped(
+                Rect::new(card.x, card.y + 4.0, 3.0, card.h - 8.0),
+                accent,
+                1.5,
+                card,
+            );
+            ui_text_small(frame, self.app, card.x + pad_x, card, &shown, p.text, card);
         }
     }
 }

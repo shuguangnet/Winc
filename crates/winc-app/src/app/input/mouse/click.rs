@@ -137,6 +137,20 @@ impl App {
         self.reset_blink();
         self.request_redraw();
 
+        // 代码补全浮窗：点在候选行上时接受该项；点在浮窗外时先关闭浮窗再把点击传给下方。
+        if let Some(card) = self.hits.completion_card {
+            if let Some(index) = hit(&self.hits.completion_rows, x, y) {
+                self.click_completion(index);
+                return;
+            }
+            if card.contains(x, y) {
+                return;
+            }
+            self.dismiss_completion();
+        } else if self.overlays.completion.is_some() {
+            self.dismiss_completion();
+        }
+
         // 改动卡片：点按钮执行；点卡片里的其他位置什么都不做；点卡片外面关掉卡片，
         // 该事件仍然向下传递。
         if let Some(card) = self.hits.changes_card {
@@ -182,6 +196,7 @@ impl App {
         // 先提交名字。
         match target {
             Target::Blocked | Target::None => {}
+            Target::Completion(index) => self.click_completion(index),
             Target::NoticeButton => self.run_notice_action(),
             Target::Change(target) => self.press_change(target),
             Target::Merge(target) => self.press_merge(target),

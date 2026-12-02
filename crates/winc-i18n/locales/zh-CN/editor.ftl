@@ -94,6 +94,15 @@ editor-history-none = 此文件还没有本地历史
 editor-history-side = 「{ $time }」的快照
 editor-history-tab-title = 本地历史「{ $name }」
 editor-history-read-failed = 读取历史快照失败：{ $error }
+transform-invalid-json = 无效的 JSON 文本
+transform-invalid-base64 = 无效的 Base64 字符串
+transform-invalid-utf8 = 解码结果不是有效的 UTF-8 文本
+transform-invalid-url = 无效的 URL 编码
+transform-invalid-timestamp = 无法识别的时间戳或日期格式（支持 Unix 秒/毫秒或 YYYY-MM-DD HH:MM:SS）
+http-running = 正在发送 HTTP 请求，请稍候…
+http-no-request = 光标处未找到可执行的 HTTP 请求（如 GET https://...）
+http-sending = 正在发送 { $method } { $url }…
+http-run-failed = HTTP 请求失败：{ $error }
 
 ## 差异视图。
 

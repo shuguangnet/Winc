@@ -8,6 +8,8 @@ pub enum PanelTool {
     /// 重新搜索。
     #[default]
     Refresh,
+    /// 在编辑器标签中打开当前搜索结果。
+    OpenInEditor,
     /// 清除搜索结果。
     Clear,
     /// 折叠全部结果；全部结果都已折叠时变为「展开」。
@@ -16,7 +18,12 @@ pub enum PanelTool {
 
 impl PanelTool {
     /// 全部工具按钮，顺序为从左到右。
-    pub const ALL: [PanelTool; 3] = [PanelTool::Refresh, PanelTool::Clear, PanelTool::CollapseAll];
+    pub const ALL: [PanelTool; 4] = [
+        PanelTool::Refresh,
+        PanelTool::OpenInEditor,
+        PanelTool::Clear,
+        PanelTool::CollapseAll,
+    ];
 }
 
 /// 搜索面板中可以点击的按钮。
@@ -78,7 +85,7 @@ pub struct PanelParts {
     /// 标题行，工具按钮位于其右端。
     pub header: Rect,
     /// 顶部的工具按钮及其位置。
-    pub tools: [(Rect, PanelTool); 3],
+    pub tools: [(Rect, PanelTool); 4],
     /// 查找输入框左端的「展开替换」箭头。
     pub expand: Rect,
     /// 查找输入框。

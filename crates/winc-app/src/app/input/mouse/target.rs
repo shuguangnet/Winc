@@ -206,6 +206,7 @@ impl App {
         match self.target_at(x, y) {
             Target::WindowControl(control) => Hover::WindowControl(control),
             Target::ResizeEdge(direction) => Hover::ResizeEdge(direction),
+            Target::Completion(index) => Hover::Completion(index),
             Target::NoticeButton => Hover::NoticeButton,
             Target::Change(target) => Hover::Change(target),
             Target::Merge(target) => Hover::Merge(target),
@@ -289,6 +290,13 @@ impl App {
         }
         if let Some(control) = self.window_control_at(x, y) {
             return Target::WindowControl(control);
+        }
+        // 代码补全浮窗：位于编辑区之上，点击行可接受补全，空白处遮挡下方点击。
+        if let Some(card) = self.hits.completion_card
+            && card.contains(x, y)
+        {
+            return hit(&self.hits.completion_rows, x, y)
+                .map_or(Target::Blocked, Target::Completion);
         }
         // 浮于编辑区之上的卡片和提示条：只响应其中的按钮，卡片的其余区域遮挡下方的部件。
         if let Some(card) = self.hits.changes_card
@@ -976,7 +984,8 @@ impl App {
                     | crate::app::git::log::LogTarget::FileHistory(_)
                     | crate::app::git::log::LogTarget::CopyCommitText
                     | crate::app::git::log::LogTarget::DetailsFilterAuthor
-            ) | Hover::TerminalBlock(_)
+            ) | Hover::Completion(_)
+                | Hover::TerminalBlock(_)
                 | Hover::Diff(crate::app::DiffTarget::Sticky(..))
                 | Hover::MarkdownLink(_)
                 | Hover::MarkdownToc(
@@ -1038,6 +1047,8 @@ pub(super) enum Target {
     ///
     /// 点击时不做任何操作，也不传给下方的部件。
     Blocked,
+    /// 代码补全浮窗中的一项，参数为候选项下标。
+    Completion(usize),
     NoticeButton,
     Change(crate::app::ChangeTarget),
     Merge(crate::app::git::merge::MergeTarget),

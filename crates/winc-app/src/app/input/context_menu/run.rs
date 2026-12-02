@@ -478,6 +478,8 @@ impl App {
                     self.git_file_history(path);
                 }
             }
+            MenuCommand::SelectForCompare => self.select_for_compare(target),
+            MenuCommand::CompareWithSelected => self.compare_with_selected(&target),
             MenuCommand::CommitCheck(on) => self.stage_paths(&[target], on),
             MenuCommand::GitRollbackFile => self.confirm_rollback(vec![target]),
             MenuCommand::NewFile | MenuCommand::NewFolder => {
@@ -532,6 +534,8 @@ impl App {
         match command {
             MenuCommand::ToggleBlame => self.toggle_blame(),
             MenuCommand::LocalHistory => self.list_local_history(),
+            MenuCommand::CompareWithClipboard => self.compare_with_clipboard(),
+            MenuCommand::RunHttpRequest => self.run_http_request(),
             MenuCommand::GitAction(action) => {
                 self.run_action(action);
             }
@@ -598,8 +602,8 @@ impl App {
                 MenuCommand::CloseOthers => {
                     let ids = docs
                         .iter()
+                        .filter(|d| !selection.contains(&d.id) && !d.pinned)
                         .map(|d| d.id)
-                        .filter(|d| !selection.contains(d))
                         .collect();
                     return self.close_tabs(ids);
                 }
@@ -635,30 +639,12 @@ impl App {
                 self.move_to_split(if down { Axis::Column } else { Axis::Row });
             }
             MenuCommand::ReadOnly(on) => self.set_read_only(id, on),
-            MenuCommand::CloseOthers => {
-                let ids = docs.iter().filter(|d| d.id != id).map(|d| d.id).collect();
-                self.close_tabs(ids);
-            }
-            MenuCommand::CloseRight => {
-                let ids = docs[last + 1..].iter().map(|d| d.id).collect();
-                self.close_tabs(ids);
-            }
-            MenuCommand::CloseLeft => {
-                let ids = docs[..first].iter().map(|d| d.id).collect();
-                self.close_tabs(ids);
-            }
-            MenuCommand::CloseSaved => {
-                let ids = docs
-                    .iter()
-                    .filter(|d| !d.is_dirty())
-                    .map(|d| d.id)
-                    .collect();
-                self.close_tabs(ids);
-            }
-            MenuCommand::CloseAll => {
-                let ids = docs.iter().map(|d| d.id).collect();
-                self.close_tabs(ids);
-            }
+            MenuCommand::PinTab(_) => self.toggle_pin_tab(index),
+            MenuCommand::CloseOthers => self.close_other_tabs(id),
+            MenuCommand::CloseRight => self.close_tabs_to_right(last),
+            MenuCommand::CloseLeft => self.close_tabs_to_left(first),
+            MenuCommand::CloseSaved => self.close_saved_tabs(),
+            MenuCommand::CloseAll => self.close_all_unpinned_tabs(),
             MenuCommand::CopyPath | MenuCommand::CopyRelativePath => {
                 if let Some(path) = path {
                     self.copy_path(&path, command == MenuCommand::CopyRelativePath);

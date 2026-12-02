@@ -168,7 +168,8 @@ fn right_clicking_the_text_offers_format_cut_copy_paste() {
             (Cut, true),
             (Copy, true),
             (Paste, true),
-            (CopyReference, true)
+            (CopyReference, true),
+            (MenuCommand::CompareWithClipboard, true),
         ]
     );
     assert_eq!(selection(&app), (20, 26));
@@ -231,6 +232,7 @@ fn right_clicking_the_text_offers_format_cut_copy_paste() {
             (Copy, true),
             (Paste, false),
             (CopyReference, true),
+            (MenuCommand::CompareWithClipboard, true),
         ]
     );
 

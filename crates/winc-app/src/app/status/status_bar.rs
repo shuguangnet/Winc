@@ -38,6 +38,8 @@ pub enum StatusItem {
     Update,
     /// 只读开关：菜单中可把当前文件或全部文件设为只读，或恢复为可以编辑。
     ReadOnly,
+    /// 工作区诊断计数（`⊗ E  ⚠ W`）：点击打开问题列表或运行检查。
+    Problems,
 }
 
 /// 返回状态栏上显示的缩进文案，例如「空格: 4」「制表符长度: 4」。
@@ -69,6 +71,9 @@ impl App {
         if item == StatusItem::Settings {
             return self.open_settings();
         }
+        if item == StatusItem::Problems {
+            return self.open_problems();
+        }
         if item == StatusItem::Update {
             #[cfg(target_os = "macos")]
             crate::macos::check_for_updates(true);
@@ -93,7 +98,8 @@ impl App {
                 | StatusItem::Terminal
                 | StatusItem::Remote
                 | StatusItem::Settings
-                | StatusItem::Update,
+                | StatusItem::Update
+                | StatusItem::Problems,
                 _,
             ) => return,
         };

@@ -248,6 +248,8 @@ impl App {
     fn reset_folder_views(&mut self) {
         // 输入框和浮层中保存的行号、路径属于旧目录，在新目录中无效。
         self.panels.name_input = None;
+        self.overlays.completion = None;
+        self.diagnostics.clear();
         self.bars.goto_input = None;
         self.panels.tree.drag = None;
         self.panels.global.engine.clear();

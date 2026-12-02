@@ -889,3 +889,6 @@ git-conflict-detected-notice = { $count ->
     [one] 1 file has conflicts. Opened at the conflict marker so you can edit and resolve it
    *[other] { $count } files have conflicts. Opened the first file at the conflict marker so you can edit and resolve it
 }
+git-permalink-copied = Copied Git permalink
+git-permalink-not-in-repo = Current file is not in a Git repository
+git-permalink-no-remote = No origin remote URL configured for this repository

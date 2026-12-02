@@ -5,6 +5,7 @@
 //! `paste` 处理粘贴文件与图片；`modal` 是模态编辑层所需的接口。
 
 pub(crate) mod command;
+pub mod completion;
 pub(crate) mod cursors;
 pub(crate) mod folding;
 pub(crate) mod long_lines;

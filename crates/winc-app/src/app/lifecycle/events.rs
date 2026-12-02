@@ -468,6 +468,8 @@ impl App {
             | UserEvent::RemoteWatching
             | UserEvent::FormatPlanned
             | UserEvent::FileWorked
+            | UserEvent::WorkspaceSymbols
+            | UserEvent::HttpDone
             | UserEvent::GitMergeSides
             | UserEvent::GitLog
             | UserEvent::GitBlame

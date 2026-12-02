@@ -352,7 +352,7 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
                 "workspace-picker-commands",
                 count = app_mut.overlays.picker.hits.len()
             )
-        } else if app_mut.picker_lists_symbols() {
+        } else if app_mut.picker_lists_symbols() || app_mut.picker_lists_workspace_symbols() {
             t!(
                 "workspace-picker-symbols",
                 count = app_mut.overlays.picker.hits.len()
@@ -447,6 +447,10 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
     }
     if app.picker_lists_symbols() {
         draw_symbol_rows(app, frame, &parts);
+        return;
+    }
+    if app.picker_lists_workspace_symbols() {
+        draw_workspace_symbol_rows(app, frame, &parts);
         return;
     }
     if app.editor.root().is_none() {
@@ -1017,6 +1021,62 @@ fn draw_symbol_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
         {
             let container = ellipsize(frame, container, app.fonts.ui_small, room);
             ui_text_small(frame, app, x + 8.0, row, &container, p.text_dim, clip);
+        }
+    }
+}
+
+/// 绘制工作区全局符号列表（`⌘T` 或 `#`）：左侧显示符号名和所属文件相对路径，右侧显示符号种类与行号。
+fn draw_workspace_symbol_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
+    let p = app.palette;
+    let list = parts.list;
+    let empty = match &app.overlays.picker.workspace_symbols {
+        None => Some(t!("workspace-picker-no-folder")),
+        Some(s) if s.loading => Some(t!("workspace-picker-indexing")),
+        Some(s) if s.items.is_empty() => Some(t!("workspace-picker-no-symbols")),
+        Some(_) if app.overlays.picker.hits.is_empty() => {
+            Some(t!("workspace-picker-no-matching-symbols"))
+        }
+        Some(_) => None,
+    };
+    if let Some(message) = empty {
+        let row = Rect::new(list.x, list.y, list.w, list.h.min(PICKER_ROW));
+        ui_text(
+            frame,
+            app,
+            list.x + PICKER_TEXT_X,
+            row,
+            message,
+            p.text_dim,
+            list,
+        );
+        return;
+    }
+    let Some(list_data) = app.overlays.picker.workspace_symbols.as_ref() else {
+        return;
+    };
+
+    let scroll = app.overlays.picker.scroll;
+    for i in parts.visible(scroll, app.overlays.picker.hits.len()) {
+        let Some(sym) = list_data.items.get(app.overlays.picker.hits[i]) else {
+            continue;
+        };
+        let row = parts.row(i, scroll);
+        let clip = row.intersect(list);
+        draw_pick_row(app, frame, row, i, clip);
+
+        let kind_label = sym.kind.label();
+        let right =
+            row.right() - 14.0 - frame.measure(FontKind::Ui, app.fonts.ui_small, kind_label);
+        ui_text_small(frame, app, right, row, kind_label, p.text_dim, clip);
+
+        let room = (right - row.x - PICKER_TEXT_X - 16.0).max(0.0);
+        let name = ellipsize(frame, &sym.name, app.fonts.ui, room);
+        let x = ui_text(frame, app, row.x + PICKER_TEXT_X, row, &name, p.text, clip);
+        let loc = format!("{}:{}", sym.rel_path, sym.line + 1);
+        let loc_room = (right - x - 12.0 - 12.0).max(0.0);
+        if loc_room > 24.0 {
+            let loc_shown = ellipsize(frame, &loc, app.fonts.ui_small, loc_room);
+            ui_text_small(frame, app, x + 10.0, row, &loc_shown, p.text_dim, clip);
         }
     }
 }

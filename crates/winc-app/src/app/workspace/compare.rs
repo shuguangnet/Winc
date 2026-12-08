@@ -84,6 +84,75 @@ impl App {
         self.clamp_scroll();
         self.request_redraw();
     }
+
+    /// 记住文件 `path` 作为比较基准（「选择以进行比较」）。
+    pub(in crate::app) fn select_for_compare(&mut self, path: PathBuf) {
+        let name = display_name(&path).into_owned();
+        self.panels.tree.compare_base = Some(path);
+        self.flash(t!("workspace-compare-selected-base", name = name));
+        self.request_redraw();
+    }
+
+    /// 将 `right` 与先前「选择以进行比较」记住的基准文件打开并排差异。
+    pub(in crate::app) fn compare_with_selected(&mut self, right: &Path) {
+        let Some(left) = self.panels.tree.compare_base.clone() else {
+            return;
+        };
+        self.compare_files(&left, right);
+    }
+
+    /// 将当前文档的选区（无选区时为整篇文档）与系统剪贴板文本进行并排差异对比。
+    pub(in crate::app) fn compare_with_clipboard(&mut self) {
+        let Some(doc) = self.editor.active() else {
+            self.flash(t!("editor-no-open-file"));
+            return;
+        };
+        if !doc.shows_text() {
+            return;
+        }
+        let Some(clip) = self.clipboard.text() else {
+            self.flash(t!("workspace-compare-clipboard-empty"));
+            return;
+        };
+        let active_name = doc.name().into_owned();
+        let language = doc.highlighter.language();
+        let (right_label, current) = if doc.selection.is_empty() {
+            let text = doc.text().substring(0, doc.text().end_pos());
+            (active_name.clone(), text)
+        } else {
+            let text = doc
+                .text()
+                .substring(doc.selection.from(), doc.selection.to());
+            (format!("{active_name} (Selection)"), text)
+        };
+        let clip_label = t!("workspace-compare-clipboard-label").to_owned();
+        let view = DiffView::new(
+            DiffSide::new(clip_label.clone(), &clip, None, language),
+            DiffSide::new(right_label.clone(), &current, None, language),
+        );
+        if view.is_identical() {
+            self.flash(t!(
+                "workspace-compare-identical",
+                left = clip_label,
+                right = right_label
+            ));
+            return;
+        }
+        let title = format!("{clip_label} ↔ {active_name}");
+        let index = self.editor.show_diff(&title, view);
+        let doc = &mut self.editor.documents[index];
+        if let Some(row) = doc.diff.as_deref().and_then(|v| {
+            v.hunk_rows[winc_editor::diff_view::RIGHT]
+                .first()
+                .map(|r| r.start)
+        }) {
+            set_scroll_line(doc, row.saturating_sub(3) as f64);
+        }
+        self.focus = Focus::Editor;
+        self.relayout();
+        self.clamp_scroll();
+        self.request_redraw();
+    }
 }
 
 /// 目录对比跳过的目录名：版本管理、依赖与构建产物不会有人想比较。

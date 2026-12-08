@@ -106,6 +106,7 @@ fn draw_panel_header(app: &App, frame: &mut Frame<'_>, parts: &PanelParts) {
 
         match tool {
             PanelTool::Refresh => icons::refresh(frame, c, color, header),
+            PanelTool::OpenInEditor => icons::code_scaled(frame, c, 0.9, color, header),
             PanelTool::Clear => icons::clear_results(frame, c, color, header),
             PanelTool::CollapseAll if app.panels.global.all_collapsed() => {
                 icons::expand_all(frame, c, color, header);
@@ -1287,6 +1288,7 @@ pub(in crate::view) fn tooltip(app: &App) -> Option<(Rect, String)> {
             let rect = parts.tools.iter().find(|(_, t)| *t == tool)?.0;
             let label = match tool {
                 PanelTool::Refresh => t!("workspace-search-tool-refresh"),
+                PanelTool::OpenInEditor => t!("cmd-open-search-in-editor"),
                 PanelTool::Clear => t!("workspace-search-tool-clear"),
                 PanelTool::CollapseAll if app.panels.global.all_collapsed() => {
                     t!("workspace-search-tool-expand-all")

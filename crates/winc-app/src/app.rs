@@ -11,16 +11,20 @@ pub(crate) mod editor;
 mod fields;
 pub(crate) mod git;
 pub(crate) mod hits;
+pub(crate) mod http_client;
 mod input;
 mod lifecycle;
+pub(crate) mod lsp;
 pub(crate) mod preview;
 mod release_notes;
 pub(crate) mod remote;
+pub(crate) mod scripts;
 pub(crate) mod scroll;
 mod settings;
 pub(crate) mod setup;
 #[cfg(test)]
 mod snapshot;
+pub(crate) mod sql_client;
 mod status;
 pub(crate) mod terminal;
 pub(crate) mod tickets;
@@ -209,6 +213,16 @@ pub enum UserEvent {
     FormatterReady,
     /// 后台查找定义有新进展。
     Definitions,
+    /// 后台工作区全局符号扫描完成。
+    WorkspaceSymbols,
+    /// 后台 `.http` 请求执行完成。
+    HttpDone,
+    /// 后台 `.sql` 查询执行完成。
+    SqlDone,
+    /// 后台内置 LSP 语言服务器发回诊断或响应。
+    LspEvent,
+    /// 后台本地脚本插件执行完成。
+    ScriptDone,
     /// 已打开目录中有文件被外部修改。
     FilesChanged,
     /// 后台读到一段标准输入（`winc -`）。
@@ -493,6 +507,8 @@ pub enum Hover {
     Merge(git::merge::MergeTarget),
     /// 快速打开面板或位置浮窗中的一行，参数为结果的序号（从 0 起）。
     PickerRow(usize),
+    /// 代码补全浮窗中的一行，参数为候选项序号（从 0 起）。
+    Completion(usize),
     /// 选择面板里的一个按钮。
     PickerPart(PickerPart),
     ProjectName,
@@ -564,6 +580,8 @@ pub enum Hover {
     Folded(usize),
     /// 超长行截断说明中的「显示整行」，参数是行号（从 0 起）。
     LongLine(usize),
+    /// `.http` 请求行末尾的内联 `▶ Send` 按钮，参数是行号（从 0 起）。
+    HttpSend(usize),
     /// 滚动条的可点击区域。
     Scrollbar(Scrollbar),
     /// 提示条上的按钮。
@@ -986,8 +1004,8 @@ pub struct App {
     // 编辑区
     /// 剪贴板。
     pub(crate) clipboard: editor::clipboard::Clipboard,
-    /// 「检查问题」是否正在后台运行：运行中不再发起重复的检查。
-    pub(crate) diagnostics_running: bool,
+    /// 多语言诊断的持久化状态：运行中标志、各文件诊断与错误/警告计数。
+    pub(crate) diagnostics: editor::diagnostics::DiagnosticsState,
     /// Vim 模式的状态；Vim 模式关闭时为 `None`。
     pub(crate) vim: Option<Box<vim::VimState>>,
 
@@ -1022,6 +1040,14 @@ pub struct App {
     pub remote: remote::RemoteState,
     /// Java Arthas 热部署与 OSS 上传的后台状态。
     pub arthas: arthas::ArthasState,
+    /// 内置 `.http` 客户端后台状态。
+    pub(crate) http: http_client::HttpClientState,
+    /// 轻量级 `.sql` 查询运行器状态。
+    pub(crate) sql: sql_client::SqlClientState,
+    /// 轻量级内置 stdio LSP 客户端管理器。
+    pub(crate) lsp: lsp::LspManager,
+    /// 本地脚本插件运行状态。
+    pub(crate) scripts: scripts::ScriptsState,
 
     // 右键菜单、关闭和退出
     /// 删除文件使用的函数：正常运行时移到废纸篓，测试中替换为直接删除，避免写入用户的废纸篓。
@@ -1162,6 +1188,11 @@ impl App {
             UserEvent::BackedUp => self.collect_backups(false),
             UserEvent::Replaced => self.poll_replace_all(),
             UserEvent::Wrapped => self.poll_wraps(),
+            UserEvent::WorkspaceSymbols => self.poll_workspace_symbols(),
+            UserEvent::HttpDone => self.poll_http(),
+            UserEvent::SqlDone => self.poll_sql(),
+            UserEvent::LspEvent => self.poll_lsp(),
+            UserEvent::ScriptDone => self.poll_scripts(),
             other => debug_assert!(false, "{other:?} 不是后台任务做完的事件"),
         }
     }

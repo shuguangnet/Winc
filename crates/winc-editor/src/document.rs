@@ -470,6 +470,10 @@ pub struct Document {
     pub tab_width_override: Option<usize>,
     /// 是否只读：预览图、二进制文件、含无法解码字节的文件都是只读。
     pub readonly: bool,
+    /// 是否已固定在标签栏左侧（批量关闭标签时自动跳过已固定标签）。
+    pub pinned: bool,
+    /// 日志追踪模式：文件末尾追加内容时自动滚动到底部，并高亮 `ERROR` / `WARN` 日志行。
+    pub tail_follow: bool,
     /// 用户是否把文档设为只读：不接受编辑，已有的修改仍可保存。
     locked: bool,
     /// 所在的窗口是否把全部文档设为只读（见 [`Editor::set_all_locked`](crate::Editor)）。
@@ -598,6 +602,8 @@ impl Document {
             indent_override: None,
             tab_width_override: None,
             readonly: false,
+            pinned: false,
+            tail_follow: false,
             locked: false,
             all_locked: false,
             unsupported: None,

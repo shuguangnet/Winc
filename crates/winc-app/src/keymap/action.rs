@@ -1,7 +1,5 @@
 //! 命令：显示名、英文名、分组、所属模块、能否在差异和终端里执行，以及是否在命令面板中列出。
 
-use winc_i18n::t;
-
 use super::*;
 
 /// 可以用快捷键或命令面板执行的命令。
@@ -12,11 +10,16 @@ pub enum Action {
     ShowCommands,
     QuickOpen,
     GoToSymbol,
+    GoToWorkspaceSymbol,
     GoToLine,
     GoToDefinition,
     FindReferences,
     RenameSymbol,
+    TriggerSuggest,
     CheckProblems,
+    NextProblem,
+    PreviousProblem,
+    ListTodos,
     GoBack,
     GoForward,
     Settings,
@@ -37,7 +40,11 @@ pub enum Action {
     SaveAs,
     CloseTab,
     CloseOtherTabs,
+    CloseTabsToRight,
+    CloseTabsToLeft,
+    CloseSavedTabs,
     CloseAllTabs,
+    TogglePinTab,
     ReopenClosed,
     NextTab,
     PreviousTab,
@@ -114,6 +121,44 @@ pub enum Action {
     TransformToUppercase,
     TransformToLowercase,
     TransformToTitlecase,
+    FormatJson,
+    MinifyJson,
+    EscapeJson,
+    UnescapeJson,
+    Base64Encode,
+    Base64Decode,
+    UrlEncode,
+    UrlDecode,
+    ConvertTimestamp,
+    DeduplicateLines,
+    DecodeJwt,
+    YamlToJson,
+    JsonToYaml,
+    PropertiesToYaml,
+    YamlToProperties,
+    InsertUuid,
+    InsertTimestamp,
+    HashMd5,
+    HashSha256,
+    ToCamelCase,
+    ToSnakeCase,
+    ToPascalCase,
+    ToKebabCase,
+    CompareWithClipboard,
+    ClipboardHistory,
+    CopyAsMarkdown,
+    CopyAiContext,
+    RunHttpRequest,
+    CopyHttpAsCurl,
+    ImportCurlToHttp,
+    SelectHttpEnvironment,
+    RunSqlQuery,
+    LspHover,
+    LspQuickFix,
+    LspRestart,
+    RunUserScript,
+    ReloadUserScripts,
+    OpenScriptsFolder,
     SortLinesAscending,
     SortLinesDescending,
     TrimTrailingWhitespace,
@@ -161,6 +206,7 @@ pub enum Action {
     ToggleRegex,
     FilterLines,
     FindInFiles,
+    OpenSearchInEditor,
     ReplaceInFiles,
     ReplaceAllInFiles,
     NextResult,
@@ -196,6 +242,8 @@ pub enum Action {
     ToggleLineNumbers,
     /// 显示或隐藏状态栏。
     ToggleStatusBar,
+    ToggleZenMode,
+    ToggleLogTail,
     /// 全部显示或不显示空白符。
     ToggleWhitespace,
     TogglePreview,
@@ -259,7 +307,9 @@ pub enum Action {
     GitFileHistory,
     /// 当前文件中选中的几行的历史。
     GitSelectionHistory,
+    GitCopyPermalink,
     GitBlame,
+    ToggleInlineBlame,
     ShowCommit,
     GitRevertChange,
     ToggleTerminal,
@@ -308,6 +358,7 @@ pub enum Action {
     NextError,
     PreviousError,
     SendToTerminal,
+    SendContextToTerminal,
 }
 
 /// 可选模块。
@@ -344,540 +395,6 @@ impl Action {
             .position(|action| *action == self)
     }
 
-    /// 返回命令在当前界面语言中的名称，命令面板、「快捷键」页和菜单都使用它。
-    pub fn title(self) -> &'static str {
-        use Action::*;
-        match self {
-            ShowCommands => t!("cmd-show-commands"),
-            QuickOpen => t!("cmd-quick-open"),
-            GoToSymbol => t!("cmd-go-to-symbol"),
-            GoToLine => t!("cmd-go-to-line"),
-            GoToDefinition => t!("cmd-go-to-definition"),
-            FindReferences => t!("cmd-find-references"),
-            RenameSymbol => t!("cmd-rename-symbol"),
-            CheckProblems => t!("cmd-check-problems"),
-            GoBack => t!("cmd-go-back"),
-            GoForward => t!("cmd-go-forward"),
-            Settings => t!("cmd-settings"),
-            ReleaseNotes => t!("cmd-release-notes"),
-            KeyboardShortcuts => t!("cmd-keyboard-shortcuts"),
-            RecordKeys => t!("cmd-record-keys"),
-            NewFile => t!("cmd-new-file"),
-            NewWindow => t!("cmd-new-window"),
-            OpenFile => t!("cmd-open-file"),
-            OpenFolder => t!("cmd-open-folder"),
-            AddFolder => t!("cmd-add-folder"),
-            RemoteConnect => t!("cmd-remote-connect"),
-            RemoteDisconnect => t!("cmd-remote-disconnect"),
-            OpenRecent => t!("cmd-open-recent"),
-            Save => t!("cmd-save"),
-            SaveAs => t!("cmd-save-as"),
-            CloseTab => t!("cmd-close-tab"),
-            CloseOtherTabs => t!("cmd-close-other-tabs"),
-            CloseAllTabs => t!("cmd-close-all-tabs"),
-            ReopenClosed => t!("cmd-reopen-closed"),
-            NextTab => t!("cmd-next-tab"),
-            PreviousTab => t!("cmd-previous-tab"),
-            SplitRight => t!("cmd-split-right"),
-            SplitDown => t!("cmd-split-down"),
-            MoveToSplitRight => t!("cmd-move-to-split-right"),
-            MoveToSplitDown => t!("cmd-move-to-split-down"),
-            Unsplit => t!("cmd-unsplit"),
-            NextPane => t!("cmd-next-pane"),
-            PreviousPane => t!("cmd-previous-pane"),
-            CloseFolder => t!("cmd-close-folder"),
-            CloseWindow => t!("cmd-close-window"),
-            CopyPath => t!("cmd-copy-path"),
-            CopyRelativePath => t!("cmd-copy-relative-path"),
-            CopyReference => t!("cmd-copy-reference"),
-            CopyAbsoluteReference => t!("cmd-copy-absolute-reference"),
-            RevealInFinder => crate::system::reveal_label(),
-            CopyActivePath => t!("cmd-copy-active-path"),
-            CopyKeyPath => t!("cmd-copy-key-path"),
-            OpenInTerminal => t!("cmd-open-in-terminal"),
-            ConfigureArthasOss => t!("cmd-arthas-configure-oss"),
-            ArthasHotSwapErda => t!("cmd-arthas-hot-swap-erda"),
-            ArthasHotSwapSession => t!("cmd-arthas-hot-swap-session"),
-            ArthasDecompile => t!("cmd-arthas-decompile"),
-            ArthasDecompileMethod => t!("cmd-arthas-decompile-method"),
-            ArthasClassLoader => t!("cmd-arthas-classloader"),
-            ArthasWatch => t!("cmd-arthas-watch"),
-            ArthasTrace => t!("cmd-arthas-trace"),
-            RevealActiveFile => {
-                if cfg!(target_os = "macos") {
-                    t!("cmd-reveal-active-file-in-finder")
-                } else {
-                    t!("cmd-reveal-active-file-in-folder")
-                }
-            }
-            Quit => t!("cmd-quit"),
-            Undo => t!("cmd-undo"),
-            Redo => t!("cmd-redo"),
-            Cut => t!("cmd-cut"),
-            Copy => t!("cmd-copy"),
-            Paste => t!("cmd-paste"),
-            SelectAll => t!("cmd-select-all"),
-            ToggleComment => t!("cmd-toggle-comment"),
-            MarkdownBold => t!("cmd-markdown-bold"),
-            MarkdownItalic => t!("cmd-markdown-italic"),
-            MarkdownCode => t!("cmd-markdown-code"),
-            MarkdownStrikethrough => t!("cmd-markdown-strikethrough"),
-            MarkdownHighlight => t!("cmd-markdown-highlight"),
-            DeleteLine => t!("cmd-delete-line"),
-            DeleteAllLeft => t!("cmd-delete-all-left"),
-            IndentLines => t!("cmd-indent-lines"),
-            OutdentLines => t!("cmd-outdent-lines"),
-            MoveLinesUp => t!("cmd-move-lines-up"),
-            MoveLinesDown => t!("cmd-move-lines-down"),
-            CopyLinesUp => t!("cmd-copy-lines-up"),
-            CopyLinesDown => t!("cmd-copy-lines-down"),
-            JoinLines => t!("cmd-join-lines"),
-            ExpandSelection => t!("cmd-expand-selection"),
-            ShrinkSelection => t!("cmd-shrink-selection"),
-            AddCursorAbove => t!("cmd-add-cursor-above"),
-            AddCursorBelow => t!("cmd-add-cursor-below"),
-            AddNextOccurrence => t!("cmd-add-next-occurrence"),
-            SkipToNextOccurrence => t!("cmd-skip-to-next-occurrence"),
-            SelectAllOccurrences => t!("cmd-select-all-occurrences"),
-            RemoveSecondaryCursors => t!("cmd-remove-secondary-cursors"),
-            AddCursorsToLineEnds => t!("cmd-add-cursors-to-line-ends"),
-            CursorUndo => t!("cmd-cursor-undo"),
-            CursorRedo => t!("cmd-cursor-redo"),
-            ColumnSelectUp => t!("cmd-column-select-up"),
-            ColumnSelectDown => t!("cmd-column-select-down"),
-            ColumnSelectLeft => t!("cmd-column-select-left"),
-            ColumnSelectRight => t!("cmd-column-select-right"),
-            JumpToBracket => t!("cmd-jump-to-bracket"),
-            TransformToUppercase => t!("cmd-transform-to-uppercase"),
-            TransformToLowercase => t!("cmd-transform-to-lowercase"),
-            TransformToTitlecase => t!("cmd-transform-to-titlecase"),
-            SortLinesAscending => t!("cmd-sort-lines-ascending"),
-            SortLinesDescending => t!("cmd-sort-lines-descending"),
-            TrimTrailingWhitespace => t!("cmd-trim-trailing-whitespace"),
-            IndentUsingSpaces => t!("cmd-indent-using-spaces"),
-            IndentUsingTabs => t!("cmd-indent-using-tabs"),
-            ConvertIndentationToSpaces => t!("cmd-convert-indentation-to-spaces"),
-            ConvertIndentationToTabs => t!("cmd-convert-indentation-to-tabs"),
-            DetectIndentation => t!("cmd-detect-indentation"),
-            ChangeEndOfLine => t!("cmd-change-end-of-line"),
-            ChangeLanguageMode => t!("cmd-change-language-mode"),
-            Fold => t!("cmd-fold"),
-            Unfold => t!("cmd-unfold"),
-            ToggleFold => t!("cmd-toggle-fold"),
-            FoldRecursively => t!("cmd-fold-recursively"),
-            UnfoldRecursively => t!("cmd-unfold-recursively"),
-            FoldAll => t!("cmd-fold-all"),
-            UnfoldAll => t!("cmd-unfold-all"),
-            FoldLevel1 => t!("cmd-fold-level-1"),
-            FoldLevel2 => t!("cmd-fold-level-2"),
-            FoldLevel3 => t!("cmd-fold-level-3"),
-            FoldLevel4 => t!("cmd-fold-level-4"),
-            FoldLevel5 => t!("cmd-fold-level-5"),
-            FoldLevel6 => t!("cmd-fold-level-6"),
-            FoldLevel7 => t!("cmd-fold-level-7"),
-            ToggleBookmark => t!("cmd-toggle-bookmark"),
-            NextBookmark => t!("cmd-next-bookmark"),
-            PreviousBookmark => t!("cmd-previous-bookmark"),
-            ListBookmarks => t!("cmd-list-bookmarks"),
-            ClearBookmarks => t!("cmd-clear-bookmarks"),
-            Format => t!("cmd-format"),
-            FormatSelection => t!("cmd-format-selection"),
-            Fix => t!("cmd-fix"),
-            Find => t!("cmd-find"),
-            Replace => t!("cmd-replace"),
-            FindNext => t!("cmd-find-next"),
-            FindPrevious => t!("cmd-find-previous"),
-            HighlightWord => t!("cmd-highlight-word"),
-            ClearWordHighlights => t!("cmd-clear-word-highlights"),
-            ReplaceOne => t!("cmd-replace-one"),
-            ReplaceAll => t!("cmd-replace-all"),
-            SelectAllMatches => t!("cmd-select-all-matches"),
-            ToggleCase => t!("cmd-toggle-case"),
-            ToggleWord => t!("cmd-toggle-word"),
-            ToggleRegex => t!("cmd-toggle-regex"),
-            FilterLines => t!("cmd-filter-lines"),
-            FindInFiles => t!("cmd-find-in-files"),
-            ReplaceInFiles => t!("cmd-replace-in-files"),
-            ReplaceAllInFiles => t!("cmd-replace-all-in-files"),
-            NextResult => t!("cmd-next-result"),
-            PreviousResult => t!("cmd-previous-result"),
-            RenameFile => t!("cmd-rename-file"),
-            DeleteFile => t!("cmd-delete-file"),
-            DeleteFilePermanently => t!("cmd-delete-file-permanently"),
-            OpenSelected => t!("cmd-open-selected"),
-            PreviewSelected => t!("cmd-preview-selected"),
-            FindInFolder => t!("cmd-find-in-folder"),
-            ToggleSidebar => t!("cmd-toggle-sidebar"),
-            FocusSidebar => t!("cmd-focus-sidebar"),
-            ShowFiles => t!("cmd-show-files"),
-            ShowOutline => t!("cmd-show-outline"),
-            IncreaseFontSize => t!("cmd-increase-font-size"),
-            DecreaseFontSize => t!("cmd-decrease-font-size"),
-            ResetFontSize => t!("cmd-reset-font-size"),
-            ZoomIn => t!("cmd-zoom-in"),
-            ZoomOut => t!("cmd-zoom-out"),
-            ResetZoom => t!("cmd-reset-zoom"),
-            ThemeAuto => t!("cmd-theme-auto"),
-            ThemeLight => t!("cmd-theme-light"),
-            ThemeDark => t!("cmd-theme-dark"),
-            ToggleStickyScroll => t!("cmd-toggle-sticky-scroll"),
-            ToggleVimMode => t!("cmd-toggle-vim-mode"),
-            ToggleWordWrap => t!("cmd-toggle-word-wrap"),
-            ToggleMinimap => t!("cmd-toggle-minimap"),
-            ToggleLineNumbers => t!("cmd-toggle-line-numbers"),
-            ToggleStatusBar => t!("cmd-toggle-status-bar"),
-            ToggleWhitespace => t!("cmd-toggle-whitespace"),
-            NextDifference => t!("cmd-next-difference"),
-            PreviousDifference => t!("cmd-previous-difference"),
-            NextDiffFile => t!("cmd-next-diff-file"),
-            PreviousDiffFile => t!("cmd-previous-diff-file"),
-            ToggleDiffLayout => t!("cmd-toggle-diff-layout"),
-            GitShowChanges => t!("cmd-git-show-changes"),
-            ChangesShowDiff => t!("cmd-changes-show-diff"),
-            ChangesOpenSource => t!("cmd-changes-open-source"),
-            ChangesRollback => t!("cmd-changes-rollback"),
-            GitShowLog => t!("cmd-git-show-log"),
-            GitGoToRevision => t!("cmd-git-go-to-revision"),
-            GitShowOutput => t!("cmd-git-show-output"),
-            GitClone => t!("cmd-git-clone"),
-            GitInit => t!("cmd-git-init"),
-            GitSwitchRepository => t!("cmd-git-switch-repository"),
-            GitSwitchWorktree => t!("cmd-git-switch-worktree"),
-            GitNewWorktree => t!("cmd-git-new-worktree"),
-            GitSwitchBranch => t!("cmd-git-switch-branch"),
-            GitNewBranch => t!("cmd-git-new-branch"),
-            GitFetch => t!("cmd-git-fetch"),
-            GitPull => t!("cmd-git-pull"),
-            GitPullRebase => t!("cmd-git-pull-rebase"),
-            GitPush => t!("cmd-git-push"),
-            GitSync => t!("cmd-git-sync"),
-            GitStash => t!("cmd-git-stash"),
-            GitStageAll => t!("cmd-git-stage-all"),
-            GitUnstageAll => t!("cmd-git-unstage-all"),
-            GitStageFile => t!("cmd-git-stage-file"),
-            GitStageHunk => t!("cmd-git-stage-hunk"),
-            GitUnstageHunk => t!("cmd-git-unstage-hunk"),
-            GitFileHistory => t!("cmd-git-file-history"),
-            GitSelectionHistory => t!("cmd-git-selection-history"),
-            GitBlame => t!("cmd-git-blame"),
-            ShowCommit => t!("cmd-show-commit"),
-            GitRevertChange => t!("cmd-git-revert-change"),
-            ToggleTerminal => t!("cmd-toggle-terminal"),
-            ToggleTerminalPanel => t!("cmd-toggle-terminal-panel"),
-            EnableTerminal => t!("cmd-enable-terminal"),
-            RunConfiguration => t!("cmd-run-configuration"),
-            StopConfiguration => t!("cmd-stop-configuration"),
-            EditRunConfigurations => t!("cmd-edit-run-configurations"),
-            ClearTerminal => t!("cmd-clear-terminal"),
-            NewTerminal => t!("cmd-new-terminal"),
-            CloseTerminal => t!("cmd-close-terminal"),
-            NextTerminal => t!("cmd-next-terminal"),
-            PreviousTerminal => t!("cmd-previous-terminal"),
-            SplitTerminal => t!("cmd-split-terminal"),
-            NextTerminalPane => t!("cmd-next-terminal-pane"),
-            PreviousTerminalPane => t!("cmd-previous-terminal-pane"),
-            FocusTerminal1 => t!("cmd-terminal-1"),
-            FocusTerminal2 => t!("cmd-terminal-2"),
-            FocusTerminal3 => t!("cmd-terminal-3"),
-            FocusTerminal4 => t!("cmd-terminal-4"),
-            FocusTerminal5 => t!("cmd-terminal-5"),
-            FocusTerminal6 => t!("cmd-terminal-6"),
-            FocusTerminal7 => t!("cmd-terminal-7"),
-            FocusTerminal8 => t!("cmd-terminal-8"),
-            FocusTerminal9 => t!("cmd-terminal-9"),
-            FindInTerminal => t!("cmd-find-in-terminal"),
-            MaximizeTerminal => t!("cmd-maximize-terminal"),
-            ScrollTerminalTop => t!("cmd-scroll-terminal-top"),
-            ScrollTerminalBottom => t!("cmd-scroll-terminal-bottom"),
-            ToggleTerminalPosition => t!("cmd-toggle-terminal-position"),
-            InstallShellCommand => t!("cmd-install-shell-command"),
-            UninstallShellCommand => t!("cmd-uninstall-shell-command"),
-            RenameTerminal => t!("cmd-rename-terminal"),
-            PreviousCommand => t!("cmd-previous-command"),
-            NextCommand => t!("cmd-next-command"),
-            TerminalCommandHistory => t!("cmd-terminal-history"),
-            FoldOutput => t!("cmd-fold-output"),
-            UnfoldOutput => t!("cmd-unfold-output"),
-            NextError => t!("cmd-next-error"),
-            PreviousError => t!("cmd-previous-error"),
-            SendToTerminal => t!("cmd-send-to-terminal"),
-            TogglePreview => t!("cmd-toggle-preview"),
-            ToggleReadOnly => t!("cmd-toggle-read-only"),
-            ToggleReadOnlyAll => t!("cmd-toggle-read-only-all"),
-        }
-    }
-
-    /// 返回命令在配置文件中的名字：变体名，首字母小写（如 `quickOpen`）。
-    pub fn id(self) -> String {
-        let name = format!("{self:?}");
-        let mut chars = name.chars();
-        chars.next().map_or_else(String::new, |first| {
-            first.to_ascii_lowercase().to_string() + chars.as_str()
-        })
-    }
-
-    /// 按配置文件中的名字 `id` 返回命令；不认识时返回 `None`。
-    pub fn from_id(id: &str) -> Option<Action> {
-        ACTIONS.iter().copied().find(|action| action.id() == id)
-    }
-
-    /// 返回命令的英文名；在命令面板中输入英文也能搜到该命令。
-    pub fn english(self) -> &'static str {
-        use Action::*;
-        match self {
-            ShowCommands => "Show All Commands",
-            QuickOpen => "Go to File",
-            GoToSymbol => "Go to Symbol in Editor",
-            GoToLine => "Go to Line",
-            GoToDefinition => "Go to Definition",
-            FindReferences => "Find All References",
-            RenameSymbol => "Rename Symbol",
-            CheckProblems => "Check for Problems",
-            GoBack => "Go Back",
-            GoForward => "Go Forward",
-            Settings => "Settings",
-            ReleaseNotes => "Release Notes",
-            KeyboardShortcuts => "Keyboard Shortcuts",
-            RecordKeys => "Record Keys",
-            NewFile => "New File",
-            NewWindow => "New Window",
-            OpenFile => "Open",
-            OpenFolder => "Open Folder",
-            AddFolder => "Add Folder to Window",
-            RemoteConnect => "Remote: Connect to SSH Host…",
-            RemoteDisconnect => "Remote: Disconnect",
-            OpenRecent => "Open Recent Folder",
-            Save => "Save",
-            SaveAs => "Save As",
-            CloseTab => "Close Editor",
-            CloseOtherTabs => "Close Other Editors",
-            CloseAllTabs => "Close All Editors",
-            ReopenClosed => "Reopen Closed Editor",
-            NextTab => "Open Next Editor",
-            PreviousTab => "Open Previous Editor",
-            SplitRight => "Split Editor Right",
-            SplitDown => "Split Editor Down",
-            MoveToSplitRight => "Move Editor into Right Split",
-            MoveToSplitDown => "Move Editor into Split Below",
-            Unsplit => "Join All Splits",
-            NextPane => "Focus Next Split",
-            PreviousPane => "Focus Previous Split",
-            CloseFolder => "Close Folder",
-            CloseWindow => "Close Window",
-            CopyPath => "Copy Path",
-            CopyRelativePath => "Copy Relative Path",
-            CopyReference => "Copy Reference",
-            CopyAbsoluteReference => "Copy Absolute Reference",
-            RevealInFinder => "Reveal in File Explorer",
-            CopyActivePath => "Copy Path of Active File",
-            CopyKeyPath => "Copy Key Path",
-            RevealActiveFile => "Reveal Active File",
-            OpenInTerminal => "Open in External Terminal",
-            ConfigureArthasOss => "Arthas: Configure Aliyun OSS",
-            ArthasHotSwapErda => "Arthas: Erda Hot Swap Command (OSS)",
-            ArthasHotSwapSession => "Arthas: Session Hot Swap Command (OSS)",
-            ArthasDecompile => "Arthas: Copy Decompile Command (jad)",
-            ArthasDecompileMethod => "Arthas: Copy Method Decompile Command (jad)",
-            ArthasClassLoader => "Arthas: Copy ClassLoader Command (sc -d)",
-            ArthasWatch => "Arthas: Copy Watch Command (watch)",
-            ArthasTrace => "Arthas: Copy Trace Command (trace)",
-            Quit => "Quit",
-            Undo => "Undo",
-            Redo => "Redo",
-            Cut => "Cut",
-            Copy => "Copy",
-            Paste => "Paste",
-            SelectAll => "Select All",
-            ToggleComment => "Toggle Line Comment",
-            MarkdownBold => "Markdown: Toggle Bold",
-            MarkdownItalic => "Markdown: Toggle Italic",
-            MarkdownCode => "Markdown: Toggle Inline Code",
-            MarkdownStrikethrough => "Markdown: Toggle Strikethrough",
-            MarkdownHighlight => "Markdown: Toggle Highlight",
-            DeleteLine => "Delete Line",
-            DeleteAllLeft => "Delete All Left",
-            IndentLines => "Indent Line",
-            OutdentLines => "Outdent Line",
-            MoveLinesUp => "Move Line Up",
-            MoveLinesDown => "Move Line Down",
-            CopyLinesUp => "Copy Line Up",
-            CopyLinesDown => "Copy Line Down",
-            JoinLines => "Join Lines",
-            ExpandSelection => "Expand Selection",
-            ShrinkSelection => "Shrink Selection",
-            AddCursorAbove => "Add Cursor Above",
-            AddCursorBelow => "Add Cursor Below",
-            AddNextOccurrence => "Add Selection to Next Find Match",
-            SkipToNextOccurrence => "Move Last Selection to Next Find Match",
-            SelectAllOccurrences => "Select All Occurrences of Find Match",
-            RemoveSecondaryCursors => "Remove Secondary Cursors",
-            AddCursorsToLineEnds => "Add Cursors to Line Ends",
-            CursorUndo => "Cursor Undo",
-            CursorRedo => "Cursor Redo",
-            ColumnSelectUp => "Column Select Up",
-            ColumnSelectDown => "Column Select Down",
-            ColumnSelectLeft => "Column Select Left",
-            ColumnSelectRight => "Column Select Right",
-            JumpToBracket => "Go to Bracket",
-            TransformToUppercase => "Transform to Uppercase",
-            TransformToLowercase => "Transform to Lowercase",
-            TransformToTitlecase => "Transform to Title Case",
-            SortLinesAscending => "Sort Lines Ascending",
-            SortLinesDescending => "Sort Lines Descending",
-            TrimTrailingWhitespace => "Trim Trailing Whitespace",
-            IndentUsingSpaces => "Indent Using Spaces",
-            IndentUsingTabs => "Indent Using Tabs",
-            ConvertIndentationToSpaces => "Convert Indentation to Spaces",
-            ConvertIndentationToTabs => "Convert Indentation to Tabs",
-            DetectIndentation => "Detect Indentation from Content",
-            ChangeEndOfLine => "Change End of Line Sequence",
-            ChangeLanguageMode => "Change Language Mode",
-            Fold => "Fold",
-            Unfold => "Unfold",
-            ToggleFold => "Toggle Fold",
-            FoldRecursively => "Fold Recursively",
-            UnfoldRecursively => "Unfold Recursively",
-            FoldAll => "Fold All",
-            UnfoldAll => "Unfold All",
-            FoldLevel1 => "Fold Level 1",
-            FoldLevel2 => "Fold Level 2",
-            FoldLevel3 => "Fold Level 3",
-            FoldLevel4 => "Fold Level 4",
-            FoldLevel5 => "Fold Level 5",
-            FoldLevel6 => "Fold Level 6",
-            FoldLevel7 => "Fold Level 7",
-            ToggleBookmark => "Toggle Bookmark",
-            NextBookmark => "Next Bookmark",
-            PreviousBookmark => "Previous Bookmark",
-            ListBookmarks => "List Bookmarks",
-            ClearBookmarks => "Clear Bookmarks",
-            Format => "Format Document",
-            FormatSelection => "Format Selection",
-            Fix => "Fix All Problems",
-            Find => "Find",
-            Replace => "Replace",
-            FindNext => "Find Next",
-            FindPrevious => "Find Previous",
-            HighlightWord => "Toggle Word Highlight",
-            ClearWordHighlights => "Clear Word Highlights",
-            ReplaceOne => "Replace",
-            ReplaceAll => "Replace All",
-            SelectAllMatches => "Select All Matches",
-            ToggleCase => "Toggle Case Sensitive",
-            ToggleWord => "Toggle Whole Word",
-            ToggleRegex => "Toggle Regex",
-            FilterLines => "Show Only Matching Lines",
-            FindInFiles => "Find in Files",
-            ReplaceInFiles => "Replace in Files",
-            ReplaceAllInFiles => "Replace All in Files",
-            NextResult => "Focus Next Search Result",
-            PreviousResult => "Focus Previous Search Result",
-            RenameFile => "Rename",
-            DeleteFile => "Delete",
-            DeleteFilePermanently => "Delete Permanently",
-            OpenSelected => "Open",
-            PreviewSelected => "Open and Keep Focus",
-            FindInFolder => "Find in Folder",
-            ToggleSidebar => "Toggle Sidebar",
-            FocusSidebar => "Focus Sidebar",
-            ShowFiles => "Show Explorer",
-            ShowOutline => "Show Outline",
-            IncreaseFontSize => "Increase Font Size",
-            DecreaseFontSize => "Decrease Font Size",
-            ResetFontSize => "Reset Font Size",
-            ZoomIn => "Zoom In",
-            ZoomOut => "Zoom Out",
-            ResetZoom => "Reset Zoom",
-            ThemeAuto => "Theme: Auto",
-            ThemeLight => "Theme: Light",
-            ThemeDark => "Theme: Dark",
-            ToggleStickyScroll => "Toggle Editor Sticky Scroll",
-            ToggleVimMode => "Toggle Vim Mode",
-            ToggleWordWrap => "Toggle Word Wrap",
-            ToggleMinimap => "Toggle Minimap",
-            ToggleLineNumbers => "Toggle Line Numbers",
-            ToggleStatusBar => "Toggle Status Bar",
-            ToggleWhitespace => "Toggle Render Whitespace",
-            NextDifference => "Go to Next Difference",
-            PreviousDifference => "Go to Previous Difference",
-            NextDiffFile => "Go to Next File in Diff",
-            PreviousDiffFile => "Go to Previous File in Diff",
-            ToggleDiffLayout => "Toggle Inline Diff",
-            GitShowChanges => "Git: Open Changes",
-            ChangesShowDiff => "Git: Show Diff of Selected Change",
-            ChangesOpenSource => "Git: Open Selected Change",
-            ChangesRollback => "Git: Roll Back Selected Changes",
-            GitShowLog => "Git: Show Log",
-            GitGoToRevision => "Git: Go to Hash, Branch or Tag",
-            GitShowOutput => "Git: Show Output",
-            GitClone => "Git: Clone Repository…",
-            GitInit => "Git: Initialize Repository",
-            GitSwitchRepository => "Git: Switch Repository",
-            GitSwitchWorktree => "Git: Switch Worktree…",
-            GitNewWorktree => "Git: New Worktree…",
-            GitSwitchBranch => "Git: Switch Branch…",
-            GitNewBranch => "Git: New Branch…",
-            GitFetch => "Git: Fetch",
-            GitPull => "Git: Pull",
-            GitPullRebase => "Git: Pull with Rebase",
-            GitPush => "Git: Push",
-            GitSync => "Git: Sync",
-            GitStash => "Git: Stash Changes…",
-            GitStageAll => "Git: Stage All Changes",
-            GitUnstageAll => "Git: Unstage All Changes",
-            GitStageFile => "Git: Stage Current File",
-            GitStageHunk => "Git: Stage Change at Cursor",
-            GitUnstageHunk => "Git: Unstage Change at Cursor",
-            GitFileHistory => "Git: Show File History",
-            GitSelectionHistory => "Git: Show History for Selection",
-            GitBlame => "Git: Toggle Blame",
-            ShowCommit => "Git: Commit",
-            GitRevertChange => "Git: Revert Change",
-            ToggleTerminal => "Toggle Terminal",
-            ToggleTerminalPanel => "Terminal: Toggle Panel",
-            EnableTerminal => "Terminal: Enable Built-in Terminal",
-            RunConfiguration => "Run Configuration",
-            StopConfiguration => "Stop Configuration",
-            EditRunConfigurations => "Edit Run Configurations",
-            ClearTerminal => "Terminal: Clear",
-            NewTerminal => "New Terminal",
-            CloseTerminal => "Terminal: Close Tab",
-            NextTerminal => "Terminal: Next Tab",
-            PreviousTerminal => "Terminal: Previous Tab",
-            SplitTerminal => "Terminal: Split",
-            NextTerminalPane => "Terminal: Focus Next Pane",
-            PreviousTerminalPane => "Terminal: Focus Previous Pane",
-            FocusTerminal1 => "Terminal: Focus Tab 1",
-            FocusTerminal2 => "Terminal: Focus Tab 2",
-            FocusTerminal3 => "Terminal: Focus Tab 3",
-            FocusTerminal4 => "Terminal: Focus Tab 4",
-            FocusTerminal5 => "Terminal: Focus Tab 5",
-            FocusTerminal6 => "Terminal: Focus Tab 6",
-            FocusTerminal7 => "Terminal: Focus Tab 7",
-            FocusTerminal8 => "Terminal: Focus Tab 8",
-            FocusTerminal9 => "Terminal: Focus Tab 9",
-            FindInTerminal => "Terminal: Find",
-            MaximizeTerminal => "Terminal: Maximize Panel",
-            ScrollTerminalTop => "Terminal: Scroll to Top",
-            ScrollTerminalBottom => "Terminal: Scroll to Bottom",
-            ToggleTerminalPosition => "Terminal: Toggle Panel Position",
-            InstallShellCommand => "Shell Command: Install winc Command",
-            UninstallShellCommand => "Shell Command: Uninstall winc Command",
-            RenameTerminal => "Terminal: Rename",
-            PreviousCommand => "Terminal: Previous Command",
-            NextCommand => "Terminal: Next Command",
-            TerminalCommandHistory => "Terminal: Command History",
-            FoldOutput => "Terminal: Fold Command Output",
-            UnfoldOutput => "Terminal: Unfold Command Output",
-            NextError => "Terminal: Next Error",
-            PreviousError => "Terminal: Previous Error",
-            SendToTerminal => "Terminal: Run Selected Text",
-            TogglePreview => "Toggle Preview",
-            ToggleReadOnly => "Toggle Read-Only",
-            ToggleReadOnlyAll => "Toggle Read-Only for All Files",
-        }
-    }
-
     /// 返回命令所属的分组。
     pub fn group(self) -> Group {
         use Action::*;
@@ -885,11 +402,16 @@ impl Action {
             ShowCommands
             | QuickOpen
             | GoToSymbol
+            | GoToWorkspaceSymbol
             | GoToLine
             | GoToDefinition
             | FindReferences
             | RenameSymbol
+            | TriggerSuggest
             | CheckProblems
+            | NextProblem
+            | PreviousProblem
+            | ListTodos
             | GoBack
             | GoForward
             | Settings
@@ -907,7 +429,8 @@ impl Action {
             | ArthasWatch
             | ArthasTrace => Group::General,
             NewFile | OpenFile | OpenFolder | AddFolder | RemoteConnect | RemoteDisconnect
-            | Save | SaveAs | CloseTab | CloseOtherTabs | CloseAllTabs | ReopenClosed | NextTab
+            | Save | SaveAs | CloseTab | CloseOtherTabs | CloseTabsToRight | CloseTabsToLeft
+            | CloseSavedTabs | CloseAllTabs | TogglePinTab | ReopenClosed | NextTab
             | PreviousTab | CloseFolder | CloseWindow | CopyPath | CopyRelativePath
             | RevealInFinder | CopyActivePath | CopyKeyPath | RevealActiveFile | OpenInTerminal
             | Quit => Group::File,
@@ -952,6 +475,44 @@ impl Action {
             | TransformToUppercase
             | TransformToLowercase
             | TransformToTitlecase
+            | FormatJson
+            | MinifyJson
+            | EscapeJson
+            | UnescapeJson
+            | Base64Encode
+            | Base64Decode
+            | UrlEncode
+            | UrlDecode
+            | ConvertTimestamp
+            | DeduplicateLines
+            | DecodeJwt
+            | YamlToJson
+            | JsonToYaml
+            | PropertiesToYaml
+            | YamlToProperties
+            | InsertUuid
+            | InsertTimestamp
+            | HashMd5
+            | HashSha256
+            | ToCamelCase
+            | ToSnakeCase
+            | ToPascalCase
+            | ToKebabCase
+            | CompareWithClipboard
+            | ClipboardHistory
+            | CopyAsMarkdown
+            | CopyAiContext
+            | RunHttpRequest
+            | CopyHttpAsCurl
+            | ImportCurlToHttp
+            | SelectHttpEnvironment
+            | RunSqlQuery
+            | LspHover
+            | LspQuickFix
+            | LspRestart
+            | RunUserScript
+            | ReloadUserScripts
+            | OpenScriptsFolder
             | SortLinesAscending
             | SortLinesDescending
             | TrimTrailingWhitespace
@@ -986,8 +547,8 @@ impl Action {
             | Fix => Group::Edit,
             Find | Replace | FindNext | FindPrevious | HighlightWord | ClearWordHighlights
             | ReplaceOne | ReplaceAll | SelectAllMatches | ToggleCase | ToggleWord
-            | ToggleRegex | FilterLines | FindInFiles | ReplaceInFiles | ReplaceAllInFiles
-            | NextResult | PreviousResult => Group::Find,
+            | ToggleRegex | FilterLines | FindInFiles | OpenSearchInEditor | ReplaceInFiles
+            | ReplaceAllInFiles | NextResult | PreviousResult => Group::Find,
             RenameFile
             | DeleteFile
             | DeleteFilePermanently
@@ -1013,6 +574,8 @@ impl Action {
             | ToggleMinimap
             | ToggleLineNumbers
             | ToggleStatusBar
+            | ToggleZenMode
+            | ToggleLogTail
             | ToggleWhitespace
             | TogglePreview
             | ToggleReadOnly
@@ -1049,7 +612,9 @@ impl Action {
             | GitUnstageHunk
             | GitFileHistory
             | GitSelectionHistory
+            | GitCopyPermalink
             | GitBlame
+            | ToggleInlineBlame
             | ShowCommit
             | GitRevertChange
             | ToggleTerminal
@@ -1089,6 +654,7 @@ impl Action {
             | NextError
             | PreviousError
             | SendToTerminal
+            | SendContextToTerminal
             | SplitRight
             | SplitDown
             | MoveToSplitRight
@@ -1148,7 +714,45 @@ impl Action {
             | MarkdownItalic
             | MarkdownCode
             | MarkdownStrikethrough
-            | MarkdownHighlight => false,
+            | MarkdownHighlight
+            | FormatJson
+            | MinifyJson
+            | EscapeJson
+            | UnescapeJson
+            | Base64Encode
+            | Base64Decode
+            | UrlEncode
+            | UrlDecode
+            | ConvertTimestamp
+            | DeduplicateLines
+            | DecodeJwt
+            | YamlToJson
+            | JsonToYaml
+            | PropertiesToYaml
+            | YamlToProperties
+            | InsertUuid
+            | InsertTimestamp
+            | HashMd5
+            | HashSha256
+            | ToCamelCase
+            | ToSnakeCase
+            | ToPascalCase
+            | ToKebabCase
+            | CompareWithClipboard
+            | ClipboardHistory
+            | CopyAsMarkdown
+            | CopyAiContext
+            | RunHttpRequest
+            | CopyHttpAsCurl
+            | ImportCurlToHttp
+            | SelectHttpEnvironment
+            | RunSqlQuery
+            | LspHover
+            | LspQuickFix
+            | LspRestart
+            | RunUserScript
+            | ReloadUserScripts
+            | OpenScriptsFolder => false,
             _ => self.group() == Group::Edit,
         }
     }
@@ -1191,7 +795,9 @@ impl Action {
             | Action::GitUnstageHunk
             | Action::GitFileHistory
             | Action::GitSelectionHistory
+            | Action::GitCopyPermalink
             | Action::GitBlame
+            | Action::ToggleInlineBlame
             | Action::ShowCommit
             | Action::GitRevertChange => Some(Module::Git),
             Action::ToggleTerminal
@@ -1229,7 +835,8 @@ impl Action {
             | Action::UnfoldOutput
             | Action::NextError
             | Action::PreviousError
-            | Action::SendToTerminal => Some(Module::Terminal),
+            | Action::SendToTerminal
+            | Action::SendContextToTerminal => Some(Module::Terminal),
             Action::RemoteConnect | Action::RemoteDisconnect => Some(Module::Remote),
             _ => None,
         }
@@ -1275,6 +882,7 @@ impl Action {
     }
 }
 
+mod labels;
 mod list;
 
 pub use list::ACTIONS;

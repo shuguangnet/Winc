@@ -199,9 +199,19 @@ fn draw_content(
     let p = app.palette;
     let fade = |c: Color| c.alpha(c.a * alpha);
     let hovered = app.pointer.hover == Hover::Status(StatusItem::Update);
-    let ink = match update_button(app).filter(|_| key == StatusKey::Update) {
-        Some(button) => button.colors(p, hovered).1,
-        None => p.status_bar_fg,
+    let ink = if key == StatusKey::Problems {
+        if app.diagnostics.errors > 0 {
+            p.error
+        } else if app.diagnostics.warnings > 0 {
+            p.warning
+        } else {
+            p.status_bar_fg
+        }
+    } else {
+        match update_button(app).filter(|_| key == StatusKey::Update) {
+            Some(button) => button.colors(p, hovered).1,
+            None => p.status_bar_fg,
+        }
     };
     let picker = matches!(key, StatusKey::Branch | StatusKey::Worktree);
     let icon = match key {
@@ -480,6 +490,32 @@ pub(super) fn draw_status(app: &mut App, frame: &mut Frame<'_>) {
         icons::status_lock(frame, center, !locked, color, bar);
         status_hits.push((pill, item));
     }
+
+    // 工作区诊断计数（⊗ E  ⚠ W）：有诊断或正在检查时显示，点击打开问题列表。
+    let mut prob_items = Vec::new();
+    if app.diagnostics.running || !app.diagnostics.items.is_empty() {
+        let label = if app.diagnostics.running {
+            "…".to_owned()
+        } else {
+            format!(
+                "⊗ {}  ⚠ {}",
+                app.diagnostics.errors, app.diagnostics.warnings
+            )
+        };
+        prob_items.push((StatusKey::Problems, label, Some(StatusItem::Problems)));
+    }
+    draw_group(
+        frame,
+        app,
+        &mut motion,
+        animate,
+        &[StatusKey::Problems],
+        prob_items,
+        1.0,
+        bar,
+        &mut right,
+        &mut status_hits,
+    );
 
     // 后台检查更新找到了新版本：在终端开关左边放一个更新按钮（见 [`update_button`]）。
     let mut items = Vec::new();

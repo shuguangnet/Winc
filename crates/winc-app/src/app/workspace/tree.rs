@@ -926,6 +926,8 @@ pub struct TreeState {
     /// 文件树中连续键入的字符与最后一次键入的时刻，用于跳到名称以这些字符开头的行
     /// （`App::on_key_tree`）。
     pub(crate) typed: Option<(String, std::time::Instant)>,
+    /// 文件树中「选择以进行比较」记住的基准文件路径。
+    pub(crate) compare_base: Option<PathBuf>,
     /// 目录展开、收起的动画。
     pub(crate) motion: Option<TreeMotion>,
     /// 在文件树中按住的项；拖动该项可移动到其他目录。
@@ -949,6 +951,7 @@ impl Default for TreeState {
             hover_segment: None,
             labels: Default::default(),
             typed: None,
+            compare_base: None,
             motion: None,
             drag: None,
             scans: Default::default(),

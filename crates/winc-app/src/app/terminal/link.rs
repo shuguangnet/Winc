@@ -110,6 +110,7 @@ fn link_at(
     col: usize,
     root: Option<&Path>,
     exists: &dyn Fn(&Path, bool) -> bool,
+    resolve_workspace: &dyn Fn(&str) -> Option<PathBuf>,
 ) -> Option<(usize, usize, Target)> {
     let text = tab.line(line)?;
     // OSC 8：样式里带着链接编号的那一段格子。
@@ -153,9 +154,9 @@ fn link_at(
     let found = locations(text, true)
         .into_iter()
         .find(|l| (l.start..l.end).contains(&col))?;
-    let path = in_project(root, PathBuf::from(&found.path));
-    let path = if path.is_absolute() {
-        path
+    let raw_path = in_project(root, PathBuf::from(&found.path));
+    let resolved = if raw_path.is_absolute() {
+        exists(&raw_path, found.line.is_some()).then_some(raw_path)
     } else {
         let block = tab.block_at(line).map(|i| &tab.blocks[i]);
         let cwd = block
@@ -163,14 +164,18 @@ fn link_at(
             .filter(|c| !c.is_empty())
             .or(Some(&tab.cwd).filter(|c| !c.is_empty()))
             .map(|c| in_project(root, path_from_bytes(c)))
-            .or_else(|| root.map(Path::to_path_buf))?;
-        cwd.join(path)
-    };
-    exists(&path, found.line.is_some()).then_some((
+            .or_else(|| root.map(Path::to_path_buf));
+        let direct = cwd
+            .map(|dir| dir.join(&raw_path))
+            .filter(|p| exists(p, found.line.is_some()));
+        direct
+            .or_else(|| resolve_workspace(&found.path).filter(|p| exists(p, found.line.is_some())))
+    }?;
+    Some((
         found.start,
         found.end,
         Target::File {
-            path,
+            path: resolved,
             line: found.line,
             col: found.col,
         },
@@ -193,8 +198,16 @@ impl App {
             self.terminal_point(x, y, false).and_then(|point| {
                 let tab = self.terminal.tab()?;
                 let exists = |path: &Path, numbered| self.terminal_target(path, numbered);
+                let resolve_workspace = |rel: &str| self.resolve_workspace_link(rel);
                 let root = root.as_deref();
-                let (start, end, target) = link_at(tab, point.line, point.col, root, &exists)?;
+                let (start, end, target) = link_at(
+                    tab,
+                    point.line,
+                    point.col,
+                    root,
+                    &exists,
+                    &resolve_workspace,
+                )?;
                 Some(TermLink {
                     tab: tab.id,
                     line: point.line,
@@ -211,6 +224,37 @@ impl App {
             self.update_cursor_icon();
             self.request_redraw();
         }
+    }
+
+    /// 在工作区中按后缀解析终端输出的相对路径（例如 Java 调用栈里的 `com/foo/OrderService.java`）。
+    fn resolve_workspace_link(&self, rel: &str) -> Option<PathBuf> {
+        let normalized = rel.replace('\\', "/");
+        let suffix = format!("/{normalized}");
+        let index = &self.overlays.picker.index;
+        for i in 0..index.len() {
+            let Some(abs) = index.absolute(i) else {
+                continue;
+            };
+            let s = abs.to_string_lossy().replace('\\', "/");
+            if s.ends_with(&suffix) {
+                return Some(abs);
+            }
+        }
+        // 常见 JVM 源码目录兜底（文件索引尚未建好时依然可用）。
+        let root = self.editor.root()?;
+        for prefix in [
+            "src/main/java",
+            "src/test/java",
+            "src/main/kotlin",
+            "src/test/kotlin",
+            "src",
+        ] {
+            let candidate = root.join(prefix).join(&normalized);
+            if self.terminal_target(&candidate, true) {
+                return Some(candidate);
+            }
+        }
+        None
     }
 
     /// ⌘ 单击：打开鼠标下的链接（`reveal` 为真时文件在文件树里定位）。

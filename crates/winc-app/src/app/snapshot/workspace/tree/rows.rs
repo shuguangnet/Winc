@@ -920,8 +920,8 @@ fn a_retracting_name_is_not_drawn_once_the_tree_is_hidden() {
         image.pixels[y * image.width as usize + x]
     };
     let probe_y = app.layout.editor.y + 4.0;
-    let band = pixel(app.layout.tree.right() + 40.0, probe_y);
-    let below = pixel(app.layout.tree.right() + 40.0, probe_y + TREE_ROW * 3.0);
+    let band = pixel(tree.right() + 40.0, probe_y);
+    let below = pixel(tree.right() + 40.0, probe_y + TREE_ROW * 3.0);
     assert_eq!(band, below);
 }
 

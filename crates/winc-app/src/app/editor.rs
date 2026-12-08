@@ -7,10 +7,12 @@ use super::*;
 
 pub(super) mod bookmarks;
 pub(crate) mod clipboard;
+pub(crate) mod completion;
 pub(super) mod conflict;
 pub(super) mod cursors;
 pub(crate) mod definition;
-pub(super) mod diagnostics;
+pub(crate) mod devtools;
+pub(crate) mod diagnostics;
 pub(super) mod editing;
 pub(super) mod find;
 pub(super) mod folding;
@@ -21,8 +23,11 @@ pub(super) mod navigation;
 pub(super) mod paste;
 pub(super) mod rename;
 pub(super) mod scrollbar;
+pub(crate) mod share;
 pub(super) mod sticky;
 pub(super) mod symbols;
+pub(crate) mod todos;
+pub(crate) mod transform;
 
 /// 编辑区跨帧复用的缓存和待采用的计算结果。
 pub(crate) struct EditorCaches {
@@ -44,6 +49,9 @@ pub(crate) struct EditorCaches {
     pub highlight_pending: bool,
     /// 光标旁括号的配对结果缓存。
     pub brace_cache: Option<(BraceKey, Option<(usize, usize)>)>,
+    /// 按语言缓存的用户自定义代码片段（来自配置目录 `snippets/`）。
+    pub(in crate::app) user_snippets:
+        Option<(&'static str, Vec<winc_editor::completion::UserSnippet>)>,
 }
 
 /// 编辑区顶部的输入条：查找条与跳转条。

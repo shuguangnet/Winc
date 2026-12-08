@@ -1203,4 +1203,91 @@ impl App {
         self.clamp_scroll();
         self.request_redraw();
     }
+
+    /// 切换第 `index` 个标签的固定状态，并将已固定标签排在标签栏左侧连续区域。
+    pub(in crate::app) fn toggle_pin_tab(&mut self, index: usize) {
+        let tab_count = self.editor.tabs().len();
+        if index >= tab_count {
+            return;
+        }
+        let now_pinned = !self.editor.documents[index].pinned;
+        self.editor.documents[index].pinned = now_pinned;
+        if now_pinned && self.preview_index() == Some(index) {
+            self.preview_tab = None;
+        }
+
+        // 计算目标位置：固定时移到所有已固定标签的末尾；取消固定时移到剩余已固定标签之后。
+        let pinned_others = self.editor.tabs()[..tab_count]
+            .iter()
+            .enumerate()
+            .filter(|&(i, d)| i != index && d.pinned)
+            .count();
+        let dest = pinned_others;
+        if dest != index {
+            self.editor.move_document(index, dest);
+        }
+        self.request_redraw();
+    }
+
+    /// 关闭除 `keep` 外的所有未固定标签。
+    pub(in crate::app) fn close_other_tabs(&mut self, keep: DocumentId) {
+        let ids: Vec<DocumentId> = self
+            .editor
+            .tabs()
+            .iter()
+            .filter(|d| d.id != keep && !d.pinned)
+            .map(|d| d.id)
+            .collect();
+        self.close_tabs(ids);
+    }
+
+    /// 关闭第 `index` 个标签右侧的所有未固定标签。
+    pub(in crate::app) fn close_tabs_to_right(&mut self, index: usize) {
+        let tabs = self.editor.tabs();
+        if index + 1 >= tabs.len() {
+            return;
+        }
+        let ids: Vec<DocumentId> = tabs[index + 1..]
+            .iter()
+            .filter(|d| !d.pinned)
+            .map(|d| d.id)
+            .collect();
+        self.close_tabs(ids);
+    }
+
+    /// 关闭第 `index` 个标签左侧的所有未固定标签。
+    pub(in crate::app) fn close_tabs_to_left(&mut self, index: usize) {
+        let tabs = self.editor.tabs();
+        let end = index.min(tabs.len());
+        let ids: Vec<DocumentId> = tabs[..end]
+            .iter()
+            .filter(|d| !d.pinned)
+            .map(|d| d.id)
+            .collect();
+        self.close_tabs(ids);
+    }
+
+    /// 关闭当前窗格所有已保存且未固定的标签。
+    pub(in crate::app) fn close_saved_tabs(&mut self) {
+        let ids: Vec<DocumentId> = self
+            .editor
+            .tabs()
+            .iter()
+            .filter(|d| !d.is_dirty() && !d.pinned)
+            .map(|d| d.id)
+            .collect();
+        self.close_tabs(ids);
+    }
+
+    /// 关闭当前窗格所有未固定的标签。
+    pub(in crate::app) fn close_all_unpinned_tabs(&mut self) {
+        let ids: Vec<DocumentId> = self
+            .editor
+            .tabs()
+            .iter()
+            .filter(|d| !d.pinned)
+            .map(|d| d.id)
+            .collect();
+        self.close_tabs(ids);
+    }
 }

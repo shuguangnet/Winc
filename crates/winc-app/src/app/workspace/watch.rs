@@ -410,7 +410,7 @@ impl App {
                 Ok(DiskChange::Reloaded) => report.reloaded.push(doc.name().into_owned()),
                 Ok(DiskChange::Appended) => {
                     report.changed = true;
-                    if at_end {
+                    if at_end || doc.tail_follow {
                         doc.selection = Selection::point(doc.text().end_pos());
                         report.follow |= active == Some(id);
                     }

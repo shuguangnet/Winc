@@ -510,7 +510,20 @@ fn draw_tab(
     }
 
     let close = tab_close(tab);
-    if doc.is_dirty() && !hovered {
+    if doc.pinned {
+        let pin_hovered = app.pointer.hover == Hover::Tab(index, true);
+        if pin_hovered {
+            frame.rect_clipped(close, p.hover, RADIUS_ROW, view);
+        }
+        let pin_color = if doc.is_dirty() && !hovered {
+            p.modified_dot
+        } else if active || pin_hovered {
+            p.accent
+        } else {
+            p.text_muted
+        };
+        icons::pin(frame, center(close), pin_color, view);
+    } else if doc.is_dirty() && !hovered {
         let dot = Rect::new(close.x + 5.0, close.y + 5.0, 6.0, 6.0);
         frame.rect_clipped(dot, p.modified_dot, 3.0, view);
     } else if hovered || active {

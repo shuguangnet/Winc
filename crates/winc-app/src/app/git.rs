@@ -15,6 +15,7 @@ pub(crate) mod graph;
 pub(crate) mod location_picker;
 pub(crate) mod log;
 pub(crate) mod merge;
+pub(crate) mod permalink;
 pub(crate) mod question;
 pub(crate) mod rebase;
 mod repository;

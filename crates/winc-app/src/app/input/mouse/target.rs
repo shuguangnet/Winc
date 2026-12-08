@@ -206,6 +206,7 @@ impl App {
         match self.target_at(x, y) {
             Target::WindowControl(control) => Hover::WindowControl(control),
             Target::ResizeEdge(direction) => Hover::ResizeEdge(direction),
+            Target::Completion(index) => Hover::Completion(index),
             Target::NoticeButton => Hover::NoticeButton,
             Target::Change(target) => Hover::Change(target),
             Target::Merge(target) => Hover::Merge(target),
@@ -255,6 +256,7 @@ impl App {
             Target::Sticky(row) => Hover::Sticky(row.depth),
             Target::Folded(line) => Hover::Folded(line),
             Target::LongLine(line) => Hover::LongLine(line),
+            Target::HttpSend(line) => Hover::HttpSend(line),
             Target::Blame(line) => Hover::Blame(line),
             Target::ChangeMark(hunk) => Hover::ChangeMark(hunk),
             Target::Gutter => Hover::Gutter,
@@ -289,6 +291,13 @@ impl App {
         }
         if let Some(control) = self.window_control_at(x, y) {
             return Target::WindowControl(control);
+        }
+        // 代码补全浮窗：位于编辑区之上，点击行可接受补全，空白处遮挡下方点击。
+        if let Some(card) = self.hits.completion_card
+            && card.contains(x, y)
+        {
+            return hit(&self.hits.completion_rows, x, y)
+                .map_or(Target::Blocked, Target::Completion);
         }
         // 浮于编辑区之上的卡片和提示条：只响应其中的按钮，卡片的其余区域遮挡下方的部件。
         if let Some(card) = self.hits.changes_card
@@ -495,6 +504,9 @@ impl App {
         }
         if let Some(line) = hit(&self.hits.long_lines, x, y) {
             return Target::LongLine(line);
+        }
+        if let Some(line) = hit(&self.hits.http_send, x, y) {
+            return Target::HttpSend(line);
         }
         if let Some(line) = self.blame_at(x, y) {
             return Target::Blame(line);
@@ -887,7 +899,11 @@ impl App {
             && self.active_shows_text()
             && !matches!(
                 self.pointer.hover,
-                Hover::TreeRow(_) | Hover::Sticky(_) | Hover::Folded(_) | Hover::LongLine(_)
+                Hover::TreeRow(_)
+                    | Hover::Sticky(_)
+                    | Hover::Folded(_)
+                    | Hover::LongLine(_)
+                    | Hover::HttpSend(_)
             )
             && self.layout.text.contains(x, y)
             && !self.layout.search.contains(x, y)
@@ -976,7 +992,9 @@ impl App {
                     | crate::app::git::log::LogTarget::FileHistory(_)
                     | crate::app::git::log::LogTarget::CopyCommitText
                     | crate::app::git::log::LogTarget::DetailsFilterAuthor
-            ) | Hover::TerminalBlock(_)
+            ) | Hover::Completion(_)
+                | Hover::HttpSend(_)
+                | Hover::TerminalBlock(_)
                 | Hover::Diff(crate::app::DiffTarget::Sticky(..))
                 | Hover::MarkdownLink(_)
                 | Hover::MarkdownToc(
@@ -1038,6 +1056,8 @@ pub(super) enum Target {
     ///
     /// 点击时不做任何操作，也不传给下方的部件。
     Blocked,
+    /// 代码补全浮窗中的一项，参数为候选项下标。
+    Completion(usize),
     NoticeButton,
     Change(crate::app::ChangeTarget),
     Merge(crate::app::git::merge::MergeTarget),
@@ -1101,6 +1121,8 @@ pub(super) enum Target {
     Folded(usize),
     /// 超长行截断说明中的「显示整行」，参数为行号（从 0 起）。
     LongLine(usize),
+    /// `.http` 请求行末尾的内联 `▶ Send` 按钮，参数为行号（从 0 起）。
+    HttpSend(usize),
     /// 逐行追溯的标注，参数为行号（从 0 起）。
     Blame(usize),
     /// 行号栏上标出的改动，参数为改动块的序号。

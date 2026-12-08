@@ -53,7 +53,12 @@ pub(crate) struct Clipboard {
     pub unavailable: bool,
     /// 最近一次整行复制的文本；写入的不是整行或写入文件时为 `None`。
     whole_line: Option<String>,
+    /// 本窗口最近的文本复制/剪切历史（最新在前，最多 30 条）。
+    history: Vec<String>,
 }
+
+/// 剪贴板历史最多保留的条数。
+const CLIPBOARD_HISTORY_LIMIT: usize = 30;
 
 impl Clipboard {
     /// 返回剪贴板中的文本；没有文本或无法访问系统剪贴板时返回 `None`。
@@ -77,6 +82,7 @@ impl Clipboard {
             return false;
         }
         self.whole_line = whole_line.then(|| text.clone());
+        self.record_history(&text);
         #[cfg(test)]
         {
             self.copied = Some(text);
@@ -96,6 +102,23 @@ impl Clipboard {
     /// 剪贴板的内容被其他程序替换后，`text`（当前读到的内容）与记录的文本不同，返回 `false`。
     pub(in crate::app) fn holds_line(&self, text: &str) -> bool {
         self.whole_line.as_deref() == Some(text)
+    }
+
+    /// 将非空文本记入剪贴板历史（去重后置顶，上限 [`CLIPBOARD_HISTORY_LIMIT`]）。
+    pub(in crate::app) fn record_history(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        if let Some(pos) = self.history.iter().position(|e| e == text) {
+            self.history.remove(pos);
+        }
+        self.history.insert(0, text.to_owned());
+        self.history.truncate(CLIPBOARD_HISTORY_LIMIT);
+    }
+
+    /// 返回当前记录的剪贴板历史（最新在前）。
+    pub(in crate::app) fn history(&self) -> &[String] {
+        &self.history
     }
 
     /// 返回剪贴板中的文件（从系统文件管理器或文件树中复制的）；没有时为空。

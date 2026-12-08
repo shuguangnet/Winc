@@ -81,6 +81,7 @@ impl App {
                 if self.overlays.picker.open
                     && !self.picker_lists_commands()
                     && !self.picker_lists_symbols()
+                    && !self.picker_lists_workspace_symbols()
                     && !self.overlays.picker.folders
                     && !self.overlays.picker.languages
                     && self.overlays.picker.vim_list.is_none()
@@ -97,11 +98,21 @@ impl App {
                 self.close_picker()
             }
             GoToSymbol => self.open_symbols(),
+            GoToWorkspaceSymbol
+                if self.overlays.picker.open && self.picker_lists_workspace_symbols() =>
+            {
+                self.close_picker()
+            }
+            GoToWorkspaceSymbol => self.open_workspace_symbols(),
             GoToLine => self.open_goto(),
             GoToDefinition => self.go_to_definition(),
             FindReferences => self.find_references(),
             RenameSymbol => self.rename_symbol_prompt(),
+            TriggerSuggest => self.trigger_completion(),
             CheckProblems => self.run_checks(),
+            NextProblem => self.step_problem(true),
+            PreviousProblem => self.step_problem(false),
+            ListTodos => self.list_todos(),
             // 有日志标签且可以后退时先在日志里后退；日志里已经找不到的提交（例如被跳过的
             // 父提交）直接跳过，继续找回更早的记录。
             GoBack if self.log_navigate(false) => {}
@@ -138,13 +149,25 @@ impl App {
             }
             CloseOtherTabs => {
                 if let Some(id) = self.editor.active().map(|d| d.id) {
-                    let others = self.editor.documents.iter().map(|d| d.id);
-                    self.close_tabs(others.filter(|&other| other != id).collect());
+                    self.close_other_tabs(id);
                 }
             }
-            CloseAllTabs => {
-                let all = self.editor.documents.iter().map(|d| d.id).collect();
-                self.close_tabs(all);
+            CloseTabsToRight => {
+                if let Some(index) = self.editor.active {
+                    self.close_tabs_to_right(index);
+                }
+            }
+            CloseTabsToLeft => {
+                if let Some(index) = self.editor.active {
+                    self.close_tabs_to_left(index);
+                }
+            }
+            CloseSavedTabs => self.close_saved_tabs(),
+            CloseAllTabs => self.close_all_unpinned_tabs(),
+            TogglePinTab => {
+                if let Some(index) = self.editor.active {
+                    self.toggle_pin_tab(index);
+                }
             }
             ReopenClosed => self.reopen_closed(),
             SplitRight => self.split_editor(Axis::Row),
@@ -299,6 +322,58 @@ impl App {
             TransformToUppercase => editing(self, Command::ChangeCase(Case::Upper)),
             TransformToLowercase => editing(self, Command::ChangeCase(Case::Lower)),
             TransformToTitlecase => editing(self, Command::ChangeCase(Case::Title)),
+            FormatJson => self.apply_text_transform(editor::transform::TextTransform::FormatJson),
+            MinifyJson => self.apply_text_transform(editor::transform::TextTransform::MinifyJson),
+            EscapeJson => self.apply_text_transform(editor::transform::TextTransform::EscapeJson),
+            UnescapeJson => {
+                self.apply_text_transform(editor::transform::TextTransform::UnescapeJson)
+            }
+            Base64Encode => {
+                self.apply_text_transform(editor::transform::TextTransform::Base64Encode)
+            }
+            Base64Decode => {
+                self.apply_text_transform(editor::transform::TextTransform::Base64Decode)
+            }
+            UrlEncode => self.apply_text_transform(editor::transform::TextTransform::UrlEncode),
+            UrlDecode => self.apply_text_transform(editor::transform::TextTransform::UrlDecode),
+            ConvertTimestamp => {
+                self.apply_text_transform(editor::transform::TextTransform::ConvertTimestamp)
+            }
+            DeduplicateLines => {
+                self.apply_text_transform(editor::transform::TextTransform::DeduplicateLines)
+            }
+            DecodeJwt => self.decode_jwt_action(),
+            YamlToJson => self.apply_dev_transform(editor::devtools::DevTransform::YamlToJson),
+            JsonToYaml => self.apply_dev_transform(editor::devtools::DevTransform::JsonToYaml),
+            PropertiesToYaml => {
+                self.apply_dev_transform(editor::devtools::DevTransform::PropertiesToYaml)
+            }
+            YamlToProperties => {
+                self.apply_dev_transform(editor::devtools::DevTransform::YamlToProperties)
+            }
+            InsertUuid => self.insert_uuid(),
+            InsertTimestamp => self.insert_timestamp(),
+            HashMd5 => self.hash_selection(editor::devtools::HashKind::Md5),
+            HashSha256 => self.hash_selection(editor::devtools::HashKind::Sha256),
+            ToCamelCase => self.convert_case_style(editor::devtools::CaseStyle::Camel),
+            ToSnakeCase => self.convert_case_style(editor::devtools::CaseStyle::Snake),
+            ToPascalCase => self.convert_case_style(editor::devtools::CaseStyle::Pascal),
+            ToKebabCase => self.convert_case_style(editor::devtools::CaseStyle::Kebab),
+            CompareWithClipboard => self.compare_with_clipboard(),
+            ClipboardHistory => self.open_clipboard_history(),
+            CopyAsMarkdown => self.copy_as_markdown(),
+            CopyAiContext => self.copy_ai_context(),
+            RunHttpRequest => self.run_http_request(),
+            CopyHttpAsCurl => self.copy_http_as_curl(),
+            ImportCurlToHttp => self.import_curl_to_http(),
+            SelectHttpEnvironment => self.select_http_environment(),
+            RunSqlQuery => self.run_sql_query(),
+            LspHover => self.lsp_hover(),
+            LspQuickFix => self.lsp_quick_fix(),
+            LspRestart => self.lsp_restart(),
+            RunUserScript => self.open_user_scripts(),
+            ReloadUserScripts => self.reload_user_scripts(),
+            OpenScriptsFolder => self.open_scripts_folder(),
             SortLinesAscending => editing(self, Command::SortLines { descending: false }),
             SortLinesDescending => editing(self, Command::SortLines { descending: true }),
             TrimTrailingWhitespace => editing(self, Command::TrimTrailingWhitespace),
@@ -379,6 +454,7 @@ impl App {
                 self.press_search_button(SearchButton::Filter);
             }
             FindInFiles => self.open_global_search(false),
+            OpenSearchInEditor => self.open_search_in_editor(),
             ReplaceInFiles => self.open_global_search(true),
             ReplaceAllInFiles => self.ask_replace_all(),
             NextResult => self.next_result(false),
@@ -422,6 +498,8 @@ impl App {
             ToggleWordWrap => self.settings_toggle(crate::layout::Setting::WordWrap),
             ToggleLineNumbers => self.settings_toggle(crate::layout::Setting::LineNumbers),
             ToggleStatusBar => self.settings_toggle(crate::layout::Setting::StatusBar),
+            ToggleZenMode => self.toggle_zen_mode(),
+            ToggleLogTail => self.toggle_log_tail(),
             // 其他选项都按「全部显示」切换；再次切换时不显示。
             ToggleWhitespace => {
                 use winc_config::RenderWhitespace::{All, None};
@@ -493,7 +571,9 @@ impl App {
             }
             GitFileHistory => self.git_current_file_history(),
             GitSelectionHistory => self.git_selection_history(),
+            GitCopyPermalink => self.copy_git_permalink(),
             GitBlame => self.toggle_blame(),
+            ToggleInlineBlame => self.toggle_inline_blame(),
             GitRevertChange if self.editor.active().is_some_and(|d| d.diff.is_some()) => {
                 self.revert_diff_hunk_here();
             }
@@ -536,6 +616,7 @@ impl App {
             NextError => self.step_terminal_error(true),
             PreviousError => self.step_terminal_error(false),
             SendToTerminal => self.send_to_terminal(),
+            SendContextToTerminal => self.send_context_to_terminal(),
         }
         self.request_redraw();
         true

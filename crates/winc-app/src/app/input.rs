@@ -55,6 +55,8 @@ pub(crate) struct Overlays {
     pub(crate) alert: Option<lifecycle::alert::InAppAlert>,
     /// 快速打开面板与位置浮窗的状态。
     pub picker: workspace::picker::Picker,
+    /// 代码补全浮窗的状态；未打开时为 `None`。
+    pub(crate) completion: Option<editor::completion::CompletionState>,
     /// 右键菜单的目标和内容，选中一项时据此执行。
     pub context_menu: Option<ContextMenu>,
     /// 系统菜单打开期间，点开该菜单的按钮绘制为按下状态。

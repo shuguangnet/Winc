@@ -313,6 +313,10 @@ impl App {
             self.request_redraw();
             return;
         }
+        // 代码补全浮窗打开时，方向键、`Tab`、`↩`、`Esc` 由补全浮窗优先消费。
+        if self.overlays.completion.is_some() && self.completion_key(&event.logical_key) {
+            return;
+        }
 
         let shift = self.pointer.modifiers.shift_key();
         // 带 `⌘` / `Ctrl` 但键位表中没有的组合不处理，不会被当作输入或移动。
@@ -369,14 +373,30 @@ impl App {
                     && let Some(text) = &event.text
                     && !text.chars().any(char::is_control)
                 {
+                    let ident = text.chars().all(winc_editor::completion::is_ident_char)
+                        && !text.is_empty();
+                    let manual = self.overlays.completion.as_ref().is_some_and(|c| c.manual);
                     self.run(Command::Insert(text.to_string()));
+                    if ident {
+                        self.refresh_completion(manual);
+                    } else {
+                        self.dismiss_completion();
+                    }
                 }
                 return;
             }
         };
 
         let head = self.editor.active().map(|d| (d.selection.head, d.revision));
+        let keep_completion = matches!(command, Command::Backspace { word: false })
+            && self.overlays.completion.is_some();
+        let manual = self.overlays.completion.as_ref().is_some_and(|c| c.manual);
         self.run(command);
+        if keep_completion {
+            self.refresh_completion(manual);
+        } else {
+            self.dismiss_completion();
+        }
         // 可编辑的 Markdown 预览：只移动了光标时，不停留在预览中不显示的块标记里。
         if let Some((head, revision)) = head
             && self.editor.active().is_some_and(|d| d.revision == revision)
@@ -424,6 +444,7 @@ impl App {
                 if let Some(field) = self.focused_field() {
                     field.remember();
                 }
+                self.save_search_history();
 
                 match self.focus {
                     Focus::GlobalReplace => self.replace_from_field(),

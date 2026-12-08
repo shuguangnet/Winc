@@ -176,6 +176,22 @@ impl App {
             }
             MouseScrollDelta::PixelDelta(p) => (p.x as f32 / scale, p.y as f32 / scale),
         };
+        // 鼠标位于代码补全浮窗上时，滚动切换候选列表，不滚动下方编辑区。
+        let origin = self.pointer.mouse;
+        if self
+            .hits
+            .completion_card
+            .is_some_and(|card| card.contains(origin.0, origin.1))
+        {
+            if dy.abs() > 0.1 {
+                let rows = if dy < 0.0 { 1 } else { -1 };
+                self.scroll_completion(rows);
+            }
+            return;
+        }
+        if self.overlays.completion.is_some() {
+            self.dismiss_completion();
+        }
         // 鼠标位于全屏查看的图上时，滚动用于平移或缩放图，不再传给被遮住的预览。
         if self.diagram_view_wheel(dx, dy) {
             self.pace_wheel_frame();

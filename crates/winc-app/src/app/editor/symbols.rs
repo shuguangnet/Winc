@@ -3,11 +3,28 @@
 //! 在快速打开的卡片中列出当前文件的函数、类型、标题等符号，输入内容可筛选。上下移动选中项时，
 //! 编辑区预览滚动到该符号；回车跳转到该符号，`Esc` 恢复打开前的滚动位置。
 
+use std::sync::{Arc, Mutex};
+
 use winc_editor::DocumentId;
 use winc_editor::symbols::{self, Symbol};
+use winc_editor::workspace_symbols::{
+    WorkspaceSymbol, filter_workspace_symbols, scan_workspace_root, scan_workspace_symbols,
+};
 use winc_i18n::t;
 
 use super::*;
+
+/// 工作区全局符号列表（`⌘T` 或 `#` 模式）。
+pub struct WorkspaceSymbolList {
+    /// 扫描的工作区根目录。
+    pub root: PathBuf,
+    /// 已提取的工作区符号。
+    pub items: Vec<WorkspaceSymbol>,
+    /// 是否正在后台扫描。
+    pub loading: bool,
+    /// 后台扫描结果的共享通道。
+    pending: Option<Arc<Mutex<Option<Vec<WorkspaceSymbol>>>>>,
+}
 
 /// 当前文档的符号列表，进入 `@` 模式时提取一次。
 pub struct SymbolList {
@@ -41,6 +58,7 @@ impl App {
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
         self.overlays.picker.terminal_history = None;
+        self.overlays.picker.custom = None;
         self.overlays.picker.open = true;
         self.overlays.picker.doc = self.editor.active().map(|d| d.id);
         self.overlays.picker.input.set_text("@");
@@ -172,5 +190,148 @@ impl App {
         if let Some(doc) = self.editor.document_mut(list.id) {
             (doc.scroll_line, doc.scroll_x) = list.scroll;
         }
+    }
+
+    /// 打开工作区全局符号面板（`⌘T`，或在快速打开中输入 `#`）。
+    pub(in crate::app) fn open_workspace_symbols(&mut self) {
+        if self.editor.root().is_none() {
+            self.flash(t!("workspace-open-folder-first"));
+            return;
+        }
+        self.finish_name_input();
+        self.overlays.picker.places = None;
+        self.overlays.picker.branch_rows = None;
+        self.overlays.picker.location_rows = None;
+        self.overlays.picker.folders = false;
+        self.overlays.picker.languages = false;
+        self.overlays.picker.vim_list = None;
+        self.overlays.picker.remote = None;
+        self.overlays.picker.terminal_history = None;
+        self.overlays.picker.custom = None;
+        self.overlays.picker.open = true;
+        self.overlays.picker.doc = self.editor.active().map(|d| d.id);
+        self.overlays.picker.input.set_text("#");
+        self.overlays.picker.input.set_caret(1, false);
+        self.focus = Focus::Picker;
+        self.picker_refresh();
+        self.relayout();
+        self.reset_blink();
+        self.request_redraw();
+    }
+
+    /// 是否正在列出工作区全局符号（输入框以 `#` 开头且不处于其他特殊列表模式）。
+    pub(crate) fn picker_lists_workspace_symbols(&self) -> bool {
+        self.overlays.picker.places.is_none()
+            && !self.picker_lists_branches()
+            && !self.picker_lists_locations()
+            && !self.overlays.picker.folders
+            && !self.overlays.picker.languages
+            && self.overlays.picker.vim_list.is_none()
+            && self.overlays.picker.remote.is_none()
+            && self.overlays.picker.terminal_history.is_none()
+            && self.overlays.picker.input.text().starts_with('#')
+    }
+
+    /// 刷新工作区全局符号列表；若尚未扫描当前工作区，则在后台启动扫描。
+    pub(in crate::app) fn workspace_symbols_refresh(&mut self) {
+        let Some(root) = self.editor.root().map(Path::to_path_buf) else {
+            self.overlays.picker.workspace_symbols = None;
+            self.overlays.picker.hits.clear();
+            return;
+        };
+
+        let needs_scan = self
+            .overlays
+            .picker
+            .workspace_symbols
+            .as_ref()
+            .is_none_or(|list| list.root != root);
+        if needs_scan {
+            let slot: Arc<Mutex<Option<Vec<WorkspaceSymbol>>>> = Arc::new(Mutex::new(None));
+            let files: Vec<PathBuf> = (0..self.overlays.picker.index.len())
+                .filter_map(|i| self.overlays.picker.index.absolute(i))
+                .collect();
+            self.overlays.picker.workspace_symbols = Some(WorkspaceSymbolList {
+                root: root.clone(),
+                items: Vec::new(),
+                loading: true,
+                pending: Some(Arc::clone(&slot)),
+            });
+            self.overlays.picker.hits.clear();
+            self.spawn_then(UserEvent::WorkspaceSymbols, move || {
+                let items = if files.is_empty() {
+                    scan_workspace_root(&root)
+                } else {
+                    scan_workspace_symbols(&root, &files)
+                };
+                if let Ok(mut guard) = slot.lock() {
+                    *guard = Some(items);
+                }
+            });
+        }
+
+        if let Some(list) = &self.overlays.picker.workspace_symbols
+            && !list.loading
+        {
+            let query = self.overlays.picker.input.text().trim_start_matches('#');
+            self.overlays.picker.hits =
+                filter_workspace_symbols(&list.items, query, winc_editor::PICKER_MAX_RESULTS);
+            if self.overlays.picker.selected >= self.overlays.picker.hits.len() {
+                self.overlays.picker.selected = 0;
+            }
+        }
+    }
+
+    /// 采用后台完成的工作区符号扫描结果。
+    pub(in crate::app) fn poll_workspace_symbols(&mut self) {
+        let taken = self
+            .overlays
+            .picker
+            .workspace_symbols
+            .as_mut()
+            .and_then(|list| {
+                let slot = list.pending.as_ref()?;
+                let items = slot.lock().ok()?.take()?;
+                list.items = items;
+                list.loading = false;
+                list.pending = None;
+                Some(())
+            });
+        if taken.is_some() && self.overlays.picker.open && self.picker_lists_workspace_symbols() {
+            let query = self.overlays.picker.input.text().trim_start_matches('#');
+            if let Some(list) = &self.overlays.picker.workspace_symbols {
+                self.overlays.picker.hits =
+                    filter_workspace_symbols(&list.items, query, winc_editor::PICKER_MAX_RESULTS);
+                self.overlays.picker.selected = 0;
+                self.overlays.picker.scroll = 0.0;
+            }
+            self.relayout();
+            self.request_redraw();
+        }
+    }
+
+    /// 跳转到选中的工作区符号并关闭面板。
+    pub(in crate::app) fn workspace_symbols_accept(&mut self) {
+        let picked = self
+            .overlays
+            .picker
+            .workspace_symbols
+            .as_ref()
+            .and_then(|list| {
+                let idx = *self
+                    .overlays
+                    .picker
+                    .hits
+                    .get(self.overlays.picker.selected)?;
+                list.items.get(idx).cloned()
+            });
+        let Some(sym) = picked else {
+            return;
+        };
+        self.close_picker();
+        let line = sym.line;
+        self.open_path_then(&sym.path, move |app| {
+            app.goto_line(&format!("{}", line + 1));
+        });
     }
 }

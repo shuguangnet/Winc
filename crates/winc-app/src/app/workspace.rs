@@ -10,11 +10,13 @@ use super::*;
 pub(super) mod background_save;
 pub(super) mod compare;
 pub(super) mod copying;
+pub(crate) mod custom_picker;
 pub(super) mod file_drop;
 pub(super) mod file_work;
 pub(super) mod files;
 pub(super) mod folders;
 pub(super) mod global;
+pub(crate) mod global_extra;
 pub(super) mod loading;
 pub(super) mod outline;
 pub(crate) mod panes;
@@ -104,4 +106,6 @@ pub(crate) struct Panels {
     pub global: GlobalSearch,
     /// 文件视图底部大纲的状态。
     pub outline: OutlineState,
+    /// 禅模式开启前保存的界面状态；未开启时为 `None`。
+    pub(crate) zen: Option<custom_picker::ZenSnapshot>,
 }

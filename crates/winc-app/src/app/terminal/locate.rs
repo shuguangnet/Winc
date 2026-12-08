@@ -92,8 +92,11 @@ pub(crate) fn locations(line: &Line, bare: bool) -> Vec<Location> {
         }
         i = end;
     }
-    // 扫出来的本来就按位置排好；Python 的按位置插进去，同一处（不带行号的路径）换成它。
-    for found in python(&text, &col_of) {
+    // 扫出来的本来就按位置排好；Python 与 Java/JVM 调用栈按位置插进去，同一处换成带包路径的。
+    for found in python(&text, &col_of)
+        .into_iter()
+        .chain(java_stacktrace(&text, &col_of))
+    {
         let at = out.partition_point(|l| l.start < found.start);
         match out.get_mut(at) {
             Some(same) if same.start == found.start => *same = found,
@@ -212,6 +215,18 @@ fn position(text: &[char], at: usize) -> Option<(usize, Option<usize>, usize)> {
     };
     match text.get(at)? {
         ':' => {
+            // Maven / javac 格式：`File.java:[line,col]` 或 `File.java:[line]`。
+            if text.get(at + 1) == Some(&'[') {
+                let (line, after) = number(at + 2)?;
+                return match text.get(after)? {
+                    ']' => Some((line, None, after + 1)),
+                    ',' => {
+                        let (col, stop) = number(after + 1)?;
+                        (text.get(stop) == Some(&']')).then_some((line, Some(col), stop + 1))
+                    }
+                    _ => None,
+                };
+            }
             let (line, after) = number(at + 1)?;
             if text.get(after) == Some(&':')
                 && let Some((col, stop)) = number(after + 1)
@@ -272,6 +287,59 @@ fn python(text: &[char], col_of: &impl Fn(usize) -> usize) -> Vec<Location> {
         }
     }
     out
+}
+
+/// Java / Kotlin / Scala / Groovy 调用栈：`at [module/]pkg.Class.method(File.java:128)`。
+///
+/// 结合包名拼出相对路径（如 `com/foo/OrderService.java`），使点击区域保留在 `(File.java:128)` 上
+/// 同时能跨多模块精确定位到对应源文件。
+fn java_stacktrace(text: &[char], col_of: &impl Fn(usize) -> usize) -> Vec<Location> {
+    let s: String = text.iter().collect();
+    let trimmed = s.trim_start();
+    let Some(rest) = trimmed.strip_prefix("at ") else {
+        return Vec::new();
+    };
+    let rest_offset = s.len() - rest.len();
+    let Some(open_rel) = rest.find('(') else {
+        return Vec::new();
+    };
+    let Some(close_rel) = rest[open_rel + 1..].find(')') else {
+        return Vec::new();
+    };
+    let qualified = rest[..open_rel].trim();
+    let inside = &rest[open_rel + 1..open_rel + 1 + close_rel];
+    let Some((file_name, line_str)) = inside.rsplit_once(':') else {
+        return Vec::new();
+    };
+    let Ok(line) = line_str.parse::<usize>() else {
+        return Vec::new();
+    };
+    if line == 0 || !file_name.contains('.') {
+        return Vec::new();
+    }
+    // 去掉 Java 9+ 的模块/类加载器前缀（如 `app//com.foo.Bar.m` 或 `java.base/java.lang.X.m`）。
+    let fqcn = qualified
+        .rsplit_once('/')
+        .map_or(qualified, |(_, tail)| tail);
+    let mut parts: Vec<&str> = fqcn.split('.').filter(|p| !p.is_empty()).collect();
+    // 末尾两段通常是 `ClassName`（或 `Outer$Inner`）与 `methodName`，前面是包名目录。
+    let path = if parts.len() >= 3 {
+        parts.truncate(parts.len() - 2);
+        format!("{}/{file_name}", parts.join("/"))
+    } else {
+        file_name.to_string()
+    };
+
+    let inside_start_byte = rest_offset + open_rel + 1;
+    let inside_end_byte = inside_start_byte + inside.len();
+    let char_idx = |byte: usize| s[..byte].chars().count();
+    vec![Location {
+        start: col_of(char_idx(inside_start_byte)),
+        end: col_of(char_idx(inside_end_byte)),
+        path,
+        line: Some(line),
+        col: None,
+    }]
 }
 
 #[cfg(test)]

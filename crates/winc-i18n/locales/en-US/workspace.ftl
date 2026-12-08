@@ -122,6 +122,8 @@ workspace-search-summary-searching = { $total ->
        *[other] { $files } files
     }, searching…
 workspace-search-no-results = No results found
+workspace-search-editor-title = Search: { $query }
+workspace-search-editor-title-empty = Search Results
 workspace-search-no-results-hint = Try different keywords, or adjust the match options and filters
 workspace-search-no-results-hint-ignored = Try other keywords or match options. Ignored files aren’t searched; turn them on next to Exclude.
 workspace-search-not-utf8 = Not UTF-8 encoded; can’t replace
@@ -442,6 +444,9 @@ workspace-compare-read-failed = Couldn’t read “{ $name }”: { $error }
 workspace-compare-too-large = “{ $name }” is too large to compare
 workspace-compare-binary = “{ $name }” is a binary file and can’t be compared
 workspace-compare-identical = “{ $left }” and “{ $right }” are identical
+workspace-compare-selected-base = Selected “{ $name }” for compare
+workspace-compare-clipboard-empty = Clipboard is empty
+workspace-compare-clipboard-label = Clipboard
 
 ## Opening and saving files
 

@@ -412,16 +412,28 @@ impl App {
                 if kind.is_none() {
                     menu.extend(self.folder_items(folder));
                 }
-                // Git 模块开着、文件在仓库里：最后加「显示文件历史」，有更改的文件再加暂存与回滚。
                 if let Some(path) = path.as_deref()
                     && kind == Some(EntryKind::File)
-                    && self.in_repo(path)
                 {
-                    menu.extend([
-                        MenuEntry::Separator,
-                        MenuEntry::Item(MenuCommand::FileHistory, true),
-                    ]);
-                    menu.extend(self.git_change_items(path));
+                    menu.push(MenuEntry::Separator);
+                    menu.push(MenuEntry::Item(MenuCommand::SelectForCompare, true));
+                    if self
+                        .panels
+                        .tree
+                        .compare_base
+                        .as_deref()
+                        .is_some_and(|base| base != path)
+                    {
+                        menu.push(MenuEntry::Item(MenuCommand::CompareWithSelected, true));
+                    }
+                    // Git 模块开着、文件在仓库里：最后加「显示文件历史」，有更改的文件再加暂存与回滚。
+                    if self.in_repo(path) {
+                        menu.extend([
+                            MenuEntry::Separator,
+                            MenuEntry::Item(MenuCommand::FileHistory, true),
+                        ]);
+                        menu.extend(self.git_change_items(path));
+                    }
                 }
                 menu
             }
@@ -438,6 +450,25 @@ impl App {
                     !doc.selection.is_empty(),
                     bookmarked,
                 );
+                // `.http` / `.rest` 文件：提供「发送 HTTP 请求」右键入口。
+                if crate::app::http_client::is_http_doc(doc) {
+                    menu.extend([
+                        MenuEntry::Separator,
+                        MenuEntry::Item(MenuCommand::RunHttpRequest, true),
+                    ]);
+                }
+                // `.sql` 文件：提供「执行 SQL 查询」右键入口。
+                if crate::app::sql_client::is_sql_doc(doc) {
+                    menu.extend([
+                        MenuEntry::Separator,
+                        MenuEntry::Item(MenuCommand::RunSqlQuery, true),
+                    ]);
+                }
+                // 与剪贴板内容对比
+                menu.extend([
+                    MenuEntry::Separator,
+                    MenuEntry::Item(MenuCommand::CompareWithClipboard, true),
+                ]);
                 // Java 源码文件：追加 Arthas (Erda) 热部署与反编译子菜单。
                 if crate::app::arthas::is_java_doc(doc) {
                     let has_method = self
@@ -448,12 +479,13 @@ impl App {
                         MenuEntry::Submenu(t!("menu-arthas").into(), arthas_menu(has_method)),
                     ]);
                 }
-                // Git 模块开着、文件在仓库里：最后是所选代码的历史和「逐行追溯」开关。
+                // Git 模块开着、文件在仓库里：最后是所选代码的历史、复制永久链接和「逐行追溯」开关。
                 if doc.path.as_deref().is_some_and(|p| self.in_repo(p)) {
                     let history = Action::GitSelectionHistory;
                     menu.extend([
                         MenuEntry::Separator,
                         MenuEntry::Item(MenuCommand::GitAction(history), true),
+                        MenuEntry::Item(MenuCommand::GitAction(Action::GitCopyPermalink), true),
                         MenuEntry::Item(MenuCommand::ToggleBlame, true),
                     ]);
                 }
@@ -571,6 +603,8 @@ impl App {
                     docs.iter().any(|d| !d.is_dirty()),
                 );
                 let doc = &docs[index];
+                menu.insert(0, MenuEntry::Separator);
+                menu.insert(0, MenuEntry::Item(MenuCommand::PinTab(!doc.pinned), true));
                 if doc.can_lock() && doc.shows_text() {
                     let command = MenuCommand::ReadOnly(!doc.is_locked());
                     menu.extend([MenuEntry::Separator, MenuEntry::Item(command, true)]);

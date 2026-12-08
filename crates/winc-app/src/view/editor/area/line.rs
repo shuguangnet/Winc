@@ -35,6 +35,7 @@ impl Screen<'_> {
             guide_indent,
             folded_hits,
             long_hits,
+            http_send_hits: _,
             ime_cursor,
         } = scratch;
         let (text_rect, lh) = (self.text_rect, self.lh);

@@ -94,6 +94,12 @@ pub struct Hits {
     /// 当前帧「快捷键」页中绘制出的按钮、链接和键帽上的 ×；位置随文字宽度而定，悬停和点击用
     /// 这里的。
     pub(crate) keys_parts: Vec<(Rect, crate::layout::SettingsPart)>,
+    /// 本帧代码补全浮窗的卡片范围。
+    pub(crate) completion_card: Option<Rect>,
+    /// 本帧代码补全浮窗中各候选行的范围及其下标。
+    pub(crate) completion_rows: Vec<(Rect, usize)>,
+    /// `.http` 请求行末尾的内联 `▶ Send` 按钮区域及对应行号。
+    pub(crate) http_send: Vec<(Rect, usize)>,
 }
 
 impl Hits {
@@ -138,6 +144,9 @@ impl Hits {
             pdf_tools,
             install_links,
             keys_parts,
+            completion_card,
+            completion_rows,
+            http_send,
         } = self;
         start.clear();
         placeholder.clear();
@@ -175,5 +184,8 @@ impl Hits {
         pdf_tools.clear();
         install_links.clear();
         keys_parts.clear();
+        *completion_card = None;
+        completion_rows.clear();
+        http_send.clear();
     }
 }

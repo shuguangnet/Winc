@@ -47,7 +47,7 @@ impl App {
         let theme_choice = config.theme.unwrap_or(ThemeChoice::Auto);
         let vim = (config.vim_enabled == Some(true)).then(Box::default);
 
-        Self {
+        let mut app = Self {
             editor,
             terminal: terminal::TerminalPanel::default(),
             run: terminal::run::RunConfigs::default(),
@@ -106,6 +106,7 @@ impl App {
                 ruler_cache: None,
                 highlight_pending: false,
                 brace_cache: None,
+                user_snippets: None,
             },
             preview: crate::app::preview::PreviewState {
                 picture_cache: None,
@@ -143,6 +144,7 @@ impl App {
                 name_input: None,
                 global: GlobalSearch::default(),
                 outline: OutlineState::default(),
+                zen: None,
             },
             scroll: crate::app::scroll::ScrollState {
                 bars: Scrollbars::default(),
@@ -160,6 +162,7 @@ impl App {
                 form_dialog: None,
                 alert: None,
                 picker: Default::default(),
+                completion: None,
                 context_menu: None,
                 menu_button: None,
                 tooltip: Default::default(),
@@ -167,7 +170,7 @@ impl App {
             text_content_w: 0.0,
             preview_tab: None,
             clipboard: Default::default(),
-            diagnostics_running: false,
+            diagnostics: Default::default(),
             vim,
             bars: crate::app::editor::InputBars {
                 search: Search::default(),
@@ -206,6 +209,10 @@ impl App {
             },
             remote: Default::default(),
             arthas: Default::default(),
+            http: Default::default(),
+            sql: Default::default(),
+            lsp: Default::default(),
+            scripts: Default::default(),
             trash: crate::system::move_to_trash,
             closing: Default::default(),
             ask_on_quit: Arc::new(AtomicBool::new(false)),
@@ -237,7 +244,9 @@ impl App {
                 #[cfg(all(unix, not(target_os = "macos")))]
                 activation: None,
             },
-        }
+        };
+        app.load_search_history();
+        app
     }
 
     /// 注册 macOS 的系统回调：菜单栏的「设置…」「更新日志」、右键菜单和目录菜单的选中项、`⌘Q`

@@ -50,6 +50,8 @@ pub enum StatusKey {
     Language,
     /// 新版本提示。
     Update,
+    /// 工作区诊断错误与警告计数。
+    Problems,
 }
 
 /// 一项在本帧应显示的内容；`K` 是项的标识，状态栏用 [`StatusKey`]。

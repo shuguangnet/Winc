@@ -119,6 +119,11 @@ impl Json {
         out
     }
 
+    /// 返回 2 空格缩进的格式化 JSON 文本。
+    pub fn pretty(&self) -> String {
+        self.write(0)
+    }
+
     /// 同 [`Json::compact`]，写到 `out` 末尾。
     fn compact_into(&self, out: &mut String) {
         match self {

@@ -104,6 +104,8 @@ workspace-search-searching = 正在搜索…
 workspace-search-summary = { $files } 个文件中有 { $total }{ $more } 个结果
 workspace-search-summary-searching = { $files } 个文件中有 { $total }{ $more } 个结果，正在搜索…
 workspace-search-no-results = 未找到结果
+workspace-search-editor-title = 搜索结果：{ $query }
+workspace-search-editor-title-empty = 搜索结果
 workspace-search-no-results-hint = 请尝试其他关键词，或调整匹配选项和过滤条件
 workspace-search-no-results-hint-ignored = 请尝试其他关键词或调整匹配选项；被忽略的文件不在搜索范围内，可在「排除」中开启
 workspace-search-not-utf8 = 非 UTF-8 编码，无法替换
@@ -367,6 +369,9 @@ workspace-compare-read-failed = 无法读取「{ $name }」：{ $error }
 workspace-compare-too-large = 「{ $name }」过大，不显示差异
 workspace-compare-binary = 「{ $name }」是二进制文件，不显示差异
 workspace-compare-identical = 「{ $left }」与「{ $right }」相同
+workspace-compare-selected-base = 已选择「{ $name }」作为比较基准
+workspace-compare-clipboard-empty = 剪贴板为空，无法比较
+workspace-compare-clipboard-label = 剪贴板
 
 ## 打开和保存文件
 

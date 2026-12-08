@@ -13,3 +13,4 @@ pub mod definition;
 pub mod keypath;
 pub mod symbols;
 pub mod usages;
+pub mod workspace_symbols;

@@ -54,6 +54,8 @@ pub enum PlacesKind {
     FolderDiff,
     /// 「检查问题」解析出的诊断：选中一项跳到所在位置。
     Diagnostics,
+    /// 工作区或当前文件中的 `TODO` / `FIXME` / `BUG` / `HACK` 任务列表。
+    Todos,
 }
 
 impl PlacesKind {
@@ -66,6 +68,7 @@ impl PlacesKind {
             PlacesKind::LocalHistory => t!("editor-places-history-count", count = n),
             PlacesKind::FolderDiff => t!("editor-places-folderdiff-count", count = n),
             PlacesKind::Diagnostics => t!("editor-places-diagnostics-count", count = n),
+            PlacesKind::Todos => t!("editor-places-todos-count", count = n),
         }
     }
 }
@@ -194,6 +197,9 @@ impl App {
     /// [`Self::show_local_usages`]），其余在项目中找（见 [`Self::show_usages`]）。光标处是重新
     /// 赋值（之前已有同名的定义）时不算在定义上，照常跳到之前的定义。
     pub(in crate::app) fn go_to_definition(&mut self) {
+        if self.lsp_try_definition() {
+            return;
+        }
         let Some(name) = self.name_at_caret() else {
             return;
         };

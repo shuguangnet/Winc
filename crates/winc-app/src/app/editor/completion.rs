@@ -147,6 +147,7 @@ impl App {
         };
         state.clamp_scroll();
         self.overlays.completion = Some(state);
+        self.lsp_request_completion();
         self.request_redraw();
     }
 

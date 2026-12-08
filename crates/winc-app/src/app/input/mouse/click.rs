@@ -334,6 +334,10 @@ impl App {
                 self.focus = Focus::Editor;
                 self.show_whole_line(line);
             }
+            Target::HttpSend(line) => {
+                self.focus = Focus::Editor;
+                self.run_http_request_at_line(line);
+            }
             Target::Blame(line) => self.click_blame(line),
             Target::ChangeMark(_) => {
                 self.click_change_mark(x, y);

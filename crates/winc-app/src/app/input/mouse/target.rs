@@ -256,6 +256,7 @@ impl App {
             Target::Sticky(row) => Hover::Sticky(row.depth),
             Target::Folded(line) => Hover::Folded(line),
             Target::LongLine(line) => Hover::LongLine(line),
+            Target::HttpSend(line) => Hover::HttpSend(line),
             Target::Blame(line) => Hover::Blame(line),
             Target::ChangeMark(hunk) => Hover::ChangeMark(hunk),
             Target::Gutter => Hover::Gutter,
@@ -503,6 +504,9 @@ impl App {
         }
         if let Some(line) = hit(&self.hits.long_lines, x, y) {
             return Target::LongLine(line);
+        }
+        if let Some(line) = hit(&self.hits.http_send, x, y) {
+            return Target::HttpSend(line);
         }
         if let Some(line) = self.blame_at(x, y) {
             return Target::Blame(line);
@@ -895,7 +899,11 @@ impl App {
             && self.active_shows_text()
             && !matches!(
                 self.pointer.hover,
-                Hover::TreeRow(_) | Hover::Sticky(_) | Hover::Folded(_) | Hover::LongLine(_)
+                Hover::TreeRow(_)
+                    | Hover::Sticky(_)
+                    | Hover::Folded(_)
+                    | Hover::LongLine(_)
+                    | Hover::HttpSend(_)
             )
             && self.layout.text.contains(x, y)
             && !self.layout.search.contains(x, y)
@@ -985,6 +993,7 @@ impl App {
                     | crate::app::git::log::LogTarget::CopyCommitText
                     | crate::app::git::log::LogTarget::DetailsFilterAuthor
             ) | Hover::Completion(_)
+                | Hover::HttpSend(_)
                 | Hover::TerminalBlock(_)
                 | Hover::Diff(crate::app::DiffTarget::Sticky(..))
                 | Hover::MarkdownLink(_)
@@ -1112,6 +1121,8 @@ pub(super) enum Target {
     Folded(usize),
     /// 超长行截断说明中的「显示整行」，参数为行号（从 0 起）。
     LongLine(usize),
+    /// `.http` 请求行末尾的内联 `▶ Send` 按钮，参数为行号（从 0 起）。
+    HttpSend(usize),
     /// 逐行追溯的标注，参数为行号（从 0 起）。
     Blame(usize),
     /// 行号栏上标出的改动，参数为改动块的序号。

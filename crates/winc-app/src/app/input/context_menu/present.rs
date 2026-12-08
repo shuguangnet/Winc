@@ -457,6 +457,13 @@ impl App {
                         MenuEntry::Item(MenuCommand::RunHttpRequest, true),
                     ]);
                 }
+                // `.sql` 文件：提供「执行 SQL 查询」右键入口。
+                if crate::app::sql_client::is_sql_doc(doc) {
+                    menu.extend([
+                        MenuEntry::Separator,
+                        MenuEntry::Item(MenuCommand::RunSqlQuery, true),
+                    ]);
+                }
                 // 与剪贴板内容对比
                 menu.extend([
                     MenuEntry::Separator,

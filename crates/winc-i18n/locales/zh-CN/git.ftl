@@ -722,3 +722,5 @@ git-conflict-detected-notice = 发生合并冲突（{ $count } 个文件），�
 git-permalink-copied = 已复制 Git 永久链接
 git-permalink-not-in-repo = 当前文件不在 Git 仓库中
 git-permalink-no-remote = 仓库未配置 origin 远程地址
+git-inline-blame-on = 已开启行内 Git Blame 提示
+git-inline-blame-off = 已关闭行内 Git Blame 提示

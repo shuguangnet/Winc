@@ -58,6 +58,7 @@ impl App {
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
         self.overlays.picker.terminal_history = None;
+        self.overlays.picker.custom = None;
         self.overlays.picker.open = true;
         self.overlays.picker.doc = self.editor.active().map(|d| d.id);
         self.overlays.picker.input.set_text("@");
@@ -206,6 +207,7 @@ impl App {
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
         self.overlays.picker.terminal_history = None;
+        self.overlays.picker.custom = None;
         self.overlays.picker.open = true;
         self.overlays.picker.doc = self.editor.active().map(|d| d.id);
         self.overlays.picker.input.set_text("#");

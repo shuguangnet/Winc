@@ -106,6 +106,14 @@ editor-places-diagnostics-count = { $count ->
         [one] { $count } problem
        *[other] { $count } problems
     }
+editor-places-todos = Tasks (TODO / FIXME)
+editor-places-todos-count = { $count ->
+        [one] { $count } task
+       *[other] { $count } tasks
+    }
+editor-todos-empty = No TODO / FIXME comments found
+editor-log-tail-on = Log Tail enabled (auto-follow bottom & highlight ERROR/WARN)
+editor-log-tail-off = Log Tail disabled
 editor-check-running = Checking, hang on…
 editor-check-clean = No problems found
 editor-check-invalid-command = No check command is configured
@@ -127,6 +135,50 @@ http-running = An HTTP request is already running…
 http-no-request = No HTTP request found at cursor (e.g. GET https://...)
 http-sending = Sending { $method } { $url }…
 http-run-failed = HTTP request failed: { $error }
+editor-copied-markdown = Copied as Markdown code block
+editor-copied-ai-context = Copied AI context
+editor-sent-ai-context = Sent code and diagnostics context to terminal
+clipboard-history-empty = Clipboard history is empty
+clipboard-history-placeholder = Filter clipboard history and press Enter to paste…
+zen-mode-on = Entered Zen Mode (press ⌘K Z to exit)
+zen-mode-off = Exited Zen Mode
+http-env-switched = Switched HTTP environment to “{ $env }”
+http-copied-curl = Copied request as cURL command
+http-imported-curl = Imported cURL as HTTP request
+http-invalid-curl = No valid cURL command found
+http-env-none = No http-client.env.json environments found
+http-env-placeholder = Select HTTP environment (from http-client.env.json)
+http-env-vars-count = { $count } variables
+devtools-invalid-jwt = No valid JWT token found (expected header.payload.signature)
+devtools-invalid-yaml = Content is not valid YAML
+devtools-invalid-properties = No valid Properties key-value pairs found
+devtools-copied-value = Copied to clipboard: { $value }
+devtools-hash-copied = Copied { $algo }: { $hash }
+sql-running = A SQL query is already running…
+sql-no-query = No executable SQL statement found at cursor
+sql-no-dsn = No SQL connection found (add -- @dsn sqlite://... or configure .winc/sql.json)
+sql-invalid-dsn = Invalid SQL DSN: { $dsn }
+sql-executing = Running SQL query…
+sql-run-failed = SQL query failed: { $error }
+sql-done = SQL query finished: { $rows } rows ({ $ms } ms)
+lsp-unsupported = No built-in LSP server configured for this language
+lsp-not-installed = Language server “{ $server }” not found in PATH
+lsp-started = Started language server “{ $server }”
+lsp-restarted-idle = Stopped running LSP servers
+lsp-ready = LSP server “{ $server }” is ready
+lsp-hover-empty = No hover documentation at cursor
+lsp-definition-empty = LSP found no definition at cursor
+lsp-code-action-empty = No code actions available here
+lsp-code-action-placeholder = Select LSP Quick Fix (Code Action)
+lsp-code-action-applied = Applied code action: { $title }
+script-none-found = No user scripts found (run “Scripts: Open Scripts Folder & Guide” to set up)
+script-picker-placeholder = Select a user script plugin to run
+script-reloaded = Reloaded user scripts: { $count } found
+script-folder-opened = Opened scripts folder: { $path }
+script-running = A user script is already running…
+script-starting = Running script “{ $name }”…
+script-done = Script “{ $name }” finished
+script-run-failed = Script “{ $name }” failed: { $error }
 
 ## Diff view.
 

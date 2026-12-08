@@ -154,6 +154,7 @@ pub enum MenuCommand {
     CompareWithClipboard,
     /// 发送当前 `.http` 文件光标处的 HTTP 请求。
     RunHttpRequest,
+    RunSqlQuery,
     CompareFolders,
     Close,
     CloseOthers,
@@ -627,6 +628,7 @@ impl MenuCommand {
             MenuCommand::CompareWithSelected => t!("menu-compare-with-selected"),
             MenuCommand::CompareWithClipboard => t!("cmd-compare-with-clipboard"),
             MenuCommand::RunHttpRequest => t!("cmd-run-http-request"),
+            MenuCommand::RunSqlQuery => t!("cmd-run-sql-query"),
             MenuCommand::CompareFolders => t!("menu-compare-folders"),
             MenuCommand::CommitCheck(true) => t!("menu-commit-check"),
             MenuCommand::CommitCheck(false) => t!("menu-commit-uncheck"),

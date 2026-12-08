@@ -144,3 +144,48 @@ fn git_copy_permalink_copies_line_range_url_and_http_doc_detected() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn clipboard_history_and_zen_mode_round_trip() {
+    let dir = search_folder("clip-history-zen");
+    let file = dir.join("note.txt");
+    std::fs::write(&file, "start\n").unwrap();
+
+    let mut app = app_with(&dir, false);
+    app.open_path(&file);
+    paint(&mut app);
+
+    // 写入两条剪贴板历史并打开选择器筛选第一条粘贴
+    app.clipboard.set_text("alpha_token".into(), false);
+    app.clipboard.set_text("beta_token".into(), false);
+    assert!(app.run_action(Action::ClipboardHistory));
+    assert!(app.overlays.picker.open && app.overlays.picker.custom.is_some());
+    paint(&mut app);
+    app.overlays.picker.input.set_text("alpha");
+    app.picker_refresh();
+    assert_eq!(app.overlays.picker.hits.len(), 1);
+    app.picker_accept();
+    let content = app
+        .editor
+        .active()
+        .unwrap()
+        .text()
+        .rope()
+        .unwrap()
+        .to_string();
+    assert!(content.contains("alpha_token"), "内容: {content}");
+
+    // 禅模式隐藏侧栏与状态栏，再切一次精确恢复
+    let prev_sidebar = app.panels.sidebar.visible;
+    let prev_status = app.config.status_bar;
+    assert!(app.run_action(Action::ToggleZenMode));
+    assert!(!app.panels.sidebar.visible);
+    assert_eq!(app.config.status_bar, Some(false));
+    paint(&mut app);
+
+    assert!(app.run_action(Action::ToggleZenMode));
+    assert_eq!(app.panels.sidebar.visible, prev_sidebar);
+    assert_eq!(app.config.status_bar, prev_status);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

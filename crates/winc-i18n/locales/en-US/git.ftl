@@ -892,3 +892,5 @@ git-conflict-detected-notice = { $count ->
 git-permalink-copied = Copied Git permalink
 git-permalink-not-in-repo = Current file is not in a Git repository
 git-permalink-no-remote = No origin remote URL configured for this repository
+git-inline-blame-on = Inline Git Blame enabled
+git-inline-blame-off = Inline Git Blame disabled

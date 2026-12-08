@@ -1,0 +1,662 @@
+//! LSP（Language Server Protocol）JSON-RPC 2.0 帧编解码、URI 转换以及请求/响应报文解析。
+//!
+//! 全部基于 `std` 与 `winc_config::Json` 实现，零外部依赖。
+
+use std::collections::BTreeMap;
+use std::io::{self, BufRead};
+use std::path::{Path, PathBuf};
+
+use winc_config::Json;
+
+use crate::app::editor::diagnostics::{Diagnostic, DiagnosticLevel};
+
+/// LSP 返回的单条文本编辑。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LspTextEdit {
+    pub path: PathBuf,
+    pub start_line: usize,
+    pub start_col: usize,
+    pub end_line: usize,
+    pub end_col: usize,
+    pub new_text: String,
+}
+
+/// LSP 返回的一条 Code Action（快速修复 / 重构建议）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LspCodeAction {
+    pub title: String,
+    pub kind: String,
+    pub edits: Vec<LspTextEdit>,
+}
+
+/// LSP 返回的一条补全候选。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LspCompletion {
+    pub label: String,
+    pub insert_text: String,
+    pub detail: String,
+    pub kind: Option<u64>,
+}
+
+/// 按 LSP 协议编码为 `Content-Length: N\r\n\r\n<json>` 字节帧。
+pub(crate) fn encode_message(msg: &Json) -> Vec<u8> {
+    let body = msg.compact();
+    let header = format!("Content-Length: {}\r\n\r\n", body.len());
+    let mut out = Vec::with_capacity(header.len() + body.len());
+    out.extend_from_slice(header.as_bytes());
+    out.extend_from_slice(body.as_bytes());
+    out
+}
+
+/// 从带缓冲的流中读取下一帧 JSON-RPC 消息；遇到 EOF 返回 `Ok(None)`。
+pub(crate) fn read_message<R: BufRead>(reader: &mut R) -> io::Result<Option<Json>> {
+    let mut content_length: Option<usize> = None;
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let n = reader.read_line(&mut line)?;
+        if n == 0 {
+            return Ok(None);
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            if content_length.is_some() {
+                break;
+            }
+            continue;
+        }
+        if let Some((k, v)) = trimmed.split_once(':')
+            && k.trim().eq_ignore_ascii_case("content-length")
+            && let Ok(len) = v.trim().parse::<usize>()
+        {
+            content_length = Some(len);
+        }
+    }
+    let len = content_length.unwrap_or(0);
+    if len == 0 || len > 32 * 1024 * 1024 {
+        return Ok(None);
+    }
+    let mut buf = vec![0u8; len];
+    reader.read_exact(&mut buf)?;
+    let text = String::from_utf8_lossy(&buf);
+    Ok(Json::parse(&text))
+}
+
+/// 将本机文件路径转换为 `file://` URI（对空格与非 ASCII 字符做百分号编码）。
+pub(crate) fn path_to_uri(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    let mut out = String::from("file://");
+    if !raw.starts_with('/') {
+        out.push('/');
+    }
+    for byte in raw.as_bytes() {
+        let keep =
+            byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'_' | b'.' | b'~' | b':');
+        if keep {
+            out.push(*byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// 将 `file://` URI 解码回本机路径。
+pub(crate) fn uri_to_path(uri: &str) -> Option<PathBuf> {
+    let rest = uri
+        .strip_prefix("file://localhost")
+        .or_else(|| uri.strip_prefix("file://"))?;
+    let mut bytes = Vec::with_capacity(rest.len());
+    let raw = rest.as_bytes();
+    let mut i = 0;
+    while i < raw.len() {
+        if raw[i] == b'%'
+            && i + 2 < raw.len()
+            && let (Some(h), Some(l)) = (
+                (raw[i + 1] as char).to_digit(16),
+                (raw[i + 2] as char).to_digit(16),
+            )
+        {
+            bytes.push(((h << 4) | l) as u8);
+            i += 3;
+            continue;
+        }
+        bytes.push(raw[i]);
+        i += 1;
+    }
+    let decoded = String::from_utf8(bytes).ok()?;
+    Some(PathBuf::from(decoded))
+}
+
+pub(crate) fn json_f64(j: &Json) -> Option<f64> {
+    match j {
+        Json::Number(n) => Some(*n),
+        _ => None,
+    }
+}
+
+pub(crate) fn json_obj(entries: Vec<(&str, Json)>) -> Json {
+    let mut map = BTreeMap::new();
+    for (k, v) in entries {
+        map.insert(k.to_owned(), v);
+    }
+    Json::Object(map)
+}
+
+pub(crate) fn build_request(id: u64, method: &str, params: Json) -> Json {
+    json_obj(vec![
+        ("jsonrpc", Json::String("2.0".to_owned())),
+        ("id", Json::Number(id as f64)),
+        ("method", Json::String(method.to_owned())),
+        ("params", params),
+    ])
+}
+
+pub(crate) fn build_notification(method: &str, params: Json) -> Json {
+    json_obj(vec![
+        ("jsonrpc", Json::String("2.0".to_owned())),
+        ("method", Json::String(method.to_owned())),
+        ("params", params),
+    ])
+}
+
+pub(crate) fn build_initialize(id: u64, root: Option<&Path>) -> Json {
+    let root_uri = root
+        .map(|p| Json::String(path_to_uri(p)))
+        .unwrap_or(Json::Null);
+    let capabilities = json_obj(vec![(
+        "textDocument",
+        json_obj(vec![
+            ("publishDiagnostics", json_obj(vec![])),
+            (
+                "hover",
+                json_obj(vec![(
+                    "contentFormat",
+                    Json::Array(vec![
+                        Json::String("markdown".to_owned()),
+                        Json::String("plaintext".to_owned()),
+                    ]),
+                )]),
+            ),
+            ("definition", json_obj(vec![])),
+            ("completion", json_obj(vec![])),
+            ("codeAction", json_obj(vec![])),
+        ]),
+    )]);
+    let params = json_obj(vec![
+        ("processId", Json::Number(std::process::id() as f64)),
+        ("rootUri", root_uri),
+        ("capabilities", capabilities),
+        (
+            "clientInfo",
+            json_obj(vec![
+                ("name", Json::String("Winc".to_owned())),
+                (
+                    "version",
+                    Json::String(env!("CARGO_PKG_VERSION").to_owned()),
+                ),
+            ]),
+        ),
+    ]);
+    build_request(id, "initialize", params)
+}
+
+pub(crate) fn build_did_open(path: &Path, lang_id: &str, version: i32, text: &str) -> Json {
+    build_notification(
+        "textDocument/didOpen",
+        json_obj(vec![(
+            "textDocument",
+            json_obj(vec![
+                ("uri", Json::String(path_to_uri(path))),
+                ("languageId", Json::String(lang_id.to_owned())),
+                ("version", Json::Number(f64::from(version))),
+                ("text", Json::String(text.to_owned())),
+            ]),
+        )]),
+    )
+}
+
+pub(crate) fn build_did_change(path: &Path, version: i32, text: &str) -> Json {
+    build_notification(
+        "textDocument/didChange",
+        json_obj(vec![
+            (
+                "textDocument",
+                json_obj(vec![
+                    ("uri", Json::String(path_to_uri(path))),
+                    ("version", Json::Number(f64::from(version))),
+                ]),
+            ),
+            (
+                "contentChanges",
+                Json::Array(vec![json_obj(vec![(
+                    "text",
+                    Json::String(text.to_owned()),
+                )])]),
+            ),
+        ]),
+    )
+}
+
+pub(crate) fn build_did_save(path: &Path, text: Option<&str>) -> Json {
+    let mut entries = vec![(
+        "textDocument",
+        json_obj(vec![("uri", Json::String(path_to_uri(path)))]),
+    )];
+    if let Some(t) = text {
+        entries.push(("text", Json::String(t.to_owned())));
+    }
+    build_notification("textDocument/didSave", json_obj(entries))
+}
+
+pub(crate) fn build_text_doc_pos(path: &Path, line: usize, col: usize) -> Json {
+    json_obj(vec![
+        (
+            "textDocument",
+            json_obj(vec![("uri", Json::String(path_to_uri(path)))]),
+        ),
+        (
+            "position",
+            json_obj(vec![
+                ("line", Json::Number(line as f64)),
+                ("character", Json::Number(col as f64)),
+            ]),
+        ),
+    ])
+}
+
+pub(crate) fn build_code_action_params(
+    path: &Path,
+    start_line: usize,
+    start_col: usize,
+    end_line: usize,
+    end_col: usize,
+) -> Json {
+    json_obj(vec![
+        (
+            "textDocument",
+            json_obj(vec![("uri", Json::String(path_to_uri(path)))]),
+        ),
+        (
+            "range",
+            json_obj(vec![
+                (
+                    "start",
+                    json_obj(vec![
+                        ("line", Json::Number(start_line as f64)),
+                        ("character", Json::Number(start_col as f64)),
+                    ]),
+                ),
+                (
+                    "end",
+                    json_obj(vec![
+                        ("line", Json::Number(end_line as f64)),
+                        ("character", Json::Number(end_col as f64)),
+                    ]),
+                ),
+            ]),
+        ),
+        (
+            "context",
+            json_obj(vec![("diagnostics", Json::Array(vec![]))]),
+        ),
+    ])
+}
+
+/// 解析 `textDocument/publishDiagnostics` 通知参数。
+pub(crate) fn parse_publish_diagnostics(params: &Json) -> Option<(PathBuf, Vec<Diagnostic>)> {
+    let obj = params.as_object()?;
+    let uri = obj.get("uri")?.as_str()?;
+    let path = uri_to_path(uri)?;
+    let arr = obj.get("diagnostics")?.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let Some(d) = item.as_object() else {
+            continue;
+        };
+        let Some(message) = d.get("message").and_then(Json::as_str) else {
+            continue;
+        };
+        let Some(range) = d.get("range").and_then(Json::as_object) else {
+            continue;
+        };
+        let Some(start) = range.get("start").and_then(Json::as_object) else {
+            continue;
+        };
+        let line = start
+            .get("line")
+            .and_then(json_f64)
+            .map_or(0, |v| v.max(0.0) as usize);
+        let col = start
+            .get("character")
+            .and_then(json_f64)
+            .map_or(0, |v| v.max(0.0) as usize);
+        let end_col = range.get("end").and_then(Json::as_object).and_then(|e| {
+            let end_line = e
+                .get("line")
+                .and_then(json_f64)
+                .map_or(line, |v| v.max(0.0) as usize);
+            (end_line == line)
+                .then(|| {
+                    e.get("character")
+                        .and_then(json_f64)
+                        .map(|v| v.max(0.0) as usize)
+                })
+                .flatten()
+        });
+        let severity = d.get("severity").and_then(json_f64).map(|v| v as u32);
+        let level = match severity {
+            Some(1) => DiagnosticLevel::Error,
+            Some(2) => DiagnosticLevel::Warning,
+            _ => DiagnosticLevel::Info,
+        };
+        out.push(Diagnostic {
+            path: path.clone(),
+            line,
+            col,
+            end_col,
+            level,
+            message: message.to_owned(),
+        });
+    }
+    Some((path, out))
+}
+
+/// 解析 `textDocument/hover` 响应的 `result` 字段为纯可读文本。
+pub(crate) fn parse_hover_text(result: &Json) -> Option<String> {
+    let contents = result.as_object()?.get("contents")?;
+    extract_hover_contents(contents)
+}
+
+fn extract_hover_contents(val: &Json) -> Option<String> {
+    match val {
+        Json::String(s) => (!s.trim().is_empty()).then(|| s.trim().to_owned()),
+        Json::Object(obj) => obj
+            .get("value")
+            .and_then(Json::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
+        Json::Array(arr) => {
+            let parts: Vec<String> = arr.iter().filter_map(extract_hover_contents).collect();
+            (!parts.is_empty()).then(|| parts.join("\n\n"))
+        }
+        _ => None,
+    }
+}
+
+/// 解析 `textDocument/definition` 响应为 `(PathBuf, line, col)` 列表。
+pub(crate) fn parse_definition_locations(result: &Json) -> Vec<(PathBuf, usize, usize)> {
+    let mut out = Vec::new();
+    match result {
+        Json::Object(_) => {
+            if let Some(loc) = parse_single_location(result) {
+                out.push(loc);
+            }
+        }
+        Json::Array(arr) => {
+            for item in arr {
+                if let Some(loc) = parse_single_location(item) {
+                    out.push(loc);
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+fn parse_single_location(val: &Json) -> Option<(PathBuf, usize, usize)> {
+    let obj = val.as_object()?;
+    let uri = obj
+        .get("uri")
+        .or_else(|| obj.get("targetUri"))
+        .and_then(Json::as_str)?;
+    let path = uri_to_path(uri)?;
+    let range = obj
+        .get("range")
+        .or_else(|| obj.get("targetSelectionRange"))
+        .or_else(|| obj.get("targetRange"))
+        .and_then(Json::as_object)?;
+    let start = range.get("start").and_then(Json::as_object)?;
+    let line = start
+        .get("line")
+        .and_then(json_f64)
+        .map_or(0, |v| v.max(0.0) as usize);
+    let col = start
+        .get("character")
+        .and_then(json_f64)
+        .map_or(0, |v| v.max(0.0) as usize);
+    Some((path, line, col))
+}
+
+/// 解析 `textDocument/completion` 响应（兼容数组与 `CompletionList`）。
+pub(crate) fn parse_completion_items(result: &Json) -> Vec<LspCompletion> {
+    let arr = match result {
+        Json::Array(a) => a,
+        Json::Object(o) => match o.get("items").and_then(Json::as_array) {
+            Some(a) => a,
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    };
+    let mut out = Vec::new();
+    for item in arr.iter().take(60) {
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let Some(label) = obj.get("label").and_then(Json::as_str) else {
+            continue;
+        };
+        let insert_text = obj
+            .get("insertText")
+            .and_then(Json::as_str)
+            .unwrap_or(label)
+            .to_owned();
+        let detail = obj
+            .get("detail")
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_owned();
+        let kind = obj.get("kind").and_then(json_f64).map(|v| v as u64);
+        out.push(LspCompletion {
+            label: label.to_owned(),
+            insert_text,
+            detail,
+            kind,
+        });
+    }
+    out
+}
+
+/// 解析 `textDocument/codeAction` 响应并提取其中的 `WorkspaceEdit` 编辑操作。
+pub(crate) fn parse_code_actions(result: &Json) -> Vec<LspCodeAction> {
+    let Some(arr) = result.as_array() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let Some(title) = obj.get("title").and_then(Json::as_str) else {
+            continue;
+        };
+        let kind = obj
+            .get("kind")
+            .and_then(Json::as_str)
+            .unwrap_or("quickfix")
+            .to_owned();
+        let mut edits = Vec::new();
+        if let Some(edit_obj) = obj.get("edit").and_then(Json::as_object) {
+            if let Some(changes) = edit_obj.get("changes").and_then(Json::as_object) {
+                for (uri, list) in changes {
+                    let Some(path) = uri_to_path(uri) else {
+                        continue;
+                    };
+                    if let Some(arr) = list.as_array() {
+                        collect_text_edits(&path, arr, &mut edits);
+                    }
+                }
+            }
+            if let Some(doc_changes) = edit_obj.get("documentChanges").and_then(Json::as_array) {
+                for change in doc_changes {
+                    let Some(cobj) = change.as_object() else {
+                        continue;
+                    };
+                    let Some(uri) = cobj
+                        .get("textDocument")
+                        .and_then(Json::as_object)
+                        .and_then(|td| td.get("uri"))
+                        .and_then(Json::as_str)
+                    else {
+                        continue;
+                    };
+                    let Some(path) = uri_to_path(uri) else {
+                        continue;
+                    };
+                    if let Some(arr) = cobj.get("edits").and_then(Json::as_array) {
+                        collect_text_edits(&path, arr, &mut edits);
+                    }
+                }
+            }
+        }
+        if !edits.is_empty() {
+            out.push(LspCodeAction {
+                title: title.to_owned(),
+                kind,
+                edits,
+            });
+        }
+    }
+    out
+}
+
+fn collect_text_edits(path: &Path, arr: &[Json], out: &mut Vec<LspTextEdit>) {
+    for edit in arr {
+        let Some(obj) = edit.as_object() else {
+            continue;
+        };
+        let Some(new_text) = obj.get("newText").and_then(Json::as_str) else {
+            continue;
+        };
+        let Some(range) = obj.get("range").and_then(Json::as_object) else {
+            continue;
+        };
+        let Some(start) = range.get("start").and_then(Json::as_object) else {
+            continue;
+        };
+        let Some(end) = range.get("end").and_then(Json::as_object) else {
+            continue;
+        };
+        let start_line = start
+            .get("line")
+            .and_then(json_f64)
+            .map_or(0, |v| v.max(0.0) as usize);
+        let start_col = start
+            .get("character")
+            .and_then(json_f64)
+            .map_or(0, |v| v.max(0.0) as usize);
+        let end_line = end
+            .get("line")
+            .and_then(json_f64)
+            .map_or(start_line, |v| v.max(0.0) as usize);
+        let end_col = end
+            .get("character")
+            .and_then(json_f64)
+            .map_or(start_col, |v| v.max(0.0) as usize);
+        out.push(LspTextEdit {
+            path: path.to_path_buf(),
+            start_line,
+            start_col,
+            end_line,
+            end_col,
+            new_text: new_text.to_owned(),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn encodes_and_reads_json_rpc_content_length_frames() {
+        let msg = build_initialize(1, Some(Path::new("/tmp/my project")));
+        let encoded = encode_message(&msg);
+        let mut cursor = Cursor::new(encoded);
+        let decoded = read_message(&mut cursor).unwrap().unwrap();
+        assert_eq!(
+            decoded.as_object().unwrap().get("id"),
+            Some(&Json::Number(1.0))
+        );
+        assert_eq!(read_message(&mut cursor).unwrap(), None);
+    }
+
+    #[test]
+    fn round_trips_file_uri_with_spaces_and_unicode() {
+        let original = PathBuf::from("/tmp/hello world/测试.rs");
+        let uri = path_to_uri(&original);
+        assert!(uri.starts_with("file:///tmp/hello%20world/"));
+        assert_eq!(uri_to_path(&uri), Some(original));
+    }
+
+    #[test]
+    fn parses_diagnostics_hover_definition_and_code_actions() {
+        let diag_json = Json::parse(
+            r#"{
+                "uri": "file:///tmp/main.rs",
+                "diagnostics": [{
+                    "range": {"start": {"line": 2, "character": 4}, "end": {"line": 2, "character": 10}},
+                    "severity": 1,
+                    "message": "mismatched types"
+                }]
+            }"#,
+        )
+        .unwrap();
+        let (path, diags) = parse_publish_diagnostics(&diag_json).unwrap();
+        assert_eq!(path, PathBuf::from("/tmp/main.rs"));
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].level, DiagnosticLevel::Error);
+        assert_eq!(diags[0].line, 2);
+        assert_eq!(diags[0].col, 4);
+        assert_eq!(diags[0].end_col, Some(10));
+
+        let hover_json =
+            Json::parse(r#"{"contents":{"kind":"markdown","value":"fn foo() -> i32"}}"#).unwrap();
+        assert_eq!(
+            parse_hover_text(&hover_json).as_deref(),
+            Some("fn foo() -> i32")
+        );
+
+        let def_json = Json::parse(
+            r#"[{"uri":"file:///tmp/lib.rs","range":{"start":{"line":9,"character":3},"end":{"line":9,"character":6}}}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            parse_definition_locations(&def_json),
+            vec![(PathBuf::from("/tmp/lib.rs"), 9, 3)]
+        );
+
+        let action_json = Json::parse(
+            r#"[{
+                "title": "Add missing import",
+                "kind": "quickfix",
+                "edit": {
+                    "changes": {
+                        "file:///tmp/main.rs": [{
+                            "range": {"start":{"line":0,"character":0},"end":{"line":0,"character":0}},
+                            "newText": "use std::fmt;\n"
+                        }]
+                    }
+                }
+            }]"#,
+        )
+        .unwrap();
+        let actions = parse_code_actions(&action_json);
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0].title, "Add missing import");
+        assert_eq!(actions[0].edits[0].new_text, "use std::fmt;\n");
+    }
+}

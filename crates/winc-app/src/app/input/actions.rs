@@ -112,6 +112,7 @@ impl App {
             CheckProblems => self.run_checks(),
             NextProblem => self.step_problem(true),
             PreviousProblem => self.step_problem(false),
+            ListTodos => self.list_todos(),
             // 有日志标签且可以后退时先在日志里后退；日志里已经找不到的提交（例如被跳过的
             // 父提交）直接跳过，继续找回更早的记录。
             GoBack if self.log_navigate(false) => {}
@@ -341,8 +342,38 @@ impl App {
             DeduplicateLines => {
                 self.apply_text_transform(editor::transform::TextTransform::DeduplicateLines)
             }
+            DecodeJwt => self.decode_jwt_action(),
+            YamlToJson => self.apply_dev_transform(editor::devtools::DevTransform::YamlToJson),
+            JsonToYaml => self.apply_dev_transform(editor::devtools::DevTransform::JsonToYaml),
+            PropertiesToYaml => {
+                self.apply_dev_transform(editor::devtools::DevTransform::PropertiesToYaml)
+            }
+            YamlToProperties => {
+                self.apply_dev_transform(editor::devtools::DevTransform::YamlToProperties)
+            }
+            InsertUuid => self.insert_uuid(),
+            InsertTimestamp => self.insert_timestamp(),
+            HashMd5 => self.hash_selection(editor::devtools::HashKind::Md5),
+            HashSha256 => self.hash_selection(editor::devtools::HashKind::Sha256),
+            ToCamelCase => self.convert_case_style(editor::devtools::CaseStyle::Camel),
+            ToSnakeCase => self.convert_case_style(editor::devtools::CaseStyle::Snake),
+            ToPascalCase => self.convert_case_style(editor::devtools::CaseStyle::Pascal),
+            ToKebabCase => self.convert_case_style(editor::devtools::CaseStyle::Kebab),
             CompareWithClipboard => self.compare_with_clipboard(),
+            ClipboardHistory => self.open_clipboard_history(),
+            CopyAsMarkdown => self.copy_as_markdown(),
+            CopyAiContext => self.copy_ai_context(),
             RunHttpRequest => self.run_http_request(),
+            CopyHttpAsCurl => self.copy_http_as_curl(),
+            ImportCurlToHttp => self.import_curl_to_http(),
+            SelectHttpEnvironment => self.select_http_environment(),
+            RunSqlQuery => self.run_sql_query(),
+            LspHover => self.lsp_hover(),
+            LspQuickFix => self.lsp_quick_fix(),
+            LspRestart => self.lsp_restart(),
+            RunUserScript => self.open_user_scripts(),
+            ReloadUserScripts => self.reload_user_scripts(),
+            OpenScriptsFolder => self.open_scripts_folder(),
             SortLinesAscending => editing(self, Command::SortLines { descending: false }),
             SortLinesDescending => editing(self, Command::SortLines { descending: true }),
             TrimTrailingWhitespace => editing(self, Command::TrimTrailingWhitespace),
@@ -467,6 +498,8 @@ impl App {
             ToggleWordWrap => self.settings_toggle(crate::layout::Setting::WordWrap),
             ToggleLineNumbers => self.settings_toggle(crate::layout::Setting::LineNumbers),
             ToggleStatusBar => self.settings_toggle(crate::layout::Setting::StatusBar),
+            ToggleZenMode => self.toggle_zen_mode(),
+            ToggleLogTail => self.toggle_log_tail(),
             // 其他选项都按「全部显示」切换；再次切换时不显示。
             ToggleWhitespace => {
                 use winc_config::RenderWhitespace::{All, None};
@@ -540,6 +573,7 @@ impl App {
             GitSelectionHistory => self.git_selection_history(),
             GitCopyPermalink => self.copy_git_permalink(),
             GitBlame => self.toggle_blame(),
+            ToggleInlineBlame => self.toggle_inline_blame(),
             GitRevertChange if self.editor.active().is_some_and(|d| d.diff.is_some()) => {
                 self.revert_diff_hunk_here();
             }
@@ -582,6 +616,7 @@ impl App {
             NextError => self.step_terminal_error(true),
             PreviousError => self.step_terminal_error(false),
             SendToTerminal => self.send_to_terminal(),
+            SendContextToTerminal => self.send_context_to_terminal(),
         }
         self.request_redraw();
         true

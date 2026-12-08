@@ -104,6 +104,22 @@ impl DiagnosticsState {
         self.cursor = 0;
     }
 
+    /// 替换单个文件的诊断并增量更新全量列表和错误/警告计数（供 LSP `publishDiagnostics` 使用）。
+    pub(crate) fn replace_file(&mut self, path: &Path, mut list: Vec<Diagnostic>) {
+        let norm = normalize_path(path);
+        for d in &mut list {
+            d.path = norm.clone();
+        }
+        let mut combined: Vec<Diagnostic> = self
+            .items
+            .iter()
+            .filter(|d| d.path != norm)
+            .cloned()
+            .collect();
+        combined.extend(list);
+        self.set(combined);
+    }
+
     /// 清空全部诊断（例如关闭或切换目录时）。
     pub(crate) fn clear(&mut self) {
         self.items.clear();

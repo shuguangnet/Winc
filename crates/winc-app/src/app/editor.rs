@@ -11,6 +11,7 @@ pub(crate) mod completion;
 pub(super) mod conflict;
 pub(super) mod cursors;
 pub(crate) mod definition;
+pub(crate) mod devtools;
 pub(crate) mod diagnostics;
 pub(super) mod editing;
 pub(super) mod find;
@@ -22,8 +23,10 @@ pub(super) mod navigation;
 pub(super) mod paste;
 pub(super) mod rename;
 pub(super) mod scrollbar;
+pub(crate) mod share;
 pub(super) mod sticky;
 pub(super) mod symbols;
+pub(crate) mod todos;
 pub(crate) mod transform;
 
 /// 编辑区跨帧复用的缓存和待采用的计算结果。

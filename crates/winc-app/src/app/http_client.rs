@@ -49,6 +49,8 @@ type HttpSlot = Arc<Mutex<Option<Result<HttpResult, String>>>>;
 #[derive(Default)]
 pub(crate) struct HttpClientState {
     pub running: bool,
+    /// 当前会话手动覆盖的环境名（来自 `http-client.env.json`）。
+    pub active_env: Option<String>,
     pending: Option<HttpSlot>,
 }
 
@@ -400,13 +402,295 @@ fn short_url(url: &str) -> &str {
     }
 }
 
+/// 判断单行文本是否为 `.http` 请求起始行（例如 `GET https://...` 或 `POST {{host}}/api`）。
+pub(crate) fn is_request_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with('#')
+        || trimmed.starts_with("//")
+        || trimmed.starts_with('@')
+    {
+        return false;
+    }
+    parse_request_line(trimmed).is_some()
+}
+
+/// 列出 `http-client.env.json` 与 `http-client.private.env.json` 中定义的全部环境名及其变量个数。
+#[allow(
+    clippy::disallowed_methods,
+    reason = "读取工作区和当前目录的 HTTP 环境配置"
+)]
+pub(crate) fn list_http_environments(
+    file_dir: Option<&Path>,
+    workspace_root: Option<&Path>,
+) -> Vec<(String, usize)> {
+    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut dirs = Vec::new();
+    if let Some(root) = workspace_root {
+        dirs.push(root);
+    }
+    if let Some(dir) = file_dir
+        && !dirs.contains(&dir)
+    {
+        dirs.push(dir);
+    }
+    for dir in dirs {
+        for name in ["http-client.env.json", "http-client.private.env.json"] {
+            let path = dir.join(name);
+            let Ok(content) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Some((json, _)) = Json::parse_jsonc(&content) else {
+                continue;
+            };
+            let Some(root) = json.as_object() else {
+                continue;
+            };
+            for (env_name, val) in root {
+                if let Some(obj) = val.as_object() {
+                    let entry = counts.entry(env_name.clone()).or_insert(0);
+                    *entry = (*entry).max(obj.len());
+                }
+            }
+        }
+    }
+    counts.into_iter().collect()
+}
+
+/// 将单条 [`HttpRequest`] 格式化为可直接粘贴到终端执行的 `curl` 命令。
+pub(crate) fn format_as_curl(req: &HttpRequest) -> String {
+    let mut parts = Vec::new();
+    parts.push(format!("curl -X {}", req.method));
+    for (k, v) in &req.headers {
+        parts.push(format!("-H {}", shell_quote(&format!("{k}: {v}"))));
+    }
+    if !req.body.is_empty() {
+        parts.push(format!("--data-raw {}", shell_quote(&req.body)));
+    }
+    parts.push(shell_quote(&req.url));
+    parts.join(" \\\n  ")
+}
+
+fn shell_quote(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('\'');
+    for ch in s.chars() {
+        if ch == '\'' {
+            out.push_str("'\\''");
+        } else {
+            out.push(ch);
+        }
+    }
+    out.push('\'');
+    out
+}
+
+/// 将一条 `curl ...` 命令解析并转换为标准 `.http` 请求块文本。
+pub(crate) fn parse_curl_command(raw: &str) -> Option<String> {
+    let cleaned = raw.replace("\\\r\n", " ").replace("\\\n", " ");
+    let tokens = tokenize_shell(&cleaned);
+    if tokens.is_empty() {
+        return None;
+    }
+    let mut idx = 0usize;
+    if tokens[0].eq_ignore_ascii_case("curl") {
+        idx = 1;
+    }
+    let mut method: Option<String> = None;
+    let mut url: Option<String> = None;
+    let mut headers: Vec<(String, String)> = Vec::new();
+    let mut bodies: Vec<String> = Vec::new();
+
+    while idx < tokens.len() {
+        let tok = tokens[idx].as_str();
+        match tok {
+            "-X" | "--request" => {
+                if let Some(m) = tokens.get(idx + 1) {
+                    method = Some(m.to_ascii_uppercase());
+                    idx += 2;
+                    continue;
+                }
+            }
+            "-H" | "--header" => {
+                if let Some(h) = tokens.get(idx + 1) {
+                    if let Some((k, v)) = h.split_once(':') {
+                        headers.push((k.trim().to_owned(), v.trim().to_owned()));
+                    }
+                    idx += 2;
+                    continue;
+                }
+            }
+            "-d" | "--data" | "--data-raw" | "--data-binary" | "--data-urlencode"
+            | "--data-ascii" => {
+                if let Some(d) = tokens.get(idx + 1) {
+                    bodies.push(d.clone());
+                    idx += 2;
+                    continue;
+                }
+            }
+            "--url" => {
+                if let Some(u) = tokens.get(idx + 1) {
+                    url = Some(u.clone());
+                    idx += 2;
+                    continue;
+                }
+            }
+            "-G" | "--get" => {
+                method = Some("GET".to_owned());
+            }
+            "-A" | "--user-agent" => {
+                if let Some(ua) = tokens.get(idx + 1) {
+                    headers.push(("User-Agent".to_owned(), ua.clone()));
+                    idx += 2;
+                    continue;
+                }
+            }
+            "-u" | "--user" => {
+                if let Some(creds) = tokens.get(idx + 1) {
+                    headers.push(("Authorization".to_owned(), format!("Basic {creds}")));
+                    idx += 2;
+                    continue;
+                }
+            }
+            // 跳过带一个参数的其他 curl 开关。
+            "-o" | "--output" | "--max-time" | "-m" | "--connect-timeout" | "-x" | "--proxy"
+            | "-b" | "--cookie" | "-e" | "--referer" => {
+                idx += 2;
+                continue;
+            }
+            _ if tok.starts_with('-') => {}
+            _ => {
+                if url.is_none()
+                    && (tok.starts_with("http://")
+                        || tok.starts_with("https://")
+                        || tok.contains("://")
+                        || tok.contains('.'))
+                {
+                    url = Some(tok.to_owned());
+                }
+            }
+        }
+        idx += 1;
+    }
+
+    let url = url?;
+    let method = method.unwrap_or_else(|| {
+        if bodies.is_empty() {
+            "GET".to_owned()
+        } else {
+            "POST".to_owned()
+        }
+    });
+
+    let mut out = String::new();
+    out.push_str("### Imported from cURL\n");
+    out.push_str(&format!("{method} {url}\n"));
+    for (k, v) in &headers {
+        out.push_str(&format!("{k}: {v}\n"));
+    }
+    if !bodies.is_empty() {
+        out.push('\n');
+        let joined = bodies.join("&");
+        if let Some(json) = Json::parse(joined.trim()) {
+            out.push_str(&json.pretty());
+        } else {
+            out.push_str(&joined);
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
+fn tokenize_shell(input: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut chars = input.chars().peekable();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut has_token = false;
+
+    while let Some(ch) = chars.next() {
+        if in_single {
+            if ch == '\'' {
+                in_single = false;
+            } else {
+                cur.push(ch);
+            }
+            continue;
+        }
+        if in_double {
+            if ch == '"' {
+                in_double = false;
+            } else if ch == '\\' {
+                if let Some(next) = chars.next() {
+                    cur.push(next);
+                }
+            } else {
+                cur.push(ch);
+            }
+            continue;
+        }
+        match ch {
+            '\'' => {
+                in_single = true;
+                has_token = true;
+            }
+            '"' => {
+                in_double = true;
+                has_token = true;
+            }
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    cur.push(next);
+                    has_token = true;
+                }
+            }
+            c if c.is_whitespace() => {
+                if has_token {
+                    out.push(std::mem::take(&mut cur));
+                    has_token = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                has_token = true;
+            }
+        }
+    }
+    if has_token {
+        out.push(cur);
+    }
+    out
+}
+
 impl App {
+    /// 解析当前文档指定行（从 0 起）处的 `.http` 请求（优先使用会话手动选择的环境）。
+    fn resolve_http_request_at(&self, target_line: usize) -> Option<HttpRequest> {
+        let doc = self.editor.active()?;
+        if !doc.shows_text() {
+            return None;
+        }
+        let text = doc.text().substring(0, doc.text().end_pos());
+        let file_dir = doc
+            .path
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf);
+        let root = self.editor.root().map(Path::to_path_buf);
+        let preferred_env = self.http.active_env.clone().or_else(|| {
+            text.lines()
+                .find_map(|line| parse_var_line(line).and_then(|(k, v)| (k == "env").then_some(v)))
+        });
+        let env_vars = load_http_env(
+            file_dir.as_deref(),
+            root.as_deref(),
+            preferred_env.as_deref(),
+        );
+        parse_request_at(&text, target_line, &env_vars)
+    }
+
     /// 执行当前文档光标所在位置的 `.http` 请求块，结果展示在只读响应标签中。
     pub(in crate::app) fn run_http_request(&mut self) {
-        if self.http.running {
-            self.flash(t!("http-running"));
-            return;
-        }
         let Some(doc) = self.editor.active() else {
             self.flash(t!("editor-no-open-file"));
             return;
@@ -415,22 +699,20 @@ impl App {
             return;
         }
         let caret_line = doc.text().line_of(doc.selection.head);
-        let text = doc.text().substring(0, doc.text().end_pos());
-        let file_dir = doc
-            .path
-            .as_deref()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf);
-        let root = self.editor.root().map(Path::to_path_buf);
-        let preferred_env = text
-            .lines()
-            .find_map(|line| parse_var_line(line).and_then(|(k, v)| (k == "env").then_some(v)));
-        let env_vars = load_http_env(
-            file_dir.as_deref(),
-            root.as_deref(),
-            preferred_env.as_deref(),
-        );
-        let Some(req) = parse_request_at(&text, caret_line, &env_vars) else {
+        self.run_http_request_at_line(caret_line);
+    }
+
+    /// 执行当前文档中指定行（从 0 起）对应的 `.http` 请求块。
+    pub(in crate::app) fn run_http_request_at_line(&mut self, line: usize) {
+        if self.http.running {
+            self.flash(t!("http-running"));
+            return;
+        }
+        if self.editor.active().is_none() {
+            self.flash(t!("editor-no-open-file"));
+            return;
+        }
+        let Some(req) = self.resolve_http_request_at(line) else {
             self.flash(t!("http-no-request"));
             return;
         };
@@ -447,6 +729,93 @@ impl App {
             }
         });
         self.request_redraw();
+    }
+
+    /// 将光标所在 `.http` 请求块导出为 `curl` 命令并复制到剪贴板。
+    pub(in crate::app) fn copy_http_as_curl(&mut self) {
+        let Some(doc) = self.editor.active() else {
+            self.flash(t!("editor-no-open-file"));
+            return;
+        };
+        if !doc.shows_text() {
+            return;
+        }
+        let caret_line = doc.text().line_of(doc.selection.head);
+        let Some(req) = self.resolve_http_request_at(caret_line) else {
+            self.flash(t!("http-no-request"));
+            return;
+        };
+        let curl = format_as_curl(&req);
+        self.clipboard.set_text(curl, false);
+        self.flash(t!("http-copied-curl"));
+    }
+
+    /// 从选区或剪贴板导入 `curl` 命令并转换为 `.http` 请求块插入当前编辑器。
+    pub(in crate::app) fn import_curl_to_http(&mut self) {
+        let selected = self.editor.active().and_then(|doc| {
+            if doc.shows_text() && !doc.selection.is_empty() {
+                Some(
+                    doc.text()
+                        .substring(doc.selection.from(), doc.selection.to()),
+                )
+            } else {
+                None
+            }
+        });
+        let raw = match selected {
+            Some(s) if !s.trim().is_empty() => s,
+            _ => self.clipboard.text().unwrap_or_default(),
+        };
+        let Some(block) = parse_curl_command(&raw) else {
+            self.flash(t!("http-invalid-curl"));
+            return;
+        };
+        if self.editor.active().is_some_and(|d| d.shows_text()) {
+            self.run(winc_editor::Command::Paste(block));
+        } else {
+            self.editor
+                .show_snapshot("Imported HTTP", "imported.http", &block);
+            self.focus = Focus::Editor;
+            self.relayout();
+        }
+        self.flash(t!("http-imported-curl"));
+    }
+
+    /// 打开选择器切换 `http-client.env.json` 中的活动环境。
+    pub(in crate::app) fn select_http_environment(&mut self) {
+        let file_dir = self
+            .editor
+            .active()
+            .and_then(|d| d.path.as_deref())
+            .and_then(Path::parent)
+            .map(Path::to_path_buf);
+        let root = self.editor.root().map(Path::to_path_buf);
+        let envs = list_http_environments(file_dir.as_deref(), root.as_deref());
+        if envs.is_empty() {
+            self.flash(t!("http-env-none"));
+            return;
+        }
+        let current = self.http.active_env.as_deref();
+        let items: Vec<crate::app::workspace::custom_picker::CustomPickerItem> = envs
+            .into_iter()
+            .map(|(name, count)| {
+                let title = if current == Some(name.as_str()) {
+                    format!("● {name}")
+                } else {
+                    name.clone()
+                };
+                crate::app::workspace::custom_picker::CustomPickerItem {
+                    title,
+                    detail: t!("http-env-vars-count", count = count),
+                    payload: name,
+                }
+            })
+            .collect();
+        self.open_custom_picker(
+            crate::app::workspace::custom_picker::CustomPickerKind::HttpEnv,
+            t!("http-env-placeholder").to_owned(),
+            items,
+        );
     }
 
     /// 接收后台 HTTP 请求结果并打开响应标签。
@@ -521,5 +890,34 @@ Content-Type: application/json
         let (head, body) = split_http_response(raw);
         assert!(head.contains("200 OK"));
         assert_eq!(body, "{\"ok\":true}");
+    }
+
+    #[test]
+    fn round_trips_curl_export_and_import() {
+        let req = HttpRequest {
+            name: Some("Create".into()),
+            method: "POST".into(),
+            url: "https://api.example.com/v1/items".into(),
+            headers: vec![
+                ("Content-Type".into(), "application/json".into()),
+                ("Authorization".into(), "Bearer tok".into()),
+            ],
+            body: r#"{"name":"winc"}"#.into(),
+        };
+        let curl = format_as_curl(&req);
+        assert!(curl.contains("curl -X POST"));
+        assert!(curl.contains("Authorization: Bearer tok"));
+        assert!(curl.contains("https://api.example.com/v1/items"));
+
+        let imported = parse_curl_command(&curl).unwrap();
+        assert!(imported.contains("POST https://api.example.com/v1/items"));
+        assert!(imported.contains("Content-Type: application/json"));
+        assert!(imported.contains("Authorization: Bearer tok"));
+        assert!(imported.contains("\"name\": \"winc\""));
+
+        assert!(is_request_line("GET https://example.com"));
+        assert!(is_request_line("POST {{host}}/users"));
+        assert!(!is_request_line("### comment"));
+        assert!(!is_request_line("@host = https://example.com"));
     }
 }

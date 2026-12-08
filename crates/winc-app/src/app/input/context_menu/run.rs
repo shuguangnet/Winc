@@ -536,6 +536,7 @@ impl App {
             MenuCommand::LocalHistory => self.list_local_history(),
             MenuCommand::CompareWithClipboard => self.compare_with_clipboard(),
             MenuCommand::RunHttpRequest => self.run_http_request(),
+            MenuCommand::RunSqlQuery => self.run_sql_query(),
             MenuCommand::GitAction(action) => {
                 self.run_action(action);
             }

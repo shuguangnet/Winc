@@ -262,12 +262,16 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
         }
 
         screen.draw_conflict_markers(frame, &conflicts, &mut merge_hits);
+        screen.draw_log_tail_tints(frame);
+        screen.draw_color_swatches(frame);
+        screen.draw_http_send_buttons(frame, &mut scratch.http_send_hits);
         screen.draw_diagnostics(frame);
     }
     app.hits.merge = merge_hits;
 
     app.hits.folded = scratch.folded_hits;
     app.hits.long_lines = scratch.long_hits;
+    app.hits.http_send = scratch.http_send_hits;
     draw_sticky(app, frame, index);
     minimap::draw_minimap(app, frame, index);
     // 滚动条绘制在固定行的上层，使滚动条从上到下是完整的一条。
@@ -370,6 +374,8 @@ struct Scratch {
     folded_hits: LineHits,
     /// 截断说明中「显示整行」的位置及其所在的行。
     long_hits: LineHits,
+    /// `.http` 请求行末尾 `▶ Send` 按钮的位置及其所在的行。
+    http_send_hits: LineHits,
     /// 主光标的位置；输入法候选框跟随该位置。
     ime_cursor: Option<Rect>,
 }
@@ -385,6 +391,7 @@ impl Scratch {
             guide_indent: 0,
             folded_hits: Vec::new(),
             long_hits: Vec::new(),
+            http_send_hits: Vec::new(),
             ime_cursor: None,
         }
     }
@@ -721,6 +728,158 @@ impl Screen<'_> {
         }
     }
 
+    /// 在日志追踪模式开启时，为可见行中的 `ERROR`/`FATAL`/`Exception`（红）与 `WARN`（琥珀）铺柔和背景带。
+    fn draw_log_tail_tints(&self, frame: &mut Frame<'_>) {
+        if !self.doc.tail_follow {
+            return;
+        }
+        let p = self.app.palette;
+        let text = self.doc.text();
+        let line_count = text.line_count();
+        for line in self.visible.start..self.visible.end.min(line_count) {
+            if !self.shown(line) {
+                continue;
+            }
+            let content = text.line_content(line).slice().to_string();
+            let tint = if content.contains("ERROR")
+                || content.contains("FATAL")
+                || content.contains("Exception")
+            {
+                Some(p.error.alpha(0.11))
+            } else if content.contains("WARN") {
+                Some(p.warning.alpha(0.09))
+            } else {
+                None
+            };
+            if let Some(color) = tint {
+                let h = self.doc.rows_of(line) as f32 * self.lh;
+                let band = Rect::new(self.text_rect.x, self.row_y(line), self.text_rect.w, h);
+                frame.rect_clipped(band, color, 0.0, self.text_rect);
+            }
+        }
+    }
+
+    /// 在代码可见行中为十六进制颜色字面量（`#RGB` / `#RRGGBB` / `#RRGGBBAA`）绘制底部预览色条。
+    fn draw_color_swatches(&self, frame: &mut Frame<'_>) {
+        let lang = self.doc.highlighter.language().id;
+        let enabled = matches!(
+            lang,
+            "css"
+                | "scss"
+                | "less"
+                | "html"
+                | "xml"
+                | "json"
+                | "toml"
+                | "yaml"
+                | "javascript"
+                | "typescript"
+                | "tsx"
+                | "jsx"
+                | "vue"
+                | "svelte"
+                | "rust"
+                | "swift"
+                | "kotlin"
+                | "dart"
+                | "python"
+                | "go"
+                | "markdown"
+        );
+        if !enabled {
+            return;
+        }
+        let text = self.doc.text();
+        let line_count = text.line_count();
+        let border_col = self.app.palette.border;
+        for line in self.visible.start..self.visible.end.min(line_count) {
+            if !self.shown(line) || self.doc.rows_of(line) > 1 {
+                continue;
+            }
+            let content = text.line_content(line);
+            let slice = content.slice();
+            if slice.len_chars() > 512 {
+                continue;
+            }
+            let chars: Vec<char> = slice.chars().collect();
+            let line_y = self.row_y(line);
+            for (start_col, end_col, color) in find_hex_colors(&chars) {
+                let c0 = text::col_to_cell(slice, start_col, self.tab_width);
+                let c1 = text::col_to_cell(slice, end_col, self.tab_width);
+                let x0 = self.origin_x + c0 as f32 * self.cell;
+                let x1 = self.origin_x + c1 as f32 * self.cell;
+                if x1 < self.text_rect.x || x0 > self.text_rect.right() {
+                    continue;
+                }
+                let bar = Rect::new(
+                    x0,
+                    (line_y + self.lh - 3.0).round(),
+                    (x1 - x0).max(6.0),
+                    2.5,
+                );
+                frame.rect_clipped(
+                    Rect::new(bar.x - 0.5, bar.y - 0.5, bar.w + 1.0, bar.h + 1.0),
+                    border_col.alpha(0.55),
+                    1.5,
+                    self.text_rect,
+                );
+                frame.rect_clipped(bar, color, 1.0, self.text_rect);
+            }
+        }
+    }
+
+    /// 为 `.http` / `.rest` 文件的每条请求行末尾绘制可点击的 `▶ Send` 内联按钮。
+    fn draw_http_send_buttons(&self, frame: &mut Frame<'_>, hits: &mut LineHits) {
+        if !crate::app::http_client::is_http_doc(self.doc) {
+            return;
+        }
+        let p = self.app.palette;
+        let text = self.doc.text();
+        let line_count = text.line_count();
+        let label = "▶ Send";
+        let font_size = self.app.fonts.ui_small;
+        let pill_w = frame.measure(FontKind::Ui, font_size, label) + 14.0;
+        let pill_h = (self.lh - 4.0).clamp(16.0, 22.0);
+
+        for line in self.visible.start..self.visible.end.min(line_count) {
+            if !self.shown(line) {
+                continue;
+            }
+            let content = text.line_content(line);
+            let slice = content.slice();
+            let line_str = slice.to_string();
+            if !crate::app::http_client::is_request_line(&line_str) {
+                continue;
+            }
+            let end_cells = text::col_to_cell(slice, slice.len_chars(), self.tab_width);
+            let natural_x = self.origin_x + end_cells as f32 * self.cell + 14.0;
+            let max_x = (self.text_rect.right() - pill_w - 14.0).max(self.text_rect.x + 4.0);
+            let x = natural_x.clamp(self.text_rect.x + 4.0, max_x).round();
+            let y = (self.row_y(line) + (self.lh - pill_h) * 0.5).round();
+            let rect = Rect::new(x, y, pill_w, pill_h);
+            let hovered = self.app.pointer.hover == Hover::HttpSend(line);
+            let bg = if hovered {
+                p.accent.alpha(0.28)
+            } else {
+                p.accent.alpha(0.14)
+            };
+            frame.rect_clipped(rect, bg, 4.0, self.text_rect);
+            let outline =
+                icons::rounded_outline(rect.x + 0.5, rect.y + 0.5, rect.w - 1.0, rect.h - 1.0, 4.0);
+            frame.stroke(&outline, 1.0, p.accent.alpha(0.45), self.text_rect);
+            ui_text_small(
+                frame,
+                self.app,
+                x + 7.0,
+                rect,
+                label,
+                p.accent,
+                self.text_rect,
+            );
+            hits.push((rect, line));
+        }
+    }
+
     /// 在当前文档可见行上绘制诊断波浪线（错误红、警告琥珀）；鼠标悬停在波浪线上时绘制诊断详情卡片。
     fn draw_diagnostics(&self, frame: &mut Frame<'_>) {
         use crate::app::editor::diagnostics::DiagnosticLevel;
@@ -842,6 +1001,73 @@ impl Screen<'_> {
             ui_text_small(frame, self.app, card.x + pad_x, card, &shown, p.text, card);
         }
     }
+}
+
+/// 在一行字符中提取所有独立边界的十六进制颜色字面量（`#RGB` / `#RGBA` / `#RRGGBB` / `#RRGGBBAA`）。
+fn find_hex_colors(chars: &[char]) -> Vec<(usize, usize, winc_render::Color)> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == '#' {
+            let prev_ok = i == 0 || !chars[i - 1].is_ascii_alphanumeric();
+            if prev_ok {
+                let mut end = i + 1;
+                while end < chars.len() && chars[end].is_ascii_hexdigit() {
+                    end += 1;
+                }
+                let hex_len = end - (i + 1);
+                let next_ok = end == chars.len() || !chars[end].is_ascii_alphanumeric();
+                if next_ok && matches!(hex_len, 3 | 4 | 6 | 8) {
+                    if let Some(color) = parse_hex_color(&chars[i + 1..end]) {
+                        out.push((i, end, color));
+                    }
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn parse_hex_color(hex: &[char]) -> Option<winc_render::Color> {
+    let nibble = |c: char| -> Option<u8> { c.to_digit(16).map(|d| d as u8) };
+    let pair = |a: char, b: char| -> Option<u8> { Some((nibble(a)? << 4) | nibble(b)?) };
+    let (r, g, b, a) = match hex.len() {
+        3 => (
+            nibble(hex[0])? * 17,
+            nibble(hex[1])? * 17,
+            nibble(hex[2])? * 17,
+            255,
+        ),
+        4 => (
+            nibble(hex[0])? * 17,
+            nibble(hex[1])? * 17,
+            nibble(hex[2])? * 17,
+            nibble(hex[3])? * 17,
+        ),
+        6 => (
+            pair(hex[0], hex[1])?,
+            pair(hex[2], hex[3])?,
+            pair(hex[4], hex[5])?,
+            255,
+        ),
+        8 => (
+            pair(hex[0], hex[1])?,
+            pair(hex[2], hex[3])?,
+            pair(hex[4], hex[5])?,
+            pair(hex[6], hex[7])?,
+        ),
+        _ => return None,
+    };
+    let rgb = (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b);
+    let color = winc_render::Color::hex(rgb);
+    Some(if a == 255 {
+        color
+    } else {
+        color.alpha(f32::from(a) / 255.0)
+    })
 }
 
 /// 返回 `all`（按位置排序、互不重叠的选区）中与位置范围 `shown` 相交的部分。

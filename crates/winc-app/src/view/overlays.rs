@@ -376,31 +376,33 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
     let text_w = (hint_x - 12.0 - text_x).min(bar.w - PICKER_TEXT_X - 100.0);
     let text_area = Rect::new(text_x, bar.y, text_w.max(0.0), bar.h);
 
-    let placeholder = if app.overlays.picker.folders {
-        t!("workspace-picker-folders-placeholder")
+    let placeholder: Cow<'_, str> = if app.overlays.picker.folders {
+        Cow::Borrowed(t!("workspace-picker-folders-placeholder"))
     } else if app.overlays.picker.languages {
-        t!("workspace-picker-languages-placeholder")
+        Cow::Borrowed(t!("workspace-picker-languages-placeholder"))
     } else if app.overlays.picker.remote.is_some() {
-        match app.remote_picker_host() {
+        Cow::Borrowed(match app.remote_picker_host() {
             Some(_) => t!("workspace-picker-remote-folders-placeholder"),
             None => t!("workspace-picker-remote-hosts-placeholder"),
-        }
+        })
     } else if app.overlays.picker.terminal_history.is_some() {
-        t!("terminal-history-placeholder")
+        Cow::Borrowed(t!("terminal-history-placeholder"))
+    } else if let Some(custom) = &app.overlays.picker.custom {
+        Cow::Owned(custom.placeholder.clone())
     } else if let Some(list) = &app.overlays.picker.vim_list {
-        match list.kind {
+        Cow::Borrowed(match list.kind {
             winc_vim::Listing::Registers => t!("workspace-picker-vim-registers"),
             winc_vim::Listing::Marks => t!("workspace-picker-vim-marks"),
             winc_vim::Listing::Buffers => t!("workspace-picker-vim-buffers"),
-        }
+        })
     } else {
-        t!("workspace-picker-placeholder")
+        Cow::Borrowed(t!("workspace-picker-placeholder"))
     };
     let caret = {
         let app_mut = &mut *app;
         let focused = app_mut.focus == Focus::Picker;
         let mut field = std::mem::take(&mut app_mut.overlays.picker.input);
-        let caret = draw_bar_field(app_mut, frame, text_area, &mut field, placeholder, focused);
+        let caret = draw_bar_field(app_mut, frame, text_area, &mut field, &placeholder, focused);
         app_mut.overlays.picker.input = field;
         caret
     };
@@ -435,6 +437,10 @@ pub(super) fn draw_picker(app: &mut App, frame: &mut Frame<'_>) {
     }
     if app.overlays.picker.terminal_history.is_some() {
         draw_terminal_history_rows(app, frame, &parts);
+        return;
+    }
+    if app.overlays.picker.custom.is_some() {
+        draw_custom_picker_rows(app, frame, &parts);
         return;
     }
     if app.overlays.picker.languages {
@@ -1078,6 +1084,48 @@ fn draw_workspace_symbol_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerPa
             let loc_shown = ellipsize(frame, &loc, app.fonts.ui_small, loc_room);
             ui_text_small(frame, app, x + 10.0, row, &loc_shown, p.text_dim, clip);
         }
+    }
+}
+
+/// 绘制通用选择器（剪贴板历史、HTTP 环境、LSP 快速修复、本地脚本插件）的各行。
+fn draw_custom_picker_rows(app: &App, frame: &mut Frame<'_>, parts: &PickerParts) {
+    let p = app.palette;
+    let list = parts.list;
+    let Some(custom) = app.overlays.picker.custom.as_ref() else {
+        return;
+    };
+    if app.overlays.picker.hits.is_empty() {
+        let row = Rect::new(list.x, list.y, list.w, list.h.min(PICKER_ROW));
+        ui_text(
+            frame,
+            app,
+            list.x + PICKER_TEXT_X,
+            row,
+            t!("workspace-picker-no-matching-symbols"),
+            p.text_dim,
+            list,
+        );
+        return;
+    }
+    let scroll = app.overlays.picker.scroll;
+    for i in parts.visible(scroll, app.overlays.picker.hits.len()) {
+        let Some(item) = custom.items.get(app.overlays.picker.hits[i]) else {
+            continue;
+        };
+        let row = parts.row(i, scroll);
+        let clip = row.intersect(list);
+        draw_pick_row(app, frame, row, i, clip);
+        let detail_w = if item.detail.is_empty() {
+            0.0
+        } else {
+            let w = frame.measure(FontKind::Ui, app.fonts.ui_small, &item.detail);
+            let right = row.right() - 14.0 - w;
+            ui_text_small(frame, app, right, row, &item.detail, p.text_dim, clip);
+            w + 20.0
+        };
+        let room = (row.w - PICKER_TEXT_X - detail_w - 14.0).max(20.0);
+        let title = ellipsize(frame, &item.title, app.fonts.ui, room);
+        ui_text(frame, app, row.x + PICKER_TEXT_X, row, &title, p.text, clip);
     }
 }
 

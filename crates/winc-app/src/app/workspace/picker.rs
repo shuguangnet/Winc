@@ -136,6 +136,7 @@ impl App {
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
         self.overlays.picker.terminal_history = None;
+        self.overlays.picker.custom = None;
         self.overlays.picker.open = true;
         self.overlays.picker.doc = self.editor.active().map(|d| d.id);
         self.overlays.picker.input.set_text("");
@@ -161,6 +162,7 @@ impl App {
         self.overlays.picker.languages = false;
         self.overlays.picker.vim_list = None;
         self.overlays.picker.remote = None;
+        self.overlays.picker.custom = None;
         let return_focus = self
             .overlays
             .picker
@@ -361,6 +363,12 @@ impl App {
             self.overlays.picker.goto = None;
             self.drop_symbols();
             self.terminal_history_refresh();
+            return;
+        }
+        if self.overlays.picker.custom.is_some() {
+            self.overlays.picker.goto = None;
+            self.drop_symbols();
+            self.custom_picker_refresh();
             return;
         }
         if self.picker_lists_symbols() {
@@ -600,6 +608,10 @@ impl App {
             self.terminal_history_accept(false);
             return;
         }
+        if self.overlays.picker.custom.is_some() {
+            self.custom_picker_accept();
+            return;
+        }
         if self.picker_lists_commands() {
             self.palette_accept();
             return;
@@ -764,6 +776,8 @@ pub struct Picker {
     pub(crate) vim_list: Option<crate::app::vim::VimList>,
     /// 面板列出终端历史命令时的各行；`Picker::hits` 是其中的下标。
     pub(crate) terminal_history: Option<crate::app::terminal::TerminalHistoryList>,
+    /// 通用轻量选择器（剪贴板历史、HTTP 环境、LSP 快速修复、本地脚本插件）。
+    pub(crate) custom: Option<crate::app::workspace::custom_picker::CustomPicker>,
     /// 分支选择器、位置选择器的展开位置。
     pub(crate) anchor: GitAnchor,
     /// ⌘P 面板上次排版时的高度，以及当时的窗口大小。
@@ -813,6 +827,7 @@ impl Default for Picker {
             remote: None,
             vim_list: None,
             terminal_history: None,
+            custom: None,
             anchor: GitAnchor::Branch,
             height: None,
             motion: None,

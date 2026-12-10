@@ -255,10 +255,14 @@ fn walk(dir: &std::path::Path, out: &mut Vec<(String, PathBuf)>, depth: usize) {
 // 本模块的 `unsafe` 仅用于调用 CoreText，不扩散到其他模块。
 #[allow(unsafe_code)]
 mod macos {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+
     use objc2_core_foundation::{CFArray, CFRetained, CFString, CFURL};
     use objc2_core_text::{
         CTFont, CTFontDescriptor, CTFontManagerCopyAvailableFontFamilyNames, CTFontSymbolicTraits,
-        kCTFontNameAttribute, kCTFontURLAttribute,
+        kCTFontDisplayNameAttribute, kCTFontFamilyNameAttribute, kCTFontNameAttribute,
+        kCTFontURLAttribute,
     };
 
     use super::{FaceMatch, FontFile};
@@ -326,10 +330,29 @@ mod macos {
     /// 名字可以是字族名（取常规体）、PostScript 名或本地化名称（如 `苹方-简`）。按名字创建字体
     /// （`CTFontCreateWithName`）在找不到时静默换成 Helvetica，匹配描述符则直接返回空，因此用
     /// 后者判断字体是否存在。以 `.` 开头的名字为系统保留，直接视为不存在。
+    ///
+    /// macOS 27 起 `CTFontDescriptorCreateWithNameAndSize` 不再直接匹配本地化字族名（例如
+    /// `苹方-简`），直接匹配为空时依次按 CoreText 当前语言本地化名称和字体文件 OpenType `name`
+    /// 表中的全部语言名称映射回规范字族名再匹配一次。
     fn lookup(name: &str) -> Option<CFRetained<CTFontDescriptor>> {
         if name.is_empty() || name.starts_with('.') {
             return None;
         }
+        if let Some(found) = lookup_exact(name) {
+            return Some(found);
+        }
+        if let Some(canonical) = localized_families().get(name) {
+            return lookup_exact(canonical);
+        }
+        if !name.is_ascii()
+            && let Some(canonical) = opentype_localized_families().get(name)
+        {
+            return lookup_exact(canonical);
+        }
+        None
+    }
+
+    fn lookup_exact(name: &str) -> Option<CFRetained<CTFontDescriptor>> {
         let requested = CFString::from_str(name);
         // SAFETY: `requested` 是有效的 `CFString`，调用期间保持存活；字号为 0 时描述符中不含
         // 字号属性，`CTFontDescriptorCreateWithNameAndSize` 接受该值。
@@ -337,6 +360,93 @@ mod macos {
         // SAFETY: `descriptor` 是上一行创建的有效描述符；不指定必须匹配的属性时传 null，
         // `CTFontDescriptorCreateMatchingFontDescriptor` 接受该值。
         unsafe { descriptor.matching_font_descriptor(None) }
+    }
+
+    /// 缓存已安装字族的本地化名称（字族名与显示名）到规范字族名的映射，只构建一次。
+    fn localized_families() -> &'static HashMap<String, String> {
+        static MAP: OnceLock<HashMap<String, String>> = OnceLock::new();
+        MAP.get_or_init(|| {
+            let mut map = HashMap::new();
+            for family in families() {
+                if family.is_empty() || family.starts_with('.') {
+                    continue;
+                }
+                let Some(matched) = lookup_exact(&family) else {
+                    continue;
+                };
+                for attr in [
+                    // SAFETY: CoreText 提供的全局常量属性名。
+                    unsafe { kCTFontFamilyNameAttribute },
+                    // SAFETY: CoreText 提供的全局常量属性名。
+                    unsafe { kCTFontDisplayNameAttribute },
+                ] {
+                    // SAFETY: `matched` 是有效的 `CTFontDescriptor`，`language` 传 null 表示不取回语言名。
+                    let localized =
+                        unsafe { matched.localized_attribute(attr, std::ptr::null_mut()) };
+                    if let Some(text) = localized
+                        .and_then(|v| v.downcast::<CFString>().ok())
+                        .map(|s| s.to_string())
+                        && text != family
+                    {
+                        map.entry(text).or_insert_with(|| family.clone());
+                    }
+                }
+            }
+            map
+        })
+    }
+
+    /// 跨语言回退：当系统界面语言与查询的本地化字体名不同（例如英文系统上查找 `苹方-简`）时，
+    /// 读取已安装字体文件的 OpenType `name` 表，把所有语言的字族名映射到规范字族名。
+    fn opentype_localized_families() -> &'static HashMap<String, String> {
+        static MAP: OnceLock<HashMap<String, String>> = OnceLock::new();
+        MAP.get_or_init(|| {
+            use std::collections::HashSet;
+            use swash::{FontDataRef, FontRef, StringId};
+
+            let mut map = HashMap::new();
+            let mut seen_paths = HashSet::new();
+            for family in families() {
+                if family.is_empty() || family.starts_with('.') {
+                    continue;
+                }
+                let Some(file) = lookup_exact(&family).and_then(|d| font_file(&d)) else {
+                    continue;
+                };
+                if !seen_paths.insert(file.path.clone()) {
+                    continue;
+                }
+                let Some(data) = crate::text::font::load(&file.path) else {
+                    continue;
+                };
+                let count = FontDataRef::new(&data).map_or(0, |d| d.len());
+                for font in (0..count).filter_map(|i| FontRef::from_index(&data, i)) {
+                    let strings = font.localized_strings();
+                    let canonical = strings
+                        .find_by_id(StringId::TypographicFamily, Some("en"))
+                        .or_else(|| strings.find_by_id(StringId::Family, Some("en")))
+                        .map(|s| s.chars().collect::<String>());
+                    let Some(canonical) =
+                        canonical.filter(|s| !s.is_empty() && !s.starts_with('.'))
+                    else {
+                        continue;
+                    };
+                    for entry in strings {
+                        if !matches!(
+                            entry.id(),
+                            StringId::Family | StringId::TypographicFamily | StringId::Full
+                        ) {
+                            continue;
+                        }
+                        let text: String = entry.chars().collect();
+                        if !text.is_empty() && text != canonical {
+                            map.entry(text).or_insert_with(|| canonical.clone());
+                        }
+                    }
+                }
+            }
+            map
+        })
     }
 
     /// 返回描述符对应的字体文件和 PostScript 名；文件不存在或没有该属性时返回 `None`。

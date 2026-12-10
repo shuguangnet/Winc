@@ -59,8 +59,13 @@ pub(super) fn draw(
     for (side, rows) in &sides {
         draw_side(app, frame, view, parts, scroll.x, *side, rows);
         let pane = parts.panes[*side].rect;
-        // 右侧留出滚动条的拖动区域。
-        let width = (body.right() - SCROLLBAR_HIT - pane.x).clamp(0.0, pane.w.max(0.0));
+        // 右侧留出滚动条的拖动区域；缩略图显示时 `body` 已经停在缩略图左侧，无需再扣。
+        let right = if app.layout.minimap.w > 0.0 {
+            body.right()
+        } else {
+            body.right() - SCROLLBAR_HIT
+        };
+        let width = (right - pane.x).clamp(0.0, pane.w.max(0.0));
         pinned.extend(rows.iter().map(|row| {
             let band = Rect::new(pane.x, pane.y + row.y, width, lh).intersect(pane);
             (band, DiffTarget::Sticky(*side, row.line))

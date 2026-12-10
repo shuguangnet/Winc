@@ -1357,3 +1357,98 @@ fn maximizing_terminal_over_sticky_diff_and_narrow_diff_do_not_panic() {
     paint(&mut app);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn diff_minimap_highlights_changes_and_scrolls() {
+    use winc_editor::diff_view::{DiffSide, DiffView, LEFT};
+
+    let dir = sample_folder("diff-minimap");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    let language = winc_syntax::detect("sample.rs");
+    let old_lines: Vec<String> = (0..180).map(|i| format!("let line_{i} = {i};")).collect();
+    let mut new_lines = old_lines.clone();
+    // 修改第 10..15 行。
+    for (i, line) in new_lines[10..15].iter_mut().enumerate() {
+        *line = format!("let changed_{i} = {};", i * 10);
+    }
+    // 在第 40 行处删除 6 行（仅左侧有行）。
+    new_lines.drain(40..46);
+    // 在第 80 行处新增 8 行（仅右侧有行）。
+    new_lines.splice(
+        80..80,
+        (0..8).map(|i| format!("let added_line_{i} = {};", i + 1)),
+    );
+    let old = old_lines.join("\n") + "\n";
+    let new = new_lines.join("\n") + "\n";
+    let view = DiffView::new(
+        DiffSide::new("HEAD", &old, None, language),
+        DiffSide::new("Working", &new, None, language),
+    );
+    app.editor.show_diff("sample.rs", view);
+    app.relayout();
+    assert_eq!(app.layout.minimap.w, 0.0);
+
+    // 开启缩略图后，缩略图位于标题栏下方、编辑区右侧，正文停在缩略图左侧。
+    app.settings_toggle(Setting::Minimap);
+    paint(&mut app);
+    let map = app.layout.minimap;
+    assert!(map.w > 0.0);
+    assert_eq!(map.y, app.layout.editor.y + crate::app::diff::DIFF_HEADER);
+    let spans: Vec<_> = {
+        let view = app.editor.active().unwrap().diff.as_deref().unwrap();
+        let parts = app.diff_layout(view);
+        assert_eq!(parts.body.right(), map.x);
+        assert_eq!(view.hunks.len(), 3);
+        (0..3).map(|h| view.hunk_span(h)).collect()
+    };
+
+    // 检查像素：修改、删除、新增三处改动在缩略图左缘色条与整行色带均与未改动行不同。
+    let sample_pixels = |app: &mut App, row_f: f64| -> (u32, u32) {
+        let renderer = app.frame.renderer.take().unwrap();
+        let scale = renderer.scale_factor();
+        let image = renderer.image().unwrap();
+        let at = |x: f32, y: f32| {
+            let (px, py) = ((x * scale) as usize, (y * scale) as usize);
+            image.pixels[py * image.width as usize + px]
+        };
+        let y = map.y + row_f as f32 * crate::theme::MINIMAP_ROW + 1.0;
+        let pair = (at(map.x + 1.5, y), at(map.right() - 4.0, y));
+        app.frame.renderer = Some(renderer);
+        pair
+    };
+    let unchanged = sample_pixels(&mut app, 2.0);
+    let modified = sample_pixels(&mut app, (spans[0].start + spans[0].end) / 2.0);
+    let deleted = sample_pixels(&mut app, (spans[1].start + spans[1].end) / 2.0);
+    let added = sample_pixels(&mut app, (spans[2].start + spans[2].end) / 2.0);
+    assert_ne!(modified.0, unchanged.0, "修改块左缘色条应高亮");
+    assert_ne!(modified.1, unchanged.1, "修改块整行色带应高亮");
+    assert_ne!(deleted.0, unchanged.0, "删除块左缘色条应高亮");
+    assert_ne!(deleted.1, unchanged.1, "删除块整行色带应高亮");
+    assert_ne!(added.0, unchanged.0, "新增块左缘色条应高亮");
+    assert_ne!(added.1, unchanged.1, "新增块整行色带应高亮");
+    assert_ne!(added.0, deleted.0, "新增与删除颜色应可区分");
+
+    // 切换到单栏差异：修改块在缩略图内先红（删）后绿（增）。
+    app.press_diff(DiffTarget::Layout);
+    paint(&mut app);
+    let (mod_old_mid, mod_new_mid) = {
+        let view = app.editor.active().unwrap().diff.as_deref().unwrap();
+        assert!(view.is_unified());
+        let span = view.hunk_span(0);
+        let old_len = view.hunk_rows[LEFT][0].len() as f64;
+        (span.start + old_len / 2.0, span.start + old_len + 1.5)
+    };
+    let unified_del = sample_pixels(&mut app, mod_old_mid);
+    let unified_add = sample_pixels(&mut app, mod_new_mid);
+    assert_ne!(unified_del.0, unified_add.0, "单栏修改块应区分删除与新增色");
+
+    // 点击缩略图底部可滚动差异视图。
+    let before = app.editor.active().unwrap().scroll_line;
+    app.on_mouse_move(map.x + 12.0, map.bottom() - 2.0);
+    assert_eq!(app.pointer.hover, Hover::Minimap);
+    app.on_mouse_down(MouseButton::Left);
+    app.on_mouse_up(MouseButton::Left);
+    assert!(app.editor.active().unwrap().scroll_line > before);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

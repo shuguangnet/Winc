@@ -199,8 +199,8 @@ fn commit_view_commits_only_the_checked_files() {
     assert_eq!(std::fs::read_to_string(&main).unwrap(), before);
     assert!(root.join("scratch.txt").exists());
     // 勾上以后，未跟踪的文件移到废纸篓（测试中直接删除）。
-    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Untracked));
-    app.press_commit(CommitTarget::GroupRevert(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Changes));
+    app.press_commit(CommitTarget::GroupRevert(CommitGroup::Changes));
     assert!(!root.join("scratch.txt").exists());
     assert!(app.git.status.as_ref().unwrap().entries.is_empty());
 
@@ -240,29 +240,37 @@ fn untracked_files_stay_out_of_the_commit_until_checked() {
     paint(&mut app);
     let (main, new) = (root.join("src/main.rs"), root.join("src/new.rs"));
     let status = app.git.status.clone().unwrap();
-    let entry = status.entries.iter().find(|e| e.path == new).unwrap();
+    let new_idx = status.entries.iter().position(|e| e.path == new).unwrap();
+    let entry = &status.entries[new_idx];
 
-    // 未跟踪的文件单独成组，默认显示但不勾，不计入提交范围。
-    assert!(!app.git.commit.group_collapsed(CommitGroup::Untracked));
+    // 未跟踪的文件与已跟踪改动同在「更改」一组，默认显示但不勾，不计入提交范围。
+    let groups: Vec<_> = app
+        .commit_rows()
+        .iter()
+        .filter(|r| matches!(r, CommitRow::Group(_)))
+        .cloned()
+        .collect();
+    assert_eq!(groups, [CommitRow::Group(CommitGroup::Changes)]);
+    assert!(!app.git.commit.group_collapsed(CommitGroup::Changes));
     assert!(!app.git.commit.checked(entry));
     assert_eq!(
-        app.git.commit.group_state(&status, CommitGroup::Untracked),
-        None
+        app.git.commit.group_state(&status, CommitGroup::Changes),
+        Some(false)
     );
     assert_eq!(app.commit_files(), [main.clone(), new.clone()]);
     assert_eq!(app.commit_scope(), Some(CommitScope::Staged(1)));
 
     // 收起和展开不改变勾选；收起时切换文件跳过这一组。
-    app.press_commit(CommitTarget::Group(CommitGroup::Untracked));
-    assert_eq!(app.commit_files(), std::slice::from_ref(&main));
+    app.press_commit(CommitTarget::Group(CommitGroup::Changes));
+    assert!(app.commit_files().is_empty());
     assert!(!app.git.commit.checked(entry));
-    app.press_commit(CommitTarget::Group(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::Group(CommitGroup::Changes));
     assert_eq!(app.commit_files(), [main.clone(), new.clone()]);
 
-    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::Check(new_idx));
     assert!(app.git.commit.checked(entry));
     assert_eq!(app.commit_scope(), Some(CommitScope::Staged(2)));
-    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::Check(new_idx));
     assert!(!app.git.commit.checked(entry));
 
     // 没有勾上时提交只包含已跟踪的改动，未跟踪的文件仍未跟踪。
@@ -275,7 +283,7 @@ fn untracked_files_stay_out_of_the_commit_until_checked() {
 
     // 勾上以后随提交加入仓库；提交后勾选回到默认。
     assert_eq!(app.commit_scope(), None);
-    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Changes));
     app.git.commit.message.set_text("加入新文件");
     app.git_commit();
     assert!(app.git.status.as_ref().unwrap().entries.is_empty());

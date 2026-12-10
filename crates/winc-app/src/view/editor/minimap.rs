@@ -6,10 +6,14 @@
 use std::collections::HashMap;
 use std::ops::ControlFlow;
 
+use winc_core::wrap::{self, Breaks};
+use winc_editor::diff_view::{DiffView, LEFT, RIGHT, SideRow};
 use winc_syntax::Token;
 
 use super::*;
+use crate::app::HunkKind;
 use crate::theme::MINIMAP_ROW;
+use crate::view::diff::{hunk_shade, line_chars};
 
 /// 一列字符的宽度（逻辑像素）。
 ///
@@ -17,6 +21,8 @@ use crate::theme::MINIMAP_ROW;
 const CELL: f32 = 0.75;
 /// 小块左边留出的空隙（逻辑像素）。
 const PAD: f32 = 4.0;
+/// 缩略图左缘改动色条的宽度（逻辑像素）：落在 `PAD` 留白内，不与代码小块重叠。
+const DIFF_STRIPE: f32 = 3.0;
 /// 滑块的圆角半径（逻辑像素）。
 const SLIDER_RADIUS: f32 = 3.0;
 /// 一道小块的高度（逻辑像素），略低于行高，相邻两行之间留出间隙。
@@ -29,6 +35,44 @@ const OPACITY: f32 = 0.75;
 ///
 /// 取自调参：低于 `OPACITY`，使代码与注释易于区分。
 const COMMENT_OPACITY: f32 = 0.4;
+
+/// 在缩略图 `area` 中绘制一段改动高亮：整行铺一层半透明色带，并在左缘绘制一道实色细条。
+///
+/// `y1 <= y0` 时表示该处仅有删除行（占据 0 行高度），绘制一道 2 逻辑像素高的横线与左缘小块，
+/// 避免纯删除改动在缩略图中漏掉。
+fn draw_hunk_band(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    y0: f32,
+    y1: f32,
+    shade: DiffShade,
+    dark: bool,
+) {
+    let band_alpha = if dark { 0.34 } else { 0.26 };
+    if y1 > y0 {
+        let h = (y1 - y0).max(MINIMAP_ROW);
+        frame.rect_clipped(
+            Rect::new(area.x, y0, area.w, h),
+            shade.mark.alpha(shade.mark.a * band_alpha),
+            0.0,
+            area,
+        );
+        frame.rect_clipped(Rect::new(area.x, y0, DIFF_STRIPE, h), shade.mark, 0.0, area);
+    } else {
+        frame.rect_clipped(
+            Rect::new(area.x, y0 - 1.0, area.w, 2.0),
+            shade.mark.alpha(shade.mark.a * 0.85),
+            0.0,
+            area,
+        );
+        frame.rect_clipped(
+            Rect::new(area.x, y0 - 2.0, DIFF_STRIPE, 4.0),
+            shade.mark,
+            0.0,
+            area,
+        );
+    }
+}
 
 /// 缩略图中各行的小块，跨帧复用。
 ///
@@ -81,10 +125,27 @@ pub(super) fn draw_minimap(app: &mut App, frame: &mut Frame<'_>, index: usize) {
     let color = if active { p.selected_inactive } else { p.hover };
     frame.rect_clipped(slider, color, SLIDER_RADIUS, area);
 
-    // 光标所在行的底色绘制在代码下方，标出光标的位置。
-    let caret = doc.row_of(doc.text().line_of(doc.selection.head));
     // 行号先相减再转为 `f32`：超过 2²⁴ 的行号 `f32` 无法逐一表示。
     let row_y = |row: usize| area.y + (row as f64 - first as f64) as f32 * MINIMAP_ROW;
+
+    // Git 改动高亮绘制在滑块之上、代码小块下方，滑块内外均能清楚辨认修改位置。
+    let hunks = if app.merge_panes_placed() {
+        Default::default()
+    } else {
+        app.git.changes.hunks(doc.id)
+    };
+    for hunk in hunks.iter() {
+        let rows = ruler_rows(doc, hunk);
+        let y0 = row_y(rows.start);
+        let y1 = if rows.is_empty() { y0 } else { row_y(rows.end) };
+        if y1 + 2.0 < area.y || y0 - 2.0 >= area.bottom() {
+            continue;
+        }
+        draw_hunk_band(frame, area, y0, y1, hunk_shade(p, hunk), p.dark);
+    }
+
+    // 光标所在行的底色绘制在代码下方，标出光标的位置。
+    let caret = doc.row_of(doc.text().line_of(doc.selection.head));
     let caret = Rect::new(area.x, row_y(caret), area.w, STROKE);
     frame.rect_clipped(caret, p.accent.alpha(p.accent.a * 0.5), 0.0, area);
 
@@ -284,6 +345,185 @@ fn strokes(
     }
     if let Some((cells, kind)) = run {
         f(cells.start..cells.end.min(columns), kind);
+    }
+}
+
+/// 绘制差异标签右侧的缩略图：按滚动坐标高亮每处新增、修改与删除区间，并在其上绘制代码小块。
+///
+/// 当前布局没有缩略图时不执行任何操作。`(first, slider, active)` 由调用方在取出 `DiffView`
+/// 之前通过 [`App::minimap_view`] 计算，与点击、拖动缩略图保持完全一致的坐标。
+pub(in crate::view) fn draw_diff_minimap(
+    app: &App,
+    frame: &mut Frame<'_>,
+    view: &DiffView,
+    index: usize,
+    (first, slider, active): (usize, Rect, bool),
+) {
+    let area = app.layout.minimap;
+    if area.w <= 0.0 || area.h <= 0.0 {
+        return;
+    }
+    let p = app.palette;
+    frame.rect_clipped(
+        Rect::new(area.x, area.y, 1.0, area.h),
+        p.separator,
+        0.0,
+        area,
+    );
+
+    let color = if active { p.selected_inactive } else { p.hover };
+    frame.rect_clipped(slider, color, SLIDER_RADIUS, area);
+
+    let pos_y = |pos: f64| area.y + (pos - first as f64) as f32 * MINIMAP_ROW;
+
+    // 标出每处改动：单栏修改先红（删除）后绿（新增），并排按改动种类着色；跳转聚焦的一处左缘标强调色。
+    for (h, hunk) in view.hunks.iter().enumerate() {
+        let span = view.hunk_span(h);
+        let (y0, y1) = (pos_y(span.start), pos_y(span.end));
+        if y1 + 2.0 < area.y || y0 - 2.0 >= area.bottom() {
+            continue;
+        }
+        if view.is_unified() && HunkKind::of(hunk) == HunkKind::Modified {
+            let old_rows = view.hunk_rows[LEFT][h].len() as f64;
+            let y_mid = pos_y(span.start + old_rows);
+            if y_mid > y0 {
+                draw_hunk_band(frame, area, y0, y_mid, p.diff_deleted, p.dark);
+            }
+            if y1 > y_mid {
+                draw_hunk_band(frame, area, y_mid, y1, p.diff_added, p.dark);
+            }
+        } else {
+            draw_hunk_band(frame, area, y0, y1, hunk_shade(p, hunk), p.dark);
+        }
+        if view.focus.is_some_and(|(focus, _)| focus == h) {
+            let h_px = (y1 - y0).max(MINIMAP_ROW);
+            frame.rect_clipped(
+                Rect::new(area.x, y0, DIFF_STRIPE, h_px),
+                p.accent,
+                0.0,
+                area,
+            );
+        }
+    }
+
+    let total = view.scroll_rows();
+    let shown = (area.h / MINIMAP_ROW).ceil() as usize;
+    let end = (first + shown).min(total);
+    if first >= end {
+        return;
+    }
+
+    let columns = ((area.w - PAD) / CELL) as usize;
+    let tab_width = app.editor.documents[index].tab_width(app.editor.tab_width);
+    let view_wrap = view.wrap();
+    let unified = view.is_unified();
+    let mut h_idx = 0;
+    while h_idx < view.hunks.len() && view.hunk_span(h_idx).end <= first as f64 {
+        h_idx += 1;
+    }
+
+    let mut chars = Vec::with_capacity(128);
+    let mut tokens = Vec::with_capacity(32);
+    let mut loaded: Option<(usize, usize)> = None;
+    let mut breaks = Breaks::default();
+    let mut states = [LineState::Normal; 2];
+
+    for pos in first..end {
+        let y = pos_y(pos as f64);
+        if y >= area.bottom() {
+            break;
+        }
+        let target = if unified {
+            view.unified_row(pos)
+        } else {
+            let pos_f = pos as f64;
+            while h_idx < view.hunks.len() && view.hunk_span(h_idx).end <= pos_f {
+                h_idx += 1;
+            }
+            let deleted_only = h_idx < view.hunks.len()
+                && view.hunk_span(h_idx).contains(&pos_f)
+                && view.hunk_rows[RIGHT][h_idx].is_empty();
+            if deleted_only {
+                let row = view.row_at(LEFT, pos_f).floor() as usize;
+                (row < view.rows[LEFT].len()).then_some((LEFT, row))
+            } else {
+                let r = view.row_at(RIGHT, pos_f).floor() as usize;
+                if r < view.rows[RIGHT].len() {
+                    Some((RIGHT, r))
+                } else {
+                    let l = view.row_at(LEFT, pos_f).floor() as usize;
+                    (l < view.rows[LEFT].len()).then_some((LEFT, l))
+                }
+            }
+        };
+        let Some((side, row)) = target else {
+            continue;
+        };
+        let (line, part) = match view.rows[side].get(row) {
+            Some(SideRow::Fold { .. }) => {
+                if y + 1.0 > area.y {
+                    frame.rect_clipped(
+                        Rect::new(area.x + PAD, y + 0.5, (area.w - PAD * 2.0).max(0.0), 1.0),
+                        p.text_dim.alpha(0.28),
+                        0.0,
+                        area,
+                    );
+                }
+                continue;
+            }
+            Some(&SideRow::Line { line, part, .. }) => (line, part),
+            None => continue,
+        };
+        if loaded != Some((side, line)) {
+            loaded = Some((side, line));
+            let text_side = view.side(side);
+            line_chars(text_side, line, &mut chars);
+            breaks = match view_wrap {
+                Some((width, tab)) => wrap::breaks(&chars, width, tab),
+                None => Breaks::default(),
+            };
+            if breaks.starts.is_empty() && chars.len() > columns {
+                chars.truncate(columns);
+            }
+            let state = text_side
+                .highlighter
+                .known_state(line)
+                .unwrap_or(states[side]);
+            let language = text_side.highlighter.language();
+            tokens.clear();
+            let next = winc_syntax::highlight_line(language, &chars, state, &mut tokens, &mut 0);
+            states[side] = next;
+        }
+        if y + STROKE <= area.y {
+            continue;
+        }
+        let part = part.min(breaks.rows().saturating_sub(1));
+        let range = breaks.range(part, chars.len());
+        let segment = (
+            range.start..range.end.min(chars.len()),
+            breaks.indent_of(part),
+        );
+        strokes(
+            (&chars, &tokens),
+            segment,
+            tab_width,
+            columns,
+            |cells, kind| {
+                let color = p.token(kind);
+                let rect = Rect::new(
+                    area.x + PAD + cells.start as f32 * CELL,
+                    y,
+                    cells.len() as f32 * CELL,
+                    STROKE,
+                );
+                let opacity = if kind == TokenKind::Comment {
+                    COMMENT_OPACITY
+                } else {
+                    OPACITY
+                };
+                frame.rect_clipped(rect, color.alpha(color.a * opacity), 0.0, area);
+            },
+        );
     }
 }
 

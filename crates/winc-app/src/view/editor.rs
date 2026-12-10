@@ -18,6 +18,7 @@ use area::draw_text_area;
 pub(super) use caret::*;
 pub(super) use glyphs::*;
 pub(crate) use minimap::MinimapRows;
+pub(in crate::view) use minimap::draw_diff_minimap;
 pub(in crate::view) use picture::*;
 use placeholder::*;
 pub(crate) use ruler::*;

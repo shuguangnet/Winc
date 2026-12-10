@@ -105,8 +105,8 @@ fn only_the_staged_hunks_are_committed() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 暂存区视图：已暂存的文件列在「已暂存的更改」一组，其余在「更改」和「未跟踪的文件」；没有
-/// 勾选框，行尾和组标题上是加号、减号；只暂存了一部分的文件两组都有。提交取暂存区的内容。
+/// 暂存区视图：已暂存的文件列在「已暂存的更改」一组，其余（含未跟踪的文件）都在「更改」一组；
+/// 没有勾选框，行尾和组标题上是加号、减号；只暂存了一部分的文件两组都有。提交取暂存区的内容。
 #[test]
 fn the_staging_view_groups_staged_changes_and_has_plus_and_minus() {
     let dir = search_folder("git-staging-view");
@@ -199,26 +199,34 @@ fn untracked_files_stay_out_of_the_commit_until_staged() {
     paint(&mut app);
     let (main, new) = (root.join("src/main.rs"), root.join("src/new.rs"));
     let status = app.git.status.clone().unwrap();
+    let new_idx = status.entries.iter().position(|e| e.path == new).unwrap();
 
-    // 未跟踪的文件单独成组，默认显示但不勾；没有暂存任何内容时「提交全部」不含未跟踪的文件。
-    assert!(!app.git.commit.group_collapsed(CommitGroup::Untracked));
+    // 未跟踪的文件与已跟踪改动同在「更改」一组，默认未暂存；没有暂存任何内容时「提交全部」不含未跟踪的文件。
+    let groups: Vec<_> = app
+        .commit_rows()
+        .iter()
+        .filter(|r| matches!(r, CommitRow::Group(_)))
+        .cloned()
+        .collect();
+    assert_eq!(groups, [CommitRow::Group(CommitGroup::Changes)]);
+    assert!(!app.git.commit.group_collapsed(CommitGroup::Changes));
     assert_eq!(file_state(&app, &new), None);
     assert_eq!(
-        app.git.commit.group_state(&status, CommitGroup::Untracked),
+        app.git.commit.group_state(&status, CommitGroup::Changes),
         None
     );
     assert_eq!(app.commit_files(), [main.clone(), new.clone()]);
     assert_eq!(app.commit_scope(), Some(CommitScope::All(1)));
 
-    // 收起和展开不改变勾选；收起时切换文件跳过这一组。
-    app.press_commit(CommitTarget::Group(CommitGroup::Untracked));
-    assert_eq!(app.commit_files(), std::slice::from_ref(&main));
+    // 收起和展开不改变暂存状态；收起时切换文件跳过这一组。
+    app.press_commit(CommitTarget::Group(CommitGroup::Changes));
+    assert!(app.commit_files().is_empty());
     assert_eq!(file_state(&app, &new), None);
-    app.press_commit(CommitTarget::Group(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::Group(CommitGroup::Changes));
     assert_eq!(app.commit_files(), [main.clone(), new.clone()]);
 
-    // 勾上即暂存：成为新增的文件，移到「更改」一组；这时只提交暂存区里的它。
-    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Untracked));
+    // 暂存后成为新增的文件，移到「已暂存的更改」一组；这时只提交暂存区里的它。
+    app.press_commit(CommitTarget::StageFile(new_idx, true));
     assert_eq!(file_state(&app, &new), Some(true));
     let status = app.git.status.clone().unwrap();
     assert!(status.entries.iter().all(|e| !e.untracked()));
@@ -238,7 +246,7 @@ fn untracked_files_stay_out_of_the_commit_until_staged() {
     assert_eq!(app.commit_scope(), None);
     app.git.commit.message.set_text("加入新文件");
     assert!(app.commit_blocker(&status).is_some());
-    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Untracked));
+    app.press_commit(CommitTarget::GroupStage(CommitGroup::Changes));
     app.git_commit();
     assert!(app.git.status.as_ref().unwrap().entries.is_empty());
 
@@ -508,7 +516,7 @@ fn the_commit_button_says_commit_all_until_something_is_staged() {
     // 没有暂存任何内容时提交全部已跟踪文件的改动；暂存以后只提交暂存区里的文件。
     assert_eq!(app.commit_scope(), Some(CommitScope::All(1)));
     app.press_commit(CommitTarget::GroupCheck(CommitGroup::Changes));
-    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(1)));
+    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(2)));
 
     // 修改上一次提交时不写范围。
     app.git.commit.amend = true;
@@ -518,7 +526,7 @@ fn the_commit_button_says_commit_all_until_something_is_staged() {
     // 游离 `HEAD` 时也写文件数，分支写在上方的分支行里。
     git_in(&root, &["checkout", "-q", "--detach"]);
     app.git_refresh();
-    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(1)));
+    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(2)));
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -581,11 +589,11 @@ fn the_staging_area_setting_and_the_menu_item_are_one_switch() {
         let titles = rows.iter().filter(|r| matches!(r, CommitRow::Group(_)));
         titles.cloned().collect()
     };
-    // 暂存区中没有内容：只有「更改」和「未跟踪的文件」，按钮是「提交全部」。
+    // 暂存区中没有内容：只有「更改」（包含未跟踪的文件），按钮是「提交全部」。
     assert_eq!(app.commit_scope(), Some(CommitScope::All(1)));
-    assert!(!groups(&app).contains(&CommitRow::Group(CommitGroup::Staged)));
+    assert_eq!(groups(&app), [CommitRow::Group(CommitGroup::Changes)]);
 
-    // 暂存文件后立刻显示「已暂存的更改」，并且状态变更能被 `entries_changed` 识别。
+    // 暂存文件后立刻显示「已暂存的更改」，未跟踪的文件仍留在「更改」中，且状态变更能被 `entries_changed` 识别。
     paint(&mut app);
     let before_status = app.git.status.clone().unwrap();
     app.press_commit(CommitTarget::StageFile(0, true));
@@ -594,8 +602,13 @@ fn the_staging_area_setting_and_the_menu_item_are_one_switch() {
         &before_status,
         &after_status
     ));
-    assert!(groups(&app).contains(&CommitRow::Group(CommitGroup::Staged)));
-    assert!(!groups(&app).contains(&CommitRow::Group(CommitGroup::Changes)));
+    assert_eq!(
+        groups(&app),
+        [
+            CommitRow::Group(CommitGroup::Staged),
+            CommitRow::Group(CommitGroup::Changes),
+        ]
+    );
 
     // 可通过菜单切回「变更列表」勾选式，也可通过设置重新切回暂存区视图。
     app.run_commit_more_command(CommitChangeList);

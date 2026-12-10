@@ -389,6 +389,7 @@ impl App {
             .is_none()
             .then(|| self.diff_read_pos(side, line, cell))
             .flatten();
+        let reserve = self.diff_minimap_reserve();
         let doc = &mut self.editor.documents[index];
         let Some(view) = doc.diff.as_deref_mut() else {
             return;
@@ -398,7 +399,7 @@ impl App {
             side,
             range: (pos, pos),
         });
-        let parts = diff_parts(self.layout.editor, view, self.metrics.cell);
+        let parts = diff_parts_in(self.layout.editor, reserve, view, self.metrics.cell);
         let visible = f64::from(parts.body.h / self.fonts.line_height);
         let row = row as f64;
         let top = if view.is_unified() {
@@ -425,6 +426,7 @@ impl App {
         let tab_width = self.editor.tab_width;
         let lh = self.fonts.line_height;
         let editor = self.layout.editor;
+        let reserve = self.diff_minimap_reserve();
         let cell = self.metrics.cell;
         let Some(view) = self.editor.documents[index].diff.as_deref_mut() else {
             return 0.0;
@@ -432,7 +434,7 @@ impl App {
         if view.collapses() {
             return 0.0;
         }
-        let body = diff_parts(editor, view, cell).body.h / lh;
+        let body = diff_parts_in(editor, reserve, view, cell).body.h / lh;
         let max = sticky_limit(body as usize);
         let own = view.side_mut(side).scope_depth(line, tab_width).min(max);
         if view.is_unified() {
@@ -948,6 +950,7 @@ impl App {
         let tab_width = self.editor.active_tab_width();
         let resizing = self.text_width_changing();
         let (editor, cell) = (self.layout.editor, self.metrics.cell);
+        let reserve = self.diff_minimap_reserve();
         let line_height = self.fonts.line_height;
         let Some(doc) = self.editor.active_mut() else {
             return false;
@@ -958,7 +961,7 @@ impl App {
         if resizing && wrap && view.is_wrapping() {
             return true;
         }
-        let parts = diff_parts(editor, view, cell);
+        let parts = diff_parts_in(editor, reserve, view, cell);
         let text_w = parts.panes[LEFT].text.w.min(parts.panes[RIGHT].text.w);
         let cols = ((text_w - 2.0 * DIFF_TEXT_PAD) / cell).floor().max(1.0) as usize;
 
@@ -1022,7 +1025,7 @@ impl App {
             let Some(view) = self.editor.documents[index].diff.as_deref() else {
                 return;
             };
-            let parts = diff_parts(self.layout.editor, view, cell);
+            let parts = self.diff_layout(view);
             (
                 parts.panes[side].text.w - DIFF_TEXT_PAD,
                 f64::from(parts.body.h / self.fonts.line_height),
@@ -1285,10 +1288,29 @@ impl DiffHScroll {
 }
 
 impl App {
+    /// 差异标签显示缩略图时，正文向右让出的总宽度（缩略图加滚动条）；不显示时为 0。
+    pub(crate) fn diff_minimap_reserve(&self) -> f32 {
+        if self.layout.minimap.w > 0.0 {
+            (self.layout.editor.right() - self.layout.minimap.x).max(0.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// 返回当前窗口布局下差异 `view` 的几何（含右侧缩略图让出的宽度）。
+    pub(crate) fn diff_layout(&self, view: &DiffView) -> DiffParts {
+        diff_parts_in(
+            self.layout.editor,
+            self.diff_minimap_reserve(),
+            view,
+            self.metrics.cell,
+        )
+    }
+
     /// 返回当前差异标签的横向滚动范围和轨道；当前标签不是差异时返回 `None`。
     pub(crate) fn diff_hscroll(&self) -> Option<DiffHScroll> {
         let view = self.editor.active()?.diff.as_deref()?;
-        let parts = diff_parts(self.layout.editor, view, self.metrics.cell);
+        let parts = self.diff_layout(view);
         let tab_width = self.editor.active_tab_width();
         Some(DiffHScroll::of(&parts, view, self.metrics.cell, tab_width))
     }
@@ -1298,9 +1320,23 @@ impl App {
 ///
 /// 中间从左到右依次是「»」、左侧行号栏、连接带、右侧行号栏、勾选框，两侧文字区平分剩余宽度；
 /// 行号栏按两侧最大行号的位数定宽。
+#[cfg(test)]
 pub(crate) fn diff_parts(editor: Rect, view: &DiffView, cell: f32) -> DiffParts {
-    let width = editor.w.max(0.0);
-    let header = Rect::new(editor.x, editor.y, width, DIFF_HEADER);
+    diff_parts_in(editor, 0.0, view, cell)
+}
+
+/// 在编辑区 `editor` 中计算差异 `view` 的几何布局，正文向右让出 `minimap_reserve`（逻辑像素）。
+///
+/// 标题栏仍横贯整个 `editor`，右侧按钮贴近右边缘；正文、两侧文字区和水平滚动条停在缩略图左侧。
+pub(crate) fn diff_parts_in(
+    editor: Rect,
+    minimap_reserve: f32,
+    view: &DiffView,
+    cell: f32,
+) -> DiffParts {
+    let header_w = editor.w.max(0.0);
+    let width = (header_w - minimap_reserve.max(0.0)).max(0.0);
+    let header = Rect::new(editor.x, editor.y, header_w, DIFF_HEADER);
     let body = Rect::new(
         editor.x,
         header.bottom(),
@@ -1319,7 +1355,7 @@ pub(crate) fn diff_parts(editor: Rect, view: &DiffView, cell: f32) -> DiffParts 
         let checks = column(right_gutter.right(), DIFF_CHECKS);
         let sign = (DIFF_SIGN_CELLS * cell).round();
         let lines = column(checks.right(), sign);
-        let text = column(lines.right(), (editor.right() - lines.right()).max(0.0));
+        let text = column(lines.right(), (body.right() - lines.right()).max(0.0));
         let rect = column(editor.x, width);
         return DiffParts {
             header,
@@ -1366,7 +1402,7 @@ pub(crate) fn diff_parts(editor: Rect, view: &DiffView, cell: f32) -> DiffParts 
     let right_gutter = column(right_bar.right(), gutter_w);
     let right_text = column(
         right_gutter.right(),
-        (editor.right() - right_gutter.right()).max(0.0),
+        (body.right() - right_gutter.right()).max(0.0),
     );
     DiffParts {
         header,
@@ -1379,7 +1415,7 @@ pub(crate) fn diff_parts(editor: Rect, view: &DiffView, cell: f32) -> DiffParts 
                 text: left_text,
             },
             DiffPane {
-                rect: column(right_bar.x, (editor.right() - right_bar.x).max(0.0)),
+                rect: column(right_bar.x, (body.right() - right_bar.x).max(0.0)),
                 gutter: right_gutter,
                 number_end: right_gutter.right() - DIFF_GUTTER_PAD,
                 text: right_text,

@@ -289,3 +289,50 @@ fn shoot_overview_ruler() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+#[test]
+fn editor_minimap_highlights_git_changes() {
+    let Some((mut app, root)) = git_app("git-minimap-hunks", true) else {
+        return;
+    };
+    // `long_repo`：第 6 行（0-based 行 5）修改，第 51 行删除。
+    app.open_path(&root.join("src/main.rs"));
+    app.settings_toggle(Setting::Minimap);
+    paint(&mut app);
+    let map = app.layout.minimap;
+    assert!(map.w > 0.0);
+
+    let id = app.editor.active().unwrap().id;
+    let hunks = app.git.changes.hunks(id).to_vec();
+    assert_eq!(hunks.len(), 2);
+
+    let renderer = app.frame.renderer.take().unwrap();
+    let scale = renderer.scale_factor();
+    let image = renderer.image().unwrap();
+    let at = |x: f32, y: f32| {
+        let (px, py) = ((x * scale) as usize, (y * scale) as usize);
+        image.pixels[py * image.width as usize + px]
+    };
+    let y_of = |row: usize| map.y + row as f32 * crate::theme::MINIMAP_ROW + 0.5;
+    let unchanged_stripe = at(map.x + 1.5, y_of(2));
+    let modified_stripe = at(map.x + 1.5, y_of(5));
+    let modified_band = at(map.right() - 4.0, y_of(5));
+    let unchanged_band = at(map.right() - 4.0, y_of(2));
+    // 删除标记画在第 50 行的上沿。
+    let deleted_stripe = at(map.x + 1.5, map.y + 50.0 * crate::theme::MINIMAP_ROW);
+    app.frame.renderer = Some(renderer);
+
+    assert_ne!(
+        modified_stripe, unchanged_stripe,
+        "普通编辑器缩略图应标出修改行左缘色条"
+    );
+    assert_ne!(
+        modified_band, unchanged_band,
+        "普通编辑器缩略图应标出修改行底色"
+    );
+    assert_ne!(
+        deleted_stripe, unchanged_stripe,
+        "普通编辑器缩略图应标出纯删除位置"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

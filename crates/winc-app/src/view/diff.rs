@@ -26,7 +26,7 @@ use super::editor::{
 use super::*;
 use crate::app::diff::{DIFF_HSCROLL, DiffHScroll, DiffPane};
 use crate::app::vim::CaretShape;
-use crate::app::{DIFF_TEXT_PAD, DiffParts, DiffTarget, Focus, HunkKind, diff_parts};
+use crate::app::{DIFF_TEXT_PAD, DiffParts, DiffTarget, Focus, HunkKind, diff_parts_in};
 use crate::icons::Direction;
 use crate::layout::{GIT_LANE, Ruler, editor_content_height};
 
@@ -190,11 +190,14 @@ pub(super) fn draw_diff(app: &mut App, frame: &mut Frame<'_>, index: usize) {
         app.hits.diff.clear();
         return;
     }
-    // 绘制时需要推进两侧的着色状态，同时读取 `app` 的字体和配色：先从文档中取出差异，绘制后恢复。
+    // 绘制时需要推进两侧的着色状态，同时读取 `app` 的字体和配色：先算好缩略图和布局预留，
+    // 再从文档中取出差异，绘制后恢复。
+    let minimap = app.minimap_view();
+    let reserve = app.diff_minimap_reserve();
     let Some(mut view) = app.editor.documents[index].diff.take() else {
         return;
     };
-    let parts = diff_parts(app.layout.editor, &view, app.metrics.cell);
+    let parts = diff_parts_in(app.layout.editor, reserve, &view, app.metrics.cell);
     let doc = &app.editor.documents[index];
     let visible = f64::from(parts.body.h / app.fonts.line_height);
     // 滚动位置由两侧共用，各侧分别换算为自己的显示行（见 `DiffView::row_at`）。
@@ -223,6 +226,7 @@ pub(super) fn draw_diff(app: &mut App, frame: &mut Frame<'_>, index: usize) {
     let (scroll, _) = scroll;
     sticky::draw(app, frame, &mut view, &parts, scroll, pos, &mut hits);
     draw_header(app, frame, &view, &parts, pos, &mut hits);
+    super::editor::draw_diff_minimap(app, frame, &view, index, minimap);
     draw_overview(app, frame, &view, &parts, index);
 
     app.hits.diff = hits;

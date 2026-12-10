@@ -55,14 +55,12 @@ pub(crate) enum CommitName {
 /// 改动列表里的一组。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CommitGroup {
-    /// 已跟踪文件的改动和已暂存的新文件，默认勾上。
+    /// 更改：工作区中的改动与未跟踪的文件（勾选式下包含所有非冲突文件，暂存区视图下只含尚未暂存的文件）。
     Changes,
     /// 合并、拣选、变基时有冲突的文件。
     ///
     /// 冲突须先于其他改动处理，因此单独成组并排在最上方，不与普通改动混排。
     Conflicts,
-    /// 未跟踪的文件（状态字母 U）：默认不勾，只有勾上才随提交加入仓库。
-    Untracked,
     /// 暂存区中有内容的文件；只在暂存区视图中有。只暂存了一部分的文件同时列在「更改」一组。
     Staged,
 }
@@ -73,17 +71,15 @@ impl CommitGroup {
         CommitGroup::Conflicts,
         CommitGroup::Staged,
         CommitGroup::Changes,
-        CommitGroup::Untracked,
     ];
     /// 组的个数。
-    pub const COUNT: usize = 4;
+    pub const COUNT: usize = 3;
 
     /// 组的标题。
     pub fn title(self) -> &'static str {
         match self {
             CommitGroup::Changes => t!("git-commit-group-changes"),
             CommitGroup::Conflicts => t!("git-commit-group-conflicts"),
-            CommitGroup::Untracked => t!("git-commit-group-untracked"),
             CommitGroup::Staged => t!("git-commit-group-staged"),
         }
     }
@@ -94,18 +90,15 @@ impl CommitGroup {
 
     /// `entry` 是否属于这一组；`staging` 表示是否在暂存区视图中。
     ///
-    /// 暂存区视图中「更改」一组只含有未暂存改动的文件，全部暂存的文件只在「已暂存的更改」中；
-    /// 勾选式下没有「已暂存的更改」，已跟踪文件的改动都在「更改」中。
+    /// 暂存区视图中「更改」一组含有所有未暂存的改动与未跟踪的文件，全部暂存的文件只在「已暂存的
+    /// 更改」中；勾选式下没有「已暂存的更改」，所有非冲突文件（含未跟踪的文件）都在「更改」中。
     pub fn holds(self, entry: &Entry, staging: bool) -> bool {
         let plain = !entry.conflicted();
         match self {
             CommitGroup::Conflicts => entry.conflicted(),
             CommitGroup::Staged => staging && plain && entry.staged.is_some(),
-            CommitGroup::Changes if staging => {
-                plain && !entry.untracked() && entry.unstaged.is_some()
-            }
-            CommitGroup::Changes => plain && !entry.untracked(),
-            CommitGroup::Untracked => plain && entry.untracked(),
+            CommitGroup::Changes if staging => plain && entry.unstaged.is_some(),
+            CommitGroup::Changes => plain,
         }
     }
 }

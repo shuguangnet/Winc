@@ -204,11 +204,14 @@ impl App {
             scroll,
             self.max_scroll_line(),
         );
+        let visible = (self.scroll_track().h / self.fonts.line_height)
+            .floor()
+            .max(1.0);
         let slider = Rect::new(
             area.x,
             area.y + (scroll - first as f64) as f32 * MINIMAP_ROW,
             area.w,
-            self.visible_lines() as f32 * MINIMAP_ROW,
+            visible * MINIMAP_ROW,
         );
         (first, slider)
     }

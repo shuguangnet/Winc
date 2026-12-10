@@ -61,6 +61,7 @@ impl App {
         };
         // 匹配所在行的外层块固定在顶部时，匹配需要位于这些固定行之下。
         let sticky = self.diff_sticky_depth(index, side, line);
+        let reserve = self.diff_minimap_reserve();
         let Some(doc) = self.editor.active_mut() else {
             return;
         };
@@ -70,7 +71,7 @@ impl App {
         let text = &view.side(side).text;
         let (line, col) = text.pos_to_line_col(start);
         let last_line = text.line_of(end.saturating_sub(1).max(start));
-        let parts = diff_parts(self.layout.editor, view, self.metrics.cell);
+        let parts = diff_parts_in(self.layout.editor, reserve, view, self.metrics.cell);
         let pane = parts.panes[side].text;
         let cells = |col: usize| winc_core::text::col_to_cell(text.line(line), col, tab_width);
         let x = cells(col) as f32 * self.metrics.cell;

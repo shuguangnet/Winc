@@ -500,6 +500,7 @@ impl App {
         // 缩略图占的宽度（逻辑像素，经验值），右边一段让给滚动条。
         const MINIMAP_W: f32 = 84.0;
         self.layout.minimap = Rect::default();
+        let is_diff = self.editor.active().is_some_and(|doc| doc.diff.is_some());
         let shows_code = self.editor.active().is_some_and(|doc| {
             doc.shows_text()
                 && doc.diff.is_none()
@@ -507,7 +508,24 @@ impl App {
                 && doc.preview_mode() != winc_editor::PreviewMode::Preview
         });
         let l = &mut self.layout;
-        if self.config.minimap != Some(true) || !shows_code || l.editor.w < MINIMAP_MIN {
+        if self.config.minimap != Some(true)
+            || (!shows_code && !is_diff)
+            || l.editor.w < MINIMAP_MIN
+        {
+            return;
+        }
+        if is_diff {
+            let header = crate::app::diff::DIFF_HEADER;
+            let h = (l.editor.h - header).max(0.0);
+            if h <= 0.0 {
+                return;
+            }
+            l.minimap = Rect::new(
+                l.editor.right() - MINIMAP_W,
+                l.editor.y + header,
+                MINIMAP_W - SCROLLBAR_HIT,
+                h,
+            );
             return;
         }
         l.text.w = (l.text.w - MINIMAP_W).max(0.0);

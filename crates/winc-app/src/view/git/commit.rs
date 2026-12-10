@@ -1123,7 +1123,7 @@ fn commit_button_text(app: &App) -> String {
 }
 
 /// 按所在分组与视图模式返回文件行应显示的更改类型：暂存区视图中「已暂存的更改」显示暂存态，
-/// 「更改」「未跟踪的文件」显示工作区态。
+/// 「更改」显示工作区态。
 fn row_change(
     entry: &winc_editor::git::Entry,
     group: Option<CommitGroup>,
@@ -1131,9 +1131,7 @@ fn row_change(
 ) -> Change {
     match group {
         Some(CommitGroup::Staged) => entry.staged.unwrap_or_else(|| entry.shown()),
-        Some(CommitGroup::Changes | CommitGroup::Untracked) if staging => {
-            entry.unstaged.unwrap_or_else(|| entry.shown())
-        }
+        Some(CommitGroup::Changes) if staging => entry.unstaged.unwrap_or_else(|| entry.shown()),
         _ => entry.shown(),
     }
 }

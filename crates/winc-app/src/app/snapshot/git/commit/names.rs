@@ -805,6 +805,8 @@ fn the_commit_button_names_its_scope_only_for_a_plain_commit() {
 
     // 没有勾选、修改上一次提交时都不写范围。
     app.press_commit(CommitTarget::GroupCheck(CommitGroup::Changes));
+    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(2)));
+    app.press_commit(CommitTarget::GroupCheck(CommitGroup::Changes));
     assert_eq!(app.commit_scope(), None);
     app.press_commit(CommitTarget::GroupCheck(CommitGroup::Changes));
     app.git.commit.amend = true;
@@ -814,7 +816,7 @@ fn the_commit_button_names_its_scope_only_for_a_plain_commit() {
     // 游离 `HEAD` 时也写文件数，分支写在上方的分支行里。
     git_in(&root, &["checkout", "-q", "--detach"]);
     app.git_refresh();
-    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(1)));
+    assert_eq!(app.commit_scope(), Some(CommitScope::Staged(2)));
 
     let _ = std::fs::remove_dir_all(&root);
 }

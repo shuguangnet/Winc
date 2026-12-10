@@ -52,13 +52,12 @@ fn other_repositories_are_listed_after_the_current_one_and_a_click_switches() {
 
     // 有更改的仓库按仓库列表的顺序每个一节：当前仓库的标题行下面是它的改动列表，另一个仓库的标题行
     // 下面按组列出它的文件，一起滚动。
-    use crate::app::OtherGroup::{Changes, Untracked};
+    use crate::app::OtherGroup::Changes;
     let listed = [
         OtherRow::Current,
         OtherRow::Repository(1),
         OtherRow::Group(1, Changes),
         OtherRow::File(1, 0),
-        OtherRow::Group(1, Untracked),
         OtherRow::File(1, 1),
     ];
     assert_eq!(app.commit_other_rows(), listed);
@@ -75,7 +74,7 @@ fn other_repositories_are_listed_after_the_current_one_and_a_click_switches() {
     let header = hit(&app, CommitTarget::OtherRepository(1));
     let last = hit(&app, CommitTarget::File(1));
     assert_eq!(header.y, last.y + COMMIT_ROW);
-    assert_eq!(rows, 4);
+    assert_eq!(rows, 3);
 
     // 折叠：另一个仓库只剩标题行；当前仓库一节也只剩标题行，下面的仓库紧跟在它后面。
     app.press_commit(CommitTarget::OtherFold(1));
@@ -148,7 +147,7 @@ fn other_repositories_are_listed_after_the_current_one_and_a_click_switches() {
     // 展开该组：当前仓库在其中占一行；再点一次收起。
     app.press_commit(CommitTarget::QuietRepositories);
     assert_eq!(
-        app.commit_other_rows()[5..],
+        app.commit_other_rows()[4..],
         [OtherRow::QuietGroup, OtherRow::Current]
     );
     app.git.commit.fold_motion = None;

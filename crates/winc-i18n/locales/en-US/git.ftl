@@ -825,7 +825,6 @@ git-change-popup-more-lines = { $count ->
 git-commit-group-changes = Changes
 git-commit-group-staged = Staged Changes
 git-commit-group-conflicts = Conflicts
-git-commit-group-untracked = Untracked Files
 git-commit-open-deleted = The file was deleted and can’t be opened
 git-commit-blocker-conflicts = { $count ->
     [one] { $count } file still has unresolved conflicts

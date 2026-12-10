@@ -15,10 +15,8 @@ pub(crate) enum OtherGroup {
     Conflicts,
     /// 暂存区视图：已暂存的更改。
     Staged,
-    /// 勾选式：已跟踪文件的更改；暂存区视图：尚未暂存的更改（含未跟踪的文件）。
+    /// 勾选式：所有非冲突文件的更改（含未跟踪的文件）；暂存区视图：尚未暂存的更改（含未跟踪的文件）。
     Changes,
-    /// 勾选式：未跟踪的文件。
-    Untracked,
 }
 
 impl OtherGroup {
@@ -28,7 +26,6 @@ impl OtherGroup {
             OtherGroup::Conflicts => t!("git-commit-group-conflicts"),
             OtherGroup::Staged => t!("git-commit-group-staged"),
             OtherGroup::Changes => t!("git-commit-group-changes"),
-            OtherGroup::Untracked => t!("git-commit-group-untracked"),
         }
     }
 
@@ -40,8 +37,7 @@ impl OtherGroup {
             (OtherGroup::Changes, true) => {
                 !entry.conflicted() && (entry.unstaged.is_some() || !commits_staged(entry))
             }
-            (OtherGroup::Changes, false) => !entry.conflicted() && !entry.untracked(),
-            (OtherGroup::Untracked, _) => !entry.conflicted() && entry.untracked(),
+            (OtherGroup::Changes, false) => !entry.conflicted(),
         }
     }
 }
@@ -182,11 +178,7 @@ impl App {
                     OtherGroup::Staged,
                     OtherGroup::Changes,
                 ],
-                false => &[
-                    OtherGroup::Conflicts,
-                    OtherGroup::Changes,
-                    OtherGroup::Untracked,
-                ],
+                false => &[OtherGroup::Conflicts, OtherGroup::Changes],
             };
             for &group in groups {
                 let entries = status.entries.iter().enumerate();

@@ -497,8 +497,11 @@ impl App {
     fn place_minimap(&mut self) {
         // 编辑区窄于该宽度时不显示（逻辑像素，经验值）：优先留给代码。
         const MINIMAP_MIN: f32 = 440.0;
-        // 缩略图占的宽度（逻辑像素，经验值），右边一段让给滚动条。
+        // 普通编辑器缩略图占的宽度（逻辑像素，经验值），右边一段让给滚动条。
         const MINIMAP_W: f32 = 84.0;
+        // 差异视图在宽窗口下加宽缩略图，使整像素列宽能清晰展示缩进层级与差异色块。
+        const DIFF_MINIMAP_W: f32 = 108.0;
+        const DIFF_MINIMAP_WIDE: f32 = 720.0;
         self.layout.minimap = Rect::default();
         let is_diff = self.editor.active().is_some_and(|doc| doc.diff.is_some());
         let shows_code = self.editor.active().is_some_and(|doc| {
@@ -520,10 +523,15 @@ impl App {
             if h <= 0.0 {
                 return;
             }
+            let width = if l.editor.w >= DIFF_MINIMAP_WIDE {
+                DIFF_MINIMAP_W
+            } else {
+                MINIMAP_W
+            };
             l.minimap = Rect::new(
-                l.editor.right() - MINIMAP_W,
+                l.editor.right() - width,
                 l.editor.y + header,
-                MINIMAP_W - SCROLLBAR_HIT,
+                width - SCROLLBAR_HIT,
                 h,
             );
             return;

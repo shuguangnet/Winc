@@ -12,65 +12,187 @@ use winc_syntax::Token;
 
 use super::*;
 use crate::app::HunkKind;
-use crate::theme::MINIMAP_ROW;
-use crate::view::diff::{hunk_shade, line_chars};
+use crate::theme::{DIFF_MINIMAP_ROW, MINIMAP_ROW};
+use crate::view::diff::line_chars;
 
-/// 一列字符的宽度（逻辑像素）。
+/// 普通编辑器缩略图一列字符的宽度（逻辑像素）。
 ///
-/// 取自调参：缩略图可容纳约 100 列代码，长行不会在右边缘整齐截断。
+/// 取自调参：缩略图可容纳约 90 列代码，长行不会在右边缘整齐截断。
 const CELL: f32 = 0.75;
-/// 小块左边留出的空隙（逻辑像素）。
+/// 普通编辑器缩略图小块左边留出的空隙（逻辑像素）。
 const PAD: f32 = 4.0;
-/// 缩略图左缘改动色条的宽度（逻辑像素）：落在 `PAD` 留白内，不与代码小块重叠。
-const DIFF_STRIPE: f32 = 3.0;
+/// 普通编辑器缩略图左缘改动色条的宽度（逻辑像素）。
+const EDITOR_DIFF_STRIPE: f32 = 3.0;
+/// 差异视图缩略图一列字符的宽度（逻辑像素）：整像素对齐，消除横向亚像素模糊，缩进层级清晰。
+const DIFF_CELL: f32 = 1.0;
+/// 差异视图缩略图左缘改动色条的宽度（逻辑像素）：紧邻左分隔线，醒目标识新增/删除/修改区间。
+const DIFF_STRIPE: f32 = 4.0;
+/// 差异视图缩略图代码小块左边留出的空隙（逻辑像素）：1px 分隔线 + 4px 色条 + 3px 呼吸间距。
+const DIFF_PAD: f32 = 8.0;
 /// 滑块的圆角半径（逻辑像素）。
 const SLIDER_RADIUS: f32 = 3.0;
 /// 一道小块的高度（逻辑像素），略低于行高，相邻两行之间留出间隙。
 const STROKE: f32 = 1.5;
-/// 小块的不透明度（0 到 1）。
+/// 普通编辑器小块的不透明度（0 到 1）。
 ///
 /// 取自调参：比正文淡，缩略图不分散对代码的注意力。
 const OPACITY: f32 = 0.75;
-/// 注释小块的不透明度（0 到 1）。
+/// 普通编辑器注释小块的不透明度（0 到 1）。
 ///
 /// 取自调参：低于 `OPACITY`，使代码与注释易于区分。
 const COMMENT_OPACITY: f32 = 0.4;
+/// 差异视图缩略图中改动行代码小块的不透明度：高清晰度叠在差异色带上，一眼聚焦改动内容。
+const DIFF_CHANGED_OPACITY: f32 = 0.94;
+/// 差异视图缩略图中改动行注释小块的不透明度。
+const DIFF_CHANGED_COMMENT_OPACITY: f32 = 0.65;
+/// 差异视图缩略图中未改动上下文里结构性词法（关键字、函数、类型等）的不透明度：保留代码骨架。
+const DIFF_STRUCTURAL_OPACITY: f32 = 0.52;
+/// 差异视图缩略图中未改动上下文普通代码的不透明度：适度退后，不与高亮差异色块争抢视觉焦点。
+const DIFF_CONTEXT_OPACITY: f32 = 0.34;
+/// 差异视图缩略图中未改动上下文注释的不透明度。
+const DIFF_CONTEXT_COMMENT_OPACITY: f32 = 0.20;
 
-/// 在缩略图 `area` 中绘制一段改动高亮：整行铺一层半透明色带，并在左缘绘制一道实色细条。
+/// 返回改动种类在缩略图中使用的鲜明语义色（直接取主题原始色，避免经 `DiffShade::mark` 二次稀释）。
+fn diff_highlight_color(p: &Palette, kind: HunkKind) -> Color {
+    match kind {
+        HunkKind::Added => p.git_added,
+        HunkKind::Deleted => p.error,
+        HunkKind::Modified => p.git_modified,
+    }
+}
+
+/// 把颜色 `a` 按比例 `t`（0 到 1）向 `b` 混合，保留 `a` 的不透明度。
+fn blend(a: Color, b: Color, t: f32) -> Color {
+    Color {
+        r: a.r + (b.r - a.r) * t,
+        g: a.g + (b.g - a.g) * t,
+        b: a.b + (b.b - a.b) * t,
+        a: a.a,
+    }
+}
+
+/// 是否为勾勒代码结构骨架的词法类别（关键字、函数、类型、装饰器、标题等）。
+fn is_structural(kind: TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Keyword
+            | TokenKind::Function
+            | TokenKind::Type
+            | TokenKind::Builtin
+            | TokenKind::Decorator
+            | TokenKind::Heading
+    )
+}
+
+/// 绘制缩略图滑块的半透明底色，位于改动色带和代码小块下方。
+fn draw_slider_fill(frame: &mut Frame<'_>, area: Rect, slider: Rect, p: &Palette, active: bool) {
+    let ink = if p.dark {
+        Color::hex(0xFFFFFF)
+    } else {
+        Color::hex(0x000000)
+    };
+    let alpha = match (p.dark, active) {
+        (true, true) => 0.16,
+        (true, false) => 0.09,
+        (false, true) => 0.13,
+        (false, false) => 0.07,
+    };
+    frame.rect_clipped(slider, ink.alpha(alpha), SLIDER_RADIUS, area);
+}
+
+/// 绘制缩略图滑块上下两道 1px 清晰边界线，叠在色带与代码之上，使当前视口范围一目了然。
+fn draw_slider_frame(frame: &mut Frame<'_>, area: Rect, slider: Rect, p: &Palette, active: bool) {
+    let edge = if active {
+        p.accent.alpha(if p.dark { 0.80 } else { 0.70 })
+    } else if p.dark {
+        Color::hex(0xFFFFFF).alpha(0.24)
+    } else {
+        Color::hex(0x000000).alpha(0.20)
+    };
+    let top = slider.y.round();
+    let bottom = (slider.bottom() - 1.0).round();
+    frame.rect_clipped(Rect::new(slider.x, top, slider.w, 1.0), edge, 0.0, area);
+    if bottom > top {
+        frame.rect_clipped(Rect::new(slider.x, bottom, slider.w, 1.0), edge, 0.0, area);
+    }
+}
+
+/// 在缩略图 `area` 中绘制一段改动高亮：整行铺一层高对比度色带（带上下 1px 锐利边界线），
+/// 并在左缘绘制一道满饱和度实色条。
 ///
-/// `y1 <= y0` 时表示该处仅有删除行（占据 0 行高度），绘制一道 2 逻辑像素高的横线与左缘小块，
+/// `y1 <= y0` 时表示该处仅有删除行（占据 0 行高度），绘制一道 2 逻辑像素高的醒目横线与左缘小块，
 /// 避免纯删除改动在缩略图中漏掉。
 fn draw_hunk_band(
     frame: &mut Frame<'_>,
     area: Rect,
-    y0: f32,
-    y1: f32,
-    shade: DiffShade,
+    (y0, y1): (f32, f32),
+    color: Color,
     dark: bool,
+    (row_h, stripe_x, stripe_w, band_alpha): (f32, f32, f32, f32),
 ) {
-    let band_alpha = if dark { 0.34 } else { 0.26 };
+    let band_w = (area.right() - stripe_x).max(0.0);
     if y1 > y0 {
-        let h = (y1 - y0).max(MINIMAP_ROW);
+        let top = y0.round();
+        let h = (y1.round() - top).max(row_h);
         frame.rect_clipped(
-            Rect::new(area.x, y0, area.w, h),
-            shade.mark.alpha(shade.mark.a * band_alpha),
+            Rect::new(stripe_x, top, band_w, h),
+            color.alpha(band_alpha),
             0.0,
             area,
         );
-        frame.rect_clipped(Rect::new(area.x, y0, DIFF_STRIPE, h), shade.mark, 0.0, area);
+        let edge_alpha = if dark { 0.68 } else { 0.55 };
+        frame.rect_clipped(
+            Rect::new(stripe_x, top, band_w, 1.0),
+            color.alpha(edge_alpha),
+            0.0,
+            area,
+        );
+        if h > 2.0 {
+            frame.rect_clipped(
+                Rect::new(stripe_x, top + h - 1.0, band_w, 1.0),
+                color.alpha(edge_alpha),
+                0.0,
+                area,
+            );
+        }
+        frame.rect_clipped(Rect::new(stripe_x, top, stripe_w, h), color, 0.0, area);
     } else {
+        let mid = y0.round();
         frame.rect_clipped(
-            Rect::new(area.x, y0 - 1.0, area.w, 2.0),
-            shade.mark.alpha(shade.mark.a * 0.85),
+            Rect::new(stripe_x, mid - 1.0, band_w, 2.0),
+            color.alpha(if dark { 0.90 } else { 0.85 }),
             0.0,
             area,
         );
         frame.rect_clipped(
-            Rect::new(area.x, y0 - 2.0, DIFF_STRIPE, 4.0),
-            shade.mark,
+            Rect::new(stripe_x, mid - 2.0, stripe_w, 4.0),
+            color,
             0.0,
             area,
         );
+    }
+}
+
+/// 绘制差异视图缩略图中折叠的未改动区段分隔带：整行淡底配合居中虚线，清楚标识被折叠的代码间隔。
+fn draw_fold_divider(frame: &mut Frame<'_>, area: Rect, y: f32, p: &Palette) {
+    let top = y.round();
+    if top + DIFF_MINIMAP_ROW <= area.y || top >= area.bottom() {
+        return;
+    }
+    let fill = p.text_dim.alpha(if p.dark { 0.14 } else { 0.10 });
+    frame.rect_clipped(
+        Rect::new(area.x + 1.0, top, (area.w - 1.0).max(0.0), DIFF_MINIMAP_ROW),
+        fill,
+        0.0,
+        area,
+    );
+    let dash_color = p.text_dim.alpha(if p.dark { 0.58 } else { 0.48 });
+    let mut x = area.x + DIFF_PAD;
+    let right = area.right() - 4.0;
+    while x < right {
+        let w = (right - x).min(4.0);
+        frame.rect_clipped(Rect::new(x, top + 1.0, w, 1.0), dash_color, 0.0, area);
+        x += 7.0;
     }
 }
 
@@ -122,8 +244,7 @@ pub(super) fn draw_minimap(app: &mut App, frame: &mut Frame<'_>, index: usize) {
         .collect();
     let language = doc.highlighter.language();
 
-    let color = if active { p.selected_inactive } else { p.hover };
-    frame.rect_clipped(slider, color, SLIDER_RADIUS, area);
+    draw_slider_fill(frame, area, slider, p, active);
 
     // 行号先相减再转为 `f32`：超过 2²⁴ 的行号 `f32` 无法逐一表示。
     let row_y = |row: usize| area.y + (row as f64 - first as f64) as f32 * MINIMAP_ROW;
@@ -134,6 +255,7 @@ pub(super) fn draw_minimap(app: &mut App, frame: &mut Frame<'_>, index: usize) {
     } else {
         app.git.changes.hunks(doc.id)
     };
+    let editor_band_alpha = if p.dark { 0.36 } else { 0.28 };
     for hunk in hunks.iter() {
         let rows = ruler_rows(doc, hunk);
         let y0 = row_y(rows.start);
@@ -141,7 +263,14 @@ pub(super) fn draw_minimap(app: &mut App, frame: &mut Frame<'_>, index: usize) {
         if y1 + 2.0 < area.y || y0 - 2.0 >= area.bottom() {
             continue;
         }
-        draw_hunk_band(frame, area, y0, y1, hunk_shade(p, hunk), p.dark);
+        draw_hunk_band(
+            frame,
+            area,
+            (y0, y1),
+            diff_highlight_color(p, HunkKind::of(hunk)),
+            p.dark,
+            (MINIMAP_ROW, area.x, EDITOR_DIFF_STRIPE, editor_band_alpha),
+        );
     }
 
     // 光标所在行的底色绘制在代码下方，标出光标的位置。
@@ -230,6 +359,7 @@ pub(super) fn draw_minimap(app: &mut App, frame: &mut Frame<'_>, index: usize) {
                 }
             }
         }
+        draw_slider_frame(frame, area, slider, p, active);
         return;
     }
 
@@ -296,6 +426,7 @@ pub(super) fn draw_minimap(app: &mut App, frame: &mut Frame<'_>, index: usize) {
                 ControlFlow::Continue(())
             });
     }
+    draw_slider_frame(frame, area, slider, p, active);
 }
 
 /// 把一个显示行切分为连续的小块，对每块调用 `f(列范围, 类别)`：空白不绘制，同一类别的相邻字符
@@ -348,7 +479,11 @@ fn strokes(
     }
 }
 
-/// 绘制差异标签右侧的缩略图：按滚动坐标高亮每处新增、修改与删除区间，并在其上绘制代码小块。
+/// 绘制差异标签右侧的缩略图：按滚动坐标高亮每处新增、修改与删除区间，并在其上绘制分层的代码小块。
+///
+/// 采用更疏朗的 3px 行高与 1px 整像素列宽以消除亚像素糊成一团的问题；未改动上下文退后显示
+/// （保留关键字/函数等代码骨架），改动行叠在高对比度色带上清晰呈现，折叠的未改动区段以虚线带
+/// 标出结构间隔。
 ///
 /// 当前布局没有缩略图时不执行任何操作。`(first, slider, active)` 由调用方在取出 `DiffView`
 /// 之前通过 [`App::minimap_view`] 计算，与点击、拖动缩略图保持完全一致的坐标。
@@ -364,41 +499,49 @@ pub(in crate::view) fn draw_diff_minimap(
         return;
     }
     let p = app.palette;
-    frame.rect_clipped(
-        Rect::new(area.x, area.y, 1.0, area.h),
-        p.separator,
-        0.0,
-        area,
-    );
+    // 轻微沉底表面 + 左侧 1px 边线，把差异缩略图与右侧代码栏干净拉开。
+    let rail_tint = Color::hex(0x000000).alpha(if p.dark { 0.16 } else { 0.025 });
+    frame.rect_clipped(area, rail_tint, 0.0, area);
+    frame.rect_clipped(Rect::new(area.x, area.y, 1.0, area.h), p.border, 0.0, area);
 
-    let color = if active { p.selected_inactive } else { p.hover };
-    frame.rect_clipped(slider, color, SLIDER_RADIUS, area);
+    draw_slider_fill(frame, area, slider, p, active);
 
-    let pos_y = |pos: f64| area.y + (pos - first as f64) as f32 * MINIMAP_ROW;
+    let pos_y = |pos: f64| area.y + (pos - first as f64) as f32 * DIFF_MINIMAP_ROW;
+    let stripe_x = area.x + 1.0;
+    let band_alpha = if p.dark { 0.42 } else { 0.34 };
 
     // 标出每处改动：单栏修改先红（删除）后绿（新增），并排按改动种类着色；跳转聚焦的一处左缘标强调色。
     for (h, hunk) in view.hunks.iter().enumerate() {
         let span = view.hunk_span(h);
         let (y0, y1) = (pos_y(span.start), pos_y(span.end));
-        if y1 + 2.0 < area.y || y0 - 2.0 >= area.bottom() {
+        if y1 + DIFF_MINIMAP_ROW < area.y || y0 - DIFF_MINIMAP_ROW >= area.bottom() {
             continue;
         }
+        let metrics = (DIFF_MINIMAP_ROW, stripe_x, DIFF_STRIPE, band_alpha);
         if view.is_unified() && HunkKind::of(hunk) == HunkKind::Modified {
             let old_rows = view.hunk_rows[LEFT][h].len() as f64;
             let y_mid = pos_y(span.start + old_rows);
             if y_mid > y0 {
-                draw_hunk_band(frame, area, y0, y_mid, p.diff_deleted, p.dark);
+                draw_hunk_band(frame, area, (y0, y_mid), p.error, p.dark, metrics);
             }
             if y1 > y_mid {
-                draw_hunk_band(frame, area, y_mid, y1, p.diff_added, p.dark);
+                draw_hunk_band(frame, area, (y_mid, y1), p.git_added, p.dark, metrics);
             }
         } else {
-            draw_hunk_band(frame, area, y0, y1, hunk_shade(p, hunk), p.dark);
+            let color = diff_highlight_color(p, HunkKind::of(hunk));
+            draw_hunk_band(frame, area, (y0, y1), color, p.dark, metrics);
         }
         if view.focus.is_some_and(|(focus, _)| focus == h) {
-            let h_px = (y1 - y0).max(MINIMAP_ROW);
+            let top = y0.round();
+            let h_px = (y1.round() - top).max(DIFF_MINIMAP_ROW);
             frame.rect_clipped(
-                Rect::new(area.x, y0, DIFF_STRIPE, h_px),
+                Rect::new(stripe_x, top, DIFF_STRIPE, h_px),
+                p.accent,
+                0.0,
+                area,
+            );
+            frame.rect_clipped(
+                Rect::new(area.right() - 2.0, top, 2.0, h_px),
                 p.accent,
                 0.0,
                 area,
@@ -407,13 +550,14 @@ pub(in crate::view) fn draw_diff_minimap(
     }
 
     let total = view.scroll_rows();
-    let shown = (area.h / MINIMAP_ROW).ceil() as usize;
+    let shown = (area.h / DIFF_MINIMAP_ROW).ceil() as usize;
     let end = (first + shown).min(total);
     if first >= end {
+        draw_slider_frame(frame, area, slider, p, active);
         return;
     }
 
-    let columns = ((area.w - PAD) / CELL) as usize;
+    let columns = ((area.w - DIFF_PAD - 2.0).max(0.0) / DIFF_CELL) as usize;
     let tab_width = app.editor.documents[index].tab_width(app.editor.tab_width);
     let view_wrap = view.wrap();
     let unified = view.is_unified();
@@ -433,16 +577,17 @@ pub(in crate::view) fn draw_diff_minimap(
         if y >= area.bottom() {
             break;
         }
+        let pos_f = pos as f64;
+        while h_idx < view.hunks.len() && view.hunk_span(h_idx).end <= pos_f {
+            h_idx += 1;
+        }
+        let in_hunk = h_idx < view.hunks.len()
+            && view.hunk_span(h_idx).start < pos_f + 1.0
+            && view.hunk_span(h_idx).end > pos_f;
         let target = if unified {
             view.unified_row(pos)
         } else {
-            let pos_f = pos as f64;
-            while h_idx < view.hunks.len() && view.hunk_span(h_idx).end <= pos_f {
-                h_idx += 1;
-            }
-            let deleted_only = h_idx < view.hunks.len()
-                && view.hunk_span(h_idx).contains(&pos_f)
-                && view.hunk_rows[RIGHT][h_idx].is_empty();
+            let deleted_only = in_hunk && view.hunk_rows[RIGHT][h_idx].is_empty();
             if deleted_only {
                 let row = view.row_at(LEFT, pos_f).floor() as usize;
                 (row < view.rows[LEFT].len()).then_some((LEFT, row))
@@ -461,14 +606,7 @@ pub(in crate::view) fn draw_diff_minimap(
         };
         let (line, part) = match view.rows[side].get(row) {
             Some(SideRow::Fold { .. }) => {
-                if y + 1.0 > area.y {
-                    frame.rect_clipped(
-                        Rect::new(area.x + PAD, y + 0.5, (area.w - PAD * 2.0).max(0.0), 1.0),
-                        p.text_dim.alpha(0.28),
-                        0.0,
-                        area,
-                    );
-                }
+                draw_fold_divider(frame, area, y, p);
                 continue;
             }
             Some(&SideRow::Line { line, part, .. }) => (line, part),
@@ -494,7 +632,8 @@ pub(in crate::view) fn draw_diff_minimap(
             let next = winc_syntax::highlight_line(language, &chars, state, &mut tokens, &mut 0);
             states[side] = next;
         }
-        if y + STROKE <= area.y {
+        let y_bar = y.round() + 0.5;
+        if y_bar + STROKE <= area.y {
             continue;
         }
         let part = part.min(breaks.rows().saturating_sub(1));
@@ -509,22 +648,32 @@ pub(in crate::view) fn draw_diff_minimap(
             tab_width,
             columns,
             |cells, kind| {
-                let color = p.token(kind);
+                let raw = p.token(kind);
+                let (color, opacity) = if in_hunk {
+                    let op = if kind == TokenKind::Comment {
+                        DIFF_CHANGED_COMMENT_OPACITY
+                    } else {
+                        DIFF_CHANGED_OPACITY
+                    };
+                    (raw, op)
+                } else if kind == TokenKind::Comment {
+                    (p.text_muted, DIFF_CONTEXT_COMMENT_OPACITY)
+                } else if is_structural(kind) {
+                    (raw, DIFF_STRUCTURAL_OPACITY)
+                } else {
+                    (blend(raw, p.text_muted, 0.4), DIFF_CONTEXT_OPACITY)
+                };
                 let rect = Rect::new(
-                    area.x + PAD + cells.start as f32 * CELL,
-                    y,
-                    cells.len() as f32 * CELL,
+                    (area.x + DIFF_PAD + cells.start as f32 * DIFF_CELL).round(),
+                    y_bar,
+                    (cells.len() as f32 * DIFF_CELL).max(1.0),
                     STROKE,
                 );
-                let opacity = if kind == TokenKind::Comment {
-                    COMMENT_OPACITY
-                } else {
-                    OPACITY
-                };
                 frame.rect_clipped(rect, color.alpha(color.a * opacity), 0.0, area);
             },
         );
     }
+    draw_slider_frame(frame, area, slider, p, active);
 }
 
 #[cfg(test)]

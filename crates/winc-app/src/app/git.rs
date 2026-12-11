@@ -20,7 +20,6 @@ pub(crate) mod question;
 pub(crate) mod rebase;
 mod repository;
 mod state;
-mod trust;
 pub(crate) mod worktree;
 
 pub(crate) use state::GitState;
@@ -736,7 +735,6 @@ impl App {
             self.git_refresh_status();
         }
         if changed {
-            self.check_git_trust();
             if std::mem::take(&mut self.git.again) {
                 self.git_refresh_status();
             }

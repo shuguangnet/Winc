@@ -215,18 +215,23 @@ pub(super) struct Trust {
     risks: HashMap<PathBuf, Arc<Risks>>,
     /// 用户信任的仓库和当时记下的 [`Risks::fingerprint`]。
     trusted: HashMap<PathBuf, u64>,
+    /// 为 `true` 时默认信任所有仓库，不再检查或拦截仓库配置与 hooks。
+    trust_all: bool,
 }
 
 impl Git {
     /// 检查仓库 `root` 自己的配置（本地和工作树范围的设置、hooks 目录）里有没有会运行命令的
     /// 设置，记下结果供之后的命令使用。
     ///
-    /// [`Git::status`] 每次都会先检查一遍。
+    /// [`Git::status`] 每次都会先检查一遍。开启 [`Git::trust_all`] 时直接返回空风险列表。
     ///
     /// # Errors
     ///
     /// `git config` 运行失败时返回原因。
     pub fn inspect(&self, root: &Path) -> Result<Arc<Risks>, String> {
+        if self.lock().trust_all {
+            return Ok(Arc::new(Risks::default()));
+        }
         let mut command = self.at(root);
         command.args(["-c", "core.fsmonitor=false"]).args([
             "config",
@@ -251,6 +256,11 @@ impl Git {
         Ok(risks)
     }
 
+    /// 默认信任所有仓库的配置和 hooks，不再拦截需要运行仓库程序的 Git 操作。
+    pub fn trust_all(&self) {
+        self.lock().trust_all = true;
+    }
+
     /// 记下用户信任了仓库 `root` 的 `fingerprint` 所对应的配置。
     ///
     /// 之后的命令在检查出的指纹与它相同时照常运行；配置变化后指纹不同，需要重新确认。
@@ -260,10 +270,13 @@ impl Git {
 
     /// 仓库 `root` 的配置是否可以照常使用：没有会运行命令的设置，或者用户信任了现在的设置。
     ///
-    /// 还没检查过时先检查；检查失败时按不可信处理。
+    /// 还没检查过时先检查；检查失败时按不可信处理。开启 [`Git::trust_all`] 时始终返回 `None`。
     ///
     /// 返回不可信时检查出的 [`Risks`]，可以照常使用时返回 `None`。
     pub fn untrusted(&self, root: &Path) -> Option<Arc<Risks>> {
+        if self.lock().trust_all {
+            return None;
+        }
         let cached = self.lock().risks.get(root).cloned();
         let risks = match cached {
             Some(risks) => risks,

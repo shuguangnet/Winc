@@ -714,6 +714,11 @@ fn untrusted_repository_commands_do_not_run() {
             .is_some_and(|r| r.items.contains(&"hooks/pre-commit".to_owned()))
     );
 
+    // 开启默认信任后，所有仓库配置与 hooks 均直接放行。
+    git.trust_all();
+    assert!(git.untrusted(&root).is_none());
+    assert!(git.inspect(&root).unwrap().is_empty());
+
     let _ = std::fs::remove_dir_all(&dir);
 }
 

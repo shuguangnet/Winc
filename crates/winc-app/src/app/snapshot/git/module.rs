@@ -471,6 +471,42 @@ fn the_first_git_job_to_find_git_shares_it() {
 }
 
 #[test]
+fn repositories_with_hooks_are_trusted_by_default() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let Some((mut app, root)) = git_app("git-trust-default", false) else {
+        return;
+    };
+    let hooks_dir = root.join(".git/hooks");
+    std::fs::create_dir_all(&hooks_dir).unwrap();
+    for name in ["post-checkout", "post-commit"] {
+        let hook = hooks_dir.join(name);
+        std::fs::write(&hook, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    app.git_refresh();
+    let git = app.git.tool.get().expect("git tool should be resolved");
+    assert!(git.untrusted(&root).is_none());
+
+    // 暂存、提交等写操作在存在 hooks 时直接放行，不会因未信任被拦截。
+    app.run_action(Action::ShowCommit);
+    app.git.commit.message.set_text("with hooks");
+    app.git_commit();
+    assert!(
+        app.git
+            .status
+            .as_ref()
+            .unwrap()
+            .entries
+            .iter()
+            .all(|e| e.untracked())
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn broken_repositories_explain_why_instead_of_loading_forever() {
     let Some((mut app, root)) = git_app("git-broken", false) else {
         return;

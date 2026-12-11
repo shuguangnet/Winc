@@ -7,7 +7,7 @@ mod side;
 
 #[test]
 fn expanded_diff_pins_the_enclosing_scopes_for_each_version() {
-    use winc_editor::diff_view::{DiffSide, DiffView, LEFT};
+    use winc_editor::diff_view::{DiffSide, DiffView, LEFT, RIGHT};
 
     let dir = sample_folder("diff-sticky");
     let mut app = app_with(&dir.join("short.rs"), false);
@@ -1360,7 +1360,7 @@ fn maximizing_terminal_over_sticky_diff_and_narrow_diff_do_not_panic() {
 
 #[test]
 fn diff_minimap_highlights_changes_and_scrolls() {
-    use winc_editor::diff_view::{DiffSide, DiffView, LEFT};
+    use winc_editor::diff_view::{DiffSide, DiffView, LEFT, RIGHT};
 
     let dir = sample_folder("diff-minimap");
     let mut app = app_with(&dir.join("short.rs"), false);
@@ -1388,18 +1388,23 @@ fn diff_minimap_highlights_changes_and_scrolls() {
     app.relayout();
     assert_eq!(app.layout.minimap.w, 0.0);
 
-    // 开启缩略图后，缩略图位于标题栏下方、编辑区右侧，正文停在缩略图左侧。
+    // 开启缩略图后，缩略图位于标题栏下方、编辑区右侧，正文停在缩略图左侧；宽窗口下差异缩略图加宽。
     app.settings_toggle(Setting::Minimap);
     paint(&mut app);
     let map = app.layout.minimap;
-    assert!(map.w > 0.0);
+    assert!(map.w > 84.0 - crate::theme::SCROLLBAR_HIT);
     assert_eq!(map.y, app.layout.editor.y + crate::app::diff::DIFF_HEADER);
-    let spans: Vec<_> = {
+    let (spans, fold_row) = {
         let view = app.editor.active().unwrap().diff.as_deref().unwrap();
         let parts = app.diff_layout(view);
         assert_eq!(parts.body.right(), map.x);
         assert_eq!(view.hunks.len(), 3);
-        (0..3).map(|h| view.hunk_span(h)).collect()
+        let spans: Vec<_> = (0..3).map(|h| view.hunk_span(h)).collect();
+        let fold = view.rows[RIGHT]
+            .iter()
+            .position(|r| matches!(r, winc_editor::diff_view::SideRow::Fold { .. }))
+            .map(|r| view.pos_of(RIGHT, r as f64));
+        (spans, fold)
     };
 
     // 检查像素：修改、删除、新增三处改动在缩略图左缘色条与整行色带均与未改动行不同。
@@ -1411,8 +1416,8 @@ fn diff_minimap_highlights_changes_and_scrolls() {
             let (px, py) = ((x * scale) as usize, (y * scale) as usize);
             image.pixels[py * image.width as usize + px]
         };
-        let y = map.y + row_f as f32 * crate::theme::MINIMAP_ROW + 1.0;
-        let pair = (at(map.x + 1.5, y), at(map.right() - 4.0, y));
+        let y = map.y + row_f as f32 * crate::theme::DIFF_MINIMAP_ROW + 1.5;
+        let pair = (at(map.x + 2.5, y), at(map.right() - 4.0, y));
         app.frame.renderer = Some(renderer);
         pair
     };
@@ -1427,6 +1432,10 @@ fn diff_minimap_highlights_changes_and_scrolls() {
     assert_ne!(added.0, unchanged.0, "新增块左缘色条应高亮");
     assert_ne!(added.1, unchanged.1, "新增块整行色带应高亮");
     assert_ne!(added.0, deleted.0, "新增与删除颜色应可区分");
+    if let Some(fold_pos) = fold_row {
+        let fold_px = sample_pixels(&mut app, fold_pos);
+        assert_ne!(fold_px.1, unchanged.1, "折叠区段应绘制明显的分隔带");
+    }
 
     // 切换到单栏差异：修改块在缩略图内先红（删）后绿（增）。
     app.press_diff(DiffTarget::Layout);

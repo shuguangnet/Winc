@@ -1320,7 +1320,7 @@ impl App {
 ///
 /// 中间从左到右依次是「»」、左侧行号栏、连接带、右侧行号栏、勾选框，两侧文字区平分剩余宽度；
 /// 行号栏按两侧最大行号的位数定宽。
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn diff_parts(editor: Rect, view: &DiffView, cell: f32) -> DiffParts {
     diff_parts_in(editor, 0.0, view, cell)
 }

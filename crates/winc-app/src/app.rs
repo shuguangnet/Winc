@@ -209,8 +209,6 @@ pub enum UserEvent {
     ToolChoice(ToolAnswer),
     /// 确认框中同意运行参数所指的运行配置。
     RunApproved(Box<winc_config::RunConfig>),
-    /// 提示框中回答了是否信任 Git 仓库（第一个参数）指纹为第二个参数的配置。
-    GitTrust(PathBuf, u64, bool),
     /// 已取得用户 shell 的环境，格式化工具在其 `PATH` 中查找。
     FormatterReady,
     /// 后台查找定义有新进展。

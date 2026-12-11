@@ -430,14 +430,6 @@ git-diff-line-endings-only = 「{ $name }」与上次提交时只有换行符不
 git-diff-side-worktree-deleted = 工作区 · 已删除
 git-diff-side-head-missing = HEAD · 文件不存在
 
-## 信任仓库的配置
-
-git-trust-confirm = 要信任仓库「{ $name }」吗？
-git-trust-confirm-detail = 此仓库配置了以下程序，将在提交、推送等 Git 操作时自动运行。请仅信任来源可靠的仓库。不信任时仍显示更改状态，但提交、切换分支等需运行这些程序的操作不可用。
-git-trust-more = ……共 { $count } 项
-git-trust-deny = 不信任
-git-trust-allow = 信任
-
 ## 提交视图
 
 git-commit-view-problem = { $problem }，请点击刷新按钮重试

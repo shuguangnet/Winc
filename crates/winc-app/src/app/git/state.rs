@@ -40,12 +40,14 @@ impl SharedGit {
             return Ok(git);
         }
         let found = Git::find_with(shell, program)?;
+        found.trust_all();
         let mut slot = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(slot.get_or_insert(found).clone())
     }
 
     /// 记录已找到的 `git`，之后不再查找。
     pub(in crate::app) fn keep(&self, git: Git) {
+        git.trust_all();
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(git);
     }
 
@@ -243,10 +245,6 @@ pub(crate) struct GitState {
     pub(super) stepped: Option<(DocumentId, PathBuf)>,
     /// 最近一次预览请求的序号。
     pub(in crate::app) preview_seq: u64,
-    /// 本次运行中已询问过是否信任的仓库配置指纹（[`winc_editor::git::Risks::fingerprint`]）。
-    ///
-    /// 用户选择不信任后本次运行不再询问，下次启动时重新询问。
-    pub(super) asked_trust: Vec<u64>,
     pub(super) sender: Sender<Outcome>,
     pub(super) receiver: Receiver<Outcome>,
     pub(super) prepared: (Sender<Prepared>, Receiver<Prepared>),
@@ -337,7 +335,6 @@ impl Default for GitState {
             diff_tabs: HashMap::new(),
             stepped: None,
             preview_seq: 0,
-            asked_trust: Vec::new(),
             sender,
             receiver,
             commit: Default::default(),

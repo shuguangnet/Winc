@@ -513,17 +513,6 @@ git-diff-line-endings-only = “{ $name }” differs from the last commit only i
 git-diff-side-worktree-deleted = Working Tree · Deleted
 git-diff-side-head-missing = HEAD · File Doesn’t Exist
 
-## Trusting repository configuration
-
-git-trust-confirm = Do you trust the repository “{ $name }”?
-git-trust-confirm-detail = This repository runs the programs below automatically during Git operations such as committing and pushing. Trust only repositories from sources you know. If you don’t trust it, change status is still shown, but actions that run these programs, such as committing and switching branches, are unavailable.
-git-trust-more = { $count ->
-    [one] …{ $count } item in total
-   *[other] …{ $count } items in total
-}
-git-trust-deny = Don’t Trust
-git-trust-allow = Trust
-
 ## Commit view
 
 git-commit-view-problem = { $problem }. Click Refresh to try again

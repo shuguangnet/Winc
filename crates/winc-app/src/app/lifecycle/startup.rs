@@ -106,7 +106,7 @@ impl App {
                 ruler_cache: None,
                 highlight_pending: false,
                 brace_cache: None,
-                user_snippets: None,
+                completion: Default::default(),
             },
             preview: crate::app::preview::PreviewState {
                 picture_cache: None,

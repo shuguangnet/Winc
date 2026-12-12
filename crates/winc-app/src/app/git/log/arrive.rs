@@ -19,9 +19,17 @@ impl App {
                     base,
                     result,
                 } => self.graph_compare_arrived(generation, base, result),
-                Loaded::Diagnostics { result } => {
-                    self.diagnostics_arrived(result.unwrap_or_default())
-                }
+                Loaded::Diagnostics {
+                    root,
+                    cancel,
+                    result,
+                } => self.check_arrived(&root, &cancel, result),
+                Loaded::Todos {
+                    root,
+                    doc,
+                    cancel,
+                    result,
+                } => self.todos_arrived(root.as_deref(), doc, &cancel, result),
                 Loaded::GraphFiles {
                     generation,
                     oid,

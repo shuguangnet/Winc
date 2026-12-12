@@ -105,9 +105,29 @@ pub fn bench(runs: usize) -> Result<bool, String> {
         BUDGET_KEY_P95_MS,
         "ms",
     );
-    let (p50, p95) = scroll_once(&exe, &large, "typing")?;
-    println!("{:<34} {:>8.2}ms", "键入到出帧 p50（large.rs）", p50);
-    ok &= report("键入到出帧 p95（large.rs）", p95, BUDGET_KEY_P95_MS, "ms");
+    // 同时覆盖有后台符号索引、普通大 Rope、按需读取的文件；防止误测成纯 Insert。
+    let small = dir.join("completion.rs");
+    if !small.exists() {
+        let sample: String = (0..400)
+            .map(|i| format!("fn task_{i}(input: usize) -> usize {{ input + {i} }}\n"))
+            .collect();
+        std::fs::write(&small, sample).map_err(|e| e.to_string())?;
+    }
+    for file in [small, large.clone(), dir.join("huge.rs")] {
+        let name = file.file_name().unwrap().to_string_lossy();
+        let (p50, p95) = scroll_once(&exe, &file, "typing")?;
+        println!(
+            "{:<34} {:>8.2}ms",
+            format!("自动补全键入到出帧 p50（{name}）"),
+            p50
+        );
+        ok &= report(
+            &format!("自动补全键入到出帧 p95（{name}）"),
+            p95,
+            BUDGET_KEY_P95_MS,
+            "ms",
+        );
+    }
 
     let (_, p95) = scroll_once(&exe, &root().join("README.md"), "preview")?;
     ok &= report(
@@ -253,6 +273,9 @@ fn scroll_once(exe: &Path, file: &Path, mode: &str) -> Result<(f64, f64), String
         .output()
         .map_err(|e| e.to_string())?;
     let stdout = String::from_utf8_lossy(&output.stdout);
+    if mode == "typing" && !typing_has_candidates(&stdout) {
+        return Err(format!("{} 键入基准未触发自动补全", file.display()));
+    }
     let p50 = field(&stdout, "p50_ms").ok_or("winc 没有输出滚动耗时")?;
     let p95 = field(&stdout, "p95_ms").ok_or("winc 没有输出滚动耗时")?;
     Ok((p50, p95))
@@ -348,6 +371,11 @@ fn parse_footprint(output: &str) -> Option<f64> {
         "GB" => Some(value * 1024.0),
         _ => None,
     }
+}
+
+/// 旧的纯 Insert 基准同样会打印 p95，必须额外确认键入后实际打开过补全浮窗。
+fn typing_has_candidates(stdout: &str) -> bool {
+    field(stdout, "typing_completion_items").is_some_and(|n| n > 0.0)
 }
 
 #[cfg(test)]

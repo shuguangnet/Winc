@@ -275,6 +275,29 @@ fn find_references_is_a_whole_word_project_search() {
 }
 
 #[test]
+fn external_cancel_is_only_offered_while_a_task_is_running() {
+    let mut app = blank_app(false);
+    let cancel = crate::keymap::Action::CancelExternalTasks;
+    assert!(!app.action_available(cancel));
+    let (job, worker) = crate::app::scripts::ToolJob::new(|cancel| {
+        assert!(cancel.is_cancelled());
+        Err("cancelled".to_owned())
+    });
+    app.scripts.pending = Some(job);
+    app.open_palette();
+    app.overlays
+        .picker
+        .input
+        .set_text(">cancel all external tasks");
+    app.picker_refresh();
+    assert_eq!(palette()[app.overlays.picker.hits[0]], cancel);
+    app.picker_accept();
+    assert!(!app.external_tools_running());
+    worker();
+    assert!(!app.run_action(cancel));
+}
+
+#[test]
 fn command_palette_runs_commands_and_remembers_them() {
     let dir = navigation_folder("palette");
     let mut app = app_with(&dir, false);
@@ -307,6 +330,7 @@ fn command_palette_runs_commands_and_remembers_them() {
         !matches!(
             a,
             InstallShellCommand
+                | crate::keymap::Action::CancelExternalTasks
                 | UninstallShellCommand
                 | ArthasHotSwapErda
                 | ArthasHotSwapSession

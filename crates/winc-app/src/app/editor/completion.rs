@@ -2,13 +2,15 @@
 
 use winc_core::{Lines, Selection};
 use winc_editor::completion::{
-    CompletionItem, CompletionKind, UserSnippet, collect_completions, expand_snippet,
-    load_user_snippets, user_snippets_dir,
+    CompletionItem, CompletionKind, collect_for_prefix, completion_prefix, expand_snippet,
 };
-use winc_editor::{Command, DocumentId, symbols};
+use winc_editor::{Command, DocumentId};
 use winit::keyboard::{Key, NamedKey};
 
 use super::*;
+
+mod cache;
+pub(in crate::app) use cache::CompletionCache;
 
 /// 补全浮窗同时显示的最多行数。
 pub(crate) const COMPLETION_MAX_ROWS: usize = 8;
@@ -58,13 +60,40 @@ impl App {
 
     /// 关闭代码补全浮窗。
     pub(in crate::app) fn dismiss_completion(&mut self) {
+        self.caches.completion.cancel();
         if self.overlays.completion.take().is_some() {
             self.request_redraw();
         }
     }
 
+    /// 后台可能还没有任何本地候选；此时继续输入或退格仍要延续手动请求。
+    pub(in crate::app) fn completion_mode(&self) -> Option<bool> {
+        let doc = self.editor.active()?;
+        self.overlays
+            .completion
+            .as_ref()
+            .filter(|c| c.doc == doc.id)
+            .map(|c| c.manual)
+            .or_else(|| self.caches.completion.waiting_mode(doc))
+    }
+
     /// 刷新代码补全候选；`manual` 为真时允许空前缀，否则至少需要 2 个标识符字符。
     pub(in crate::app) fn refresh_completion(&mut self, manual: bool) {
+        self.update_completion(manual, None);
+    }
+
+    /// 后台结果只能补充仍在进行的请求，不能在移动光标、切换文档或 Esc 后重新弹出。
+    pub(in crate::app) fn poll_completion(&mut self) {
+        if let Some(request) = self.caches.completion.poll()
+            && self.focus == Focus::Editor
+            && self.editor.active().is_some_and(|doc| request.matches(doc))
+            && (request.local_len == 0 || self.overlays.completion.is_some())
+        {
+            self.update_completion(request.manual, Some(request.local_len));
+        }
+    }
+
+    fn update_completion(&mut self, manual: bool, previous_local_len: Option<usize>) {
         let Some(doc) = self.editor.active() else {
             self.dismiss_completion();
             return;
@@ -78,52 +107,39 @@ impl App {
         let doc_id = doc.id;
         let caret = doc.selection.head;
         let language = doc.highlighter.language();
-        let lang_id = language.id;
-
-        // 缓存当前语言的用户片段，避免每次按键读磁盘。
-        let user_snippets: Vec<UserSnippet> = match &self.caches.user_snippets {
-            Some((cached_id, list)) if *cached_id == lang_id => list.clone(),
-            _ => {
-                let loaded = user_snippets_dir()
-                    .map(|dir| load_user_snippets(&dir, lang_id))
-                    .unwrap_or_default();
-                self.caches.user_snippets = Some((lang_id, loaded.clone()));
-                loaded
-            }
-        };
-
-        // 收集当前文档及其他已打开文档的符号（最多扫描前 12 个打开的文档，避免过大开销）。
-        let mut extra_symbols: Vec<(String, String)> = Vec::new();
-        for d in self.editor.documents.iter().take(12) {
-            let Some(rope) = d.text().rope() else {
-                continue;
-            };
-            let d_lang = d.highlighter.language();
-            if d.id != doc_id && d_lang.id != lang_id {
-                continue;
-            }
-            for sym in symbols::symbols(rope, d_lang) {
-                let kind = format!("{:?}", sym.kind);
-                extra_symbols.push((sym.name, kind));
-            }
-        }
-
-        let min_prefix = if manual { 0 } else { 2 };
-        let Some(doc) = self.editor.active() else {
+        let Some((anchor, prefix)) =
+            completion_prefix(doc.text(), caret, if manual { 0 } else { 2 })
+        else {
             self.dismiss_completion();
             return;
         };
-        let Some((anchor, items)) = collect_completions(
+
+        let cache = &mut self.caches.completion;
+        cache.prepare(
+            &self.editor,
+            doc,
+            self.window.handle.as_ref(),
+            &prefix,
+            manual,
+        );
+        let (symbols, snippets) = cache.sources();
+        let mut items = collect_for_prefix(
             doc.text(),
             caret,
             language,
-            &extra_symbols,
-            &user_snippets,
-            min_prefix,
-        ) else {
-            self.dismiss_completion();
+            symbols,
+            snippets,
+            &prefix,
+            manual,
+        );
+        cache.wait_for_symbols(doc, manual, items.len());
+        if items.is_empty() {
+            // 可能只有后台正在提取的跨文档符号命中；保留该请求。
+            if self.overlays.completion.take().is_some() {
+                self.request_redraw();
+            }
             return;
-        };
+        }
 
         // 若之前已选中某项且仍在列表中，尽量保持其选中。
         let prev_label = self
@@ -133,6 +149,17 @@ impl App {
             .filter(|c| c.doc == doc_id && c.anchor == anchor)
             .and_then(|c| c.items.get(c.selected))
             .map(|item| item.label.clone());
+        // LSP 在本地候选前插入语义项。后台索引完成时保留它们，也不重复发请求。
+        if let Some(len) = previous_local_len
+            && let Some(state) = self.overlays.completion.as_mut()
+            && state.items.len() > len
+        {
+            state.items.truncate(state.items.len() - len);
+            let labels: HashSet<_> = state.items.iter().map(|i| i.label.as_str()).collect();
+            items.retain(|i| !labels.contains(i.label.as_str()));
+            state.items.append(&mut items);
+            items = std::mem::take(&mut state.items);
+        }
         let selected = prev_label
             .and_then(|lbl| items.iter().position(|it| it.label == lbl))
             .unwrap_or(0);
@@ -147,7 +174,14 @@ impl App {
         };
         state.clamp_scroll();
         self.overlays.completion = Some(state);
-        self.lsp_request_completion();
+        // 仅在首次出现候选时请求一次，包括本地未命中、后台首次命中的情况。
+        if previous_local_len.unwrap_or_default() == 0 && cache::within_budget(doc, manual) {
+            #[cfg(test)]
+            {
+                self.caches.completion.lsp_requests += 1;
+            }
+            self.lsp_request_completion();
+        }
         self.request_redraw();
     }
 
@@ -230,6 +264,7 @@ impl App {
 
     /// 接受当前选中的补全项：替换前缀、展开代码片段（含缩进与 `$0` 光标落点）并关闭浮窗。
     pub(in crate::app) fn accept_completion(&mut self) -> bool {
+        self.caches.completion.cancel();
         let Some(state) = self.overlays.completion.take() else {
             return false;
         };

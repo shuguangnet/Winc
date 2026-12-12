@@ -110,3 +110,23 @@ fn the_listing_answers_like_a_search_of_the_path() {
     // 尚未取到环境时不知道，也不等待。
     assert_eq!(Shell::default().peek("prettier"), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn run_drains_both_outputs_while_feeding_stdin() {
+    // 两条输出管道都先写满，再消费大于管道容量的输入；串行读写会超时。
+    let output = run(
+        Command::new("/bin/sh").args([
+            "-c",
+            "head -c 1048576 /dev/zero >&2; head -c 1048576 /dev/zero; cat; exit 7",
+        ]),
+        vec![b'a'; 1 << 20],
+        Duration::from_secs(10),
+        &Cancel::default(),
+    )
+    .unwrap();
+    assert_eq!(output.status.code(), Some(7));
+    assert_eq!(output.stderr, vec![0; 1 << 20]);
+    assert_eq!(output.stdout.len(), 2 << 20);
+    assert_eq!(&output.stdout[1 << 20..], vec![b'a'; 1 << 20]);
+}

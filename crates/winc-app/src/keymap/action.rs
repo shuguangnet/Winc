@@ -20,6 +20,7 @@ pub enum Action {
     NextProblem,
     PreviousProblem,
     ListTodos,
+    CancelExternalTasks,
     GoBack,
     GoForward,
     Settings,
@@ -412,6 +413,7 @@ impl Action {
             | NextProblem
             | PreviousProblem
             | ListTodos
+            | CancelExternalTasks
             | GoBack
             | GoForward
             | Settings

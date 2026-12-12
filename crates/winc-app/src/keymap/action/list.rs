@@ -20,6 +20,7 @@ pub const ACTIONS: &[Action] = {
         NextProblem,
         PreviousProblem,
         ListTodos,
+        CancelExternalTasks,
         GoBack,
         GoForward,
         ShowCommands,

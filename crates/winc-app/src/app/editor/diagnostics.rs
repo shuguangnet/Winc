@@ -5,8 +5,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
+use winc_backend::fs;
 use winc_config::Json;
+use winc_editor::shell::{self, Cancel};
 use winc_i18n::t;
 
 use crate::app::editor::definition::{Place, PlacesKind};
@@ -52,6 +55,12 @@ pub(crate) struct Diagnostic {
 pub(crate) struct DiagnosticsState {
     /// 「检查问题」是否正在后台运行。
     pub running: bool,
+    /// 每次检查使用独立的取消句柄，结果已入队后取消也能使其失效。
+    check_cancel: Option<Cancel>,
+    /// 上一次检查失败时，F8 也不能提示「没有发现问题」。
+    check_error: Option<String>,
+    /// 与检查同属当前工作区，切换目录时一起取消。
+    pub(super) todo_cancel: Option<Cancel>,
     /// 全部诊断（错误在前，同级按路径与行号排序）。
     pub items: Vec<Diagnostic>,
     /// 按规范路径索引的各文件诊断，供编辑区绘制波浪线 O(1) 查询。
@@ -65,12 +74,8 @@ pub(crate) struct DiagnosticsState {
 }
 
 /// 规范化诊断路径（处理 macOS `/var` -> `/private/var` 等符号链接），保证与打开的文档路径精确匹配。
-#[allow(
-    clippy::disallowed_methods,
-    reason = "诊断检查只在本机工作区运行，规范化路径用于匹配已打开文档"
-)]
 fn normalize_path(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+    winc_config::files::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 impl DiagnosticsState {
@@ -122,51 +127,47 @@ impl DiagnosticsState {
 
     /// 清空全部诊断（例如关闭或切换目录时）。
     pub(crate) fn clear(&mut self) {
-        self.items.clear();
-        self.by_file.clear();
-        self.errors = 0;
-        self.warnings = 0;
-        self.cursor = 0;
+        *self = Self::default();
     }
 }
 
-/// 按工作区根目录内的项目标识自动选择默认检查命令。
-#[allow(
-    clippy::disallowed_methods,
-    reason = "诊断检查命令仅在本机工作区根目录探测构建文件"
-)]
+impl Drop for DiagnosticsState {
+    fn drop(&mut self) {
+        for cancel in self.check_cancel.iter().chain(&self.todo_cancel) {
+            cancel.cancel();
+        }
+    }
+}
+
+/// 按工作区根目录内的项目标识自动选择默认检查命令（在后台探测）。
 pub(crate) fn detect_check_command(root: &Path) -> String {
-    if root.join("Cargo.toml").is_file() {
-        return "cargo check --message-format=json".to_owned();
-    }
-    if root.join("pom.xml").is_file() {
-        return "mvn -q test-compile".to_owned();
-    }
-    if root.join("gradlew").is_file() {
-        return "./gradlew compileJava --console=plain".to_owned();
-    }
-    if root.join("build.gradle").is_file() || root.join("build.gradle.kts").is_file() {
-        return "gradle compileJava --console=plain".to_owned();
-    }
-    if root.join("tsconfig.json").is_file() {
-        return "npx --no-install tsc --noEmit".to_owned();
-    }
-    if root.join("go.mod").is_file() {
-        return "go vet ./...".to_owned();
-    }
-    if root.join("pyproject.toml").is_file() || root.join("ruff.toml").is_file() {
-        return "ruff check --output-format=concise .".to_owned();
-    }
-    "cargo check --message-format=json".to_owned()
+    const CARGO: &str = "cargo check --message-format=json";
+    const GRADLE: &str = "gradle compileJava --console=plain";
+    const RUFF: &str = "ruff check --output-format=concise .";
+    let candidates = [
+        ("Cargo.toml", CARGO),
+        ("pom.xml", "mvn -q test-compile"),
+        ("gradlew", "./gradlew compileJava --console=plain"),
+        ("build.gradle", GRADLE),
+        ("build.gradle.kts", GRADLE),
+        ("tsconfig.json", "npx --no-install tsc --noEmit"),
+        ("go.mod", "go vet ./..."),
+        ("pyproject.toml", RUFF),
+        ("ruff.toml", RUFF),
+    ];
+    // 远端工作区只需一次往返，仍按上面的优先级选择。
+    let paths = candidates.map(|(file, _)| root.join(file));
+    fs::metadata_many(&paths)
+        .into_iter()
+        .zip(candidates)
+        .find_map(|(meta, (_, command))| meta.is_ok_and(|m| m.is_file()).then_some(command))
+        .unwrap_or(CARGO)
+        .to_owned()
 }
 
 impl App {
     /// 运行检查命令（配置 `checkCommand`，未配置时按工作区自动探测）并解析出诊断。
     pub(in crate::app) fn run_checks(&mut self) {
-        if self.editor.workspace.is_none() {
-            self.flash(t!("editor-open-folder-first"));
-            return;
-        }
         if self.diagnostics.running {
             self.flash(t!("editor-check-running"));
             return;
@@ -175,24 +176,74 @@ impl App {
             self.flash(t!("editor-open-folder-first"));
             return;
         };
-        let command = self
-            .config
-            .check_command
-            .clone()
-            .unwrap_or_else(|| detect_check_command(&root));
+        let command = self.config.check_command.clone();
+        let cancel = Cancel::default();
+        self.diagnostics.check_cancel = Some(cancel.clone());
         self.diagnostics.running = true;
         self.flash(t!("editor-check-running"));
         let sender = self.git.log.results.0.clone();
         self.spawn_blocking_then(UserEvent::GitLog, move || {
-            let result = run_check(&root, &command).map(|list| diagnostics_to_places(&root, &list));
-            let _ = sender.send(Loaded::Diagnostics { result });
+            let command = command.unwrap_or_else(|| detect_check_command(&root));
+            if cancel.is_cancelled() {
+                return;
+            }
+            let result =
+                run_check(&root, &command, &cancel).map(|list| diagnostics_to_places(&root, &list));
+            let _ = sender.send(Loaded::Diagnostics {
+                root,
+                cancel,
+                result,
+            });
         });
-        self.request_redraw();
+    }
+
+    /// 取消当前检查；等候回收的旧结果不能结束用户随后发起的新检查。
+    pub(in crate::app) fn cancel_check(&mut self) {
+        if let Some(cancel) = self.diagnostics.check_cancel.take() {
+            cancel.cancel();
+            self.diagnostics.running = false;
+            self.clear_scan_progress(t!("editor-check-running"));
+        }
+    }
+
+    /// 完成或取消时，只收起本次进度提示，不覆盖用户随后触发的其他消息。
+    pub(super) fn clear_scan_progress(&mut self, running: &str) {
+        if self.status_bar_shown() && self.status.message.as_deref() == Some(running) {
+            self.clear_flash();
+        } else if self.notice.text.as_deref() == Some(running) {
+            self.dismiss_notice();
+        }
+    }
+
+    pub(in crate::app) fn check_arrived(
+        &mut self,
+        root: &Path,
+        cancel: &Cancel,
+        result: Result<Vec<Place>, String>,
+    ) {
+        if cancel.is_cancelled() || self.editor.root() != Some(root) {
+            return;
+        }
+        self.diagnostics.check_cancel = None;
+        self.diagnostics.running = false;
+        self.clear_scan_progress(t!("editor-check-running"));
+        match result {
+            Ok(places) => self.diagnostics_arrived(places),
+            Err(error) => {
+                self.diagnostics.check_error = Some(error.clone());
+                self.notify(error);
+            }
+        }
     }
 
     /// 收到检查结果（见 [`Loaded::Diagnostics`]）：更新持久化诊断状态并弹出问题卡片。
     pub(in crate::app) fn diagnostics_arrived(&mut self, places: Vec<Place>) {
-        self.diagnostics.running = false;
+        if self.diagnostics.check_error.is_some()
+            && self.notice.text == self.diagnostics.check_error
+        {
+            self.dismiss_notice();
+        }
+        self.diagnostics.check_error = None;
         let list = places_to_diagnostics(&places);
         self.diagnostics.set(list);
         if places.is_empty() {
@@ -224,7 +275,13 @@ impl App {
     pub(in crate::app) fn step_problem(&mut self, forward: bool) {
         let total = self.diagnostics.items.len();
         if total == 0 {
-            self.flash(t!("editor-check-clean"));
+            if self.diagnostics.running {
+                self.flash(t!("editor-check-running"));
+            } else if let Some(error) = self.diagnostics.check_error.clone() {
+                self.notify(error);
+            } else {
+                self.flash(t!("editor-check-clean"));
+            }
             return;
         }
         let active_path = self
@@ -303,11 +360,8 @@ fn diagnostics_to_places(root: &Path, list: &[Diagnostic]) -> Vec<Place> {
     let mut places: Vec<Place> = list
         .iter()
         .map(|d| {
-            let relative = d
-                .path
-                .strip_prefix(root)
-                .unwrap_or(&d.path)
-                .to_string_lossy()
+            let relative = winc_backend::relative_lossy(&d.path, root)
+                .unwrap_or_else(|| winc_backend::native_lossy(&d.path).into_owned())
                 .replace('\\', "/");
             Place {
                 path: d.path.clone(),
@@ -359,33 +413,57 @@ fn places_to_diagnostics(places: &[Place]) -> Vec<Diagnostic> {
 }
 
 /// 运行检查命令并解析 stdout + stderr 中的多语言诊断。
-fn run_check(root: &Path, command: &str) -> Result<Vec<Diagnostic>, String> {
+fn run_check(root: &Path, command: &str, cancel: &Cancel) -> Result<Vec<Diagnostic>, String> {
+    const CHECK_TIMEOUT: Duration = Duration::from_secs(120);
     let mut parts = command.split_whitespace();
     let Some(program) = parts.next() else {
         return Err(t!("editor-check-invalid-command").to_owned());
     };
-    let output = Command::new(program)
-        .args(parts)
-        .current_dir(root)
-        .output()
-        .map_err(|e| {
-            t!(
-                "editor-check-run-failed",
-                command = command,
-                error = e.to_string()
-            )
-            .to_owned()
-        })?;
-    let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
-    if !output.stderr.is_empty() {
-        combined.push('\n');
-        combined.push_str(&String::from_utf8_lossy(&output.stderr));
+    let mut cmd = Command::new(program);
+    cmd.args(parts).current_dir(root).env("NO_COLOR", "1");
+    let output = shell::run(&mut cmd, Vec::new(), CHECK_TIMEOUT, cancel).map_err(|error| {
+        t!(
+            "editor-check-run-failed",
+            command = command,
+            error = error.to_string()
+        )
+    })?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut list = parse_diagnostics(&stdout, root);
+    list.extend(parse_diagnostics(&stderr, root));
+    // 编译器报告问题通常也以非零状态退出。只有没有可定位诊断时才把失败作为命令错误。
+    if !output.status.success() && list.is_empty() {
+        let detail: String = stderr
+            .lines()
+            .chain(stdout.lines())
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(300)
+            .collect();
+        let error = if detail.is_empty() {
+            output.status.to_string()
+        } else {
+            format!("{}: {detail}", output.status)
+        };
+        return Err(t!("editor-check-failed", command = command, error = error));
     }
-    Ok(parse_diagnostics(&combined, root))
+    Ok(list)
 }
 
 fn resolve_diag_path(root: &Path, raw: &str) -> PathBuf {
-    let p = PathBuf::from(raw.trim());
+    let raw = raw.trim();
+    if let Some(at) = winc_backend::locate(root) {
+        return if raw.starts_with('/') {
+            winc_backend::virtual_path(&at.target, raw.as_bytes())
+        } else {
+            winc_backend::join(root, raw)
+        };
+    }
+    let p = PathBuf::from(raw);
     if p.is_absolute() || root.as_os_str().is_empty() {
         p
     } else {
@@ -580,6 +658,42 @@ fn parse_colon_line(line: &str, root: &Path) -> Option<Diagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancellation_invalidates_queued_checks_even_after_restarting_in_the_same_folder() {
+        let mut editor = Editor::default();
+        editor
+            .open_folder(Path::new(env!("CARGO_MANIFEST_DIR")))
+            .unwrap();
+        let mut app = App::new(editor, None, Bench::from_env(), Config::default());
+        let root = app.editor.root().unwrap().to_path_buf();
+        let old = Cancel::default();
+        app.diagnostics.running = true;
+        app.diagnostics.check_cancel = Some(old.clone());
+        app.git
+            .log
+            .results
+            .0
+            .send(Loaded::Diagnostics {
+                root,
+                cancel: old.clone(),
+                result: Err("stale".into()),
+            })
+            .unwrap();
+        app.flash(t!("editor-check-running"));
+        app.cancel_check();
+        assert!(old.is_cancelled() && !app.diagnostics.running);
+        assert!(app.status.message.is_none());
+        let current = Cancel::default();
+        app.diagnostics.running = true;
+        app.diagnostics.check_cancel = Some(current.clone());
+        app.poll_log();
+        assert!(app.diagnostics.running && app.notice.text.is_none());
+        let scan = Cancel::default();
+        app.diagnostics.todo_cancel = Some(scan.clone());
+        app.diagnostics.clear();
+        assert!(!app.diagnostics.running && current.is_cancelled() && scan.is_cancelled());
+    }
 
     #[test]
     fn parses_rustc_json_messages() {

@@ -933,6 +933,9 @@ impl App {
                     }
                     self.picker_touched(path.into_iter().collect());
                 }
+                if let Some(path) = self.editor.document(id).and_then(|doc| doc.path.clone()) {
+                    self.lsp_notify_save(&path);
+                }
                 true
             }
             // 另存为的新位置不以管理员身份重试：那是用户刚选的地方，可以换一个。

@@ -973,6 +973,13 @@ impl DiffView {
         self.hunk_pos(hunk)..end
     }
 
+    /// 按滚动位置范围二分查找，返回第一段不满足 `before` 的改动序号（全满足时为改动段数）。
+    /// 与切片的 `partition_point` 一样，满足条件的改动须排在所有不满足的改动之前。
+    pub fn partition_hunks(&self, mut before: impl FnMut(Range<f64>) -> bool) -> usize {
+        let (spans, _) = self.knots.as_chunks::<2>();
+        spans.partition_point(|[start, end]| before(start.0..end.0))
+    }
+
     /// 返回右侧显示行 `row` 所在或之前最近的改动序号（从 0 起）；之前没有改动时返回 0。
     pub fn hunk_at(&self, row: usize) -> Option<usize> {
         if self.hunks.is_empty() {

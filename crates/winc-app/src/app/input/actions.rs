@@ -113,6 +113,10 @@ impl App {
             NextProblem => self.step_problem(true),
             PreviousProblem => self.step_problem(false),
             ListTodos => self.list_todos(),
+            CancelExternalTasks => {
+                self.cancel_external_tasks();
+                self.flash(winc_i18n::t!("editor-process-cancelled"));
+            }
             // 有日志标签且可以后退时先在日志里后退；日志里已经找不到的提交（例如被跳过的
             // 父提交）直接跳过，继续找回更早的记录。
             GoBack if self.log_navigate(false) => {}
@@ -622,6 +626,12 @@ impl App {
         true
     }
 
+    /// 只停止本窗口正在运行的检查、脚本、HTTP 和 SQL，不影响终端和格式化任务。
+    pub(in crate::app) fn cancel_external_tasks(&mut self) {
+        self.cancel_check();
+        self.cancel_external_tools();
+    }
+
     /// 命令当前是否可用：属于某个模块的命令只在模块开着时可用。
     pub(in crate::app) fn action_available(&self, action: Action) -> bool {
         match action {
@@ -631,6 +641,11 @@ impl App {
                 return false;
             }
             Action::StopConfiguration if !self.run_config_running() => return false,
+            Action::CancelExternalTasks
+                if !self.diagnostics.running && !self.external_tools_running() =>
+            {
+                return false;
+            }
             // 行内格式只在可编辑的 Markdown 预览中可用；其余位置同一个键执行其他命令。
             Action::MarkdownBold
             | Action::MarkdownItalic

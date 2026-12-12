@@ -1,7 +1,6 @@
 //! 远程模块的测试：模块开关、经连接打开目录和文件、失败的提示，以及最近列表中的远端目录。
 //!
-//! 服务端在本进程内运行，不经过 `ssh`；各项检查放在同一个测试中，因为关闭模块会断开进程内
-//! 的全部连接。
+//! 服务端在进程内运行，不经过 `ssh`。关闭模块会断开全部连接，因此各项检查共用一个测试。
 
 use std::os::unix::ffi::OsStrExt;
 
@@ -53,6 +52,7 @@ fn a_folder_on_a_connected_host_opens_as_the_workspace() {
     remote::forbid_blocking();
     folders_on_a_remote_host_are_not_taken_for_files();
     features_work_in_a_remote_workspace();
+    super::editor::background_checks::remote_checks_and_todos(loopback("app-checks-todos"));
     clipboard_images_pasted_into_a_remote_terminal_are_sent_there_first();
     ssh_arguments_open_the_project_and_file();
 

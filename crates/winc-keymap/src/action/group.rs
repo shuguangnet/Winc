@@ -23,6 +23,10 @@ impl Action {
             | FindReferences
             | RenameSymbol
             | CheckProblems
+            | NextProblem
+            | PreviousProblem
+            | ListTodos
+            | CancelExternalTasks
             | GoBack
             | GoForward
             | JumpHistory

@@ -39,6 +39,10 @@ pub enum Action {
     FindReferences,
     RenameSymbol,
     CheckProblems,
+    NextProblem,
+    PreviousProblem,
+    ListTodos,
+    CancelExternalTasks,
     GoBack,
     GoForward,
     /// 显示近期跳转历史浮窗（借鉴 IDEA Recent Locations）。

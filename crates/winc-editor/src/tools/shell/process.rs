@@ -21,11 +21,11 @@ use pipe::Pipe;
 /// 标准输出、标准错误各自允许收集的最大字节数（64 MiB，取自调参）。
 ///
 /// 任一路超过该值即视为失败（[`RunError::TooLarge`]）并终止进程组，防止失控的程序耗尽内存。
-pub(crate) const MAX_OUTPUT: usize = 64 << 20;
+pub const MAX_OUTPUT: usize = 64 << 20;
 
 /// 程序的运行结果：退出状态和捕获的输出。
 #[derive(Debug)]
-pub(crate) struct Output<T = Vec<u8>> {
+pub struct Output<T = Vec<u8>> {
     /// 程序的退出状态。
     pub status: ExitStatus,
     /// 标准输出的内容或流式处理后的结果。
@@ -36,7 +36,7 @@ pub(crate) struct Output<T = Vec<u8>> {
 
 /// 运行外部程序时的失败原因。
 #[derive(Debug)]
-pub(crate) enum RunError {
+pub enum RunError {
     /// 无法启动程序（如找不到、没有执行权限），或无法获取退出状态。
     Spawn(io::Error),
     /// 超过限定时间仍未结束。

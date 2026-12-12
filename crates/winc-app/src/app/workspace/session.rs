@@ -557,6 +557,9 @@ impl App {
         self.discard_debugging();
         // 输入框和浮层中保存的行号、路径属于旧目录，在新目录中无效。
         self.panels.name_input = None;
+        // 旧目录的诊断和后台任务不能继续修改新工作区。
+        self.diagnostics.clear();
+        self.cancel_external_tasks();
         self.bars.goto_input = None;
         self.panels.tree.drag = None;
         self.panels.global.engine.clear();

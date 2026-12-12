@@ -257,3 +257,25 @@ fn output_is_released_when_the_windows_launcher_exits_first() {
         "{result:?}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn run_drains_both_outputs_while_feeding_stdin() {
+    // 两条输出管道都先写满，再消费大于管道容量的输入；串行读写会超时。
+    let mut command = Command::new("/bin/sh");
+    command.args([
+        "-c",
+        "head -c 1048576 /dev/zero >&2; head -c 1048576 /dev/zero; cat; exit 7",
+    ]);
+    let output = run(
+        &mut command,
+        vec![b'a'; 1 << 20],
+        Duration::from_secs(10),
+        &Cancel::default(),
+    )
+    .unwrap();
+    assert_eq!(output.status.code(), Some(7));
+    assert_eq!(output.stderr, vec![0; 1 << 20]);
+    assert_eq!(output.stdout.len(), 2 << 20);
+    assert_eq!(&output.stdout[1 << 20..], vec![b'a'; 1 << 20]);
+}

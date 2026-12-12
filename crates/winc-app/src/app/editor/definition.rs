@@ -94,6 +94,8 @@ pub enum PlacesKind {
     FolderDiff,
     /// 「检查问题」解析出的诊断：选中一项跳到所在位置。
     Diagnostics,
+    /// 工作区中扫描出的 TODO / FIXME 任务。
+    Todos,
 }
 
 impl PlacesKind {
@@ -113,6 +115,7 @@ impl PlacesKind {
             PlacesKind::LocalHistory => t!("editor-places-history"),
             PlacesKind::FolderDiff => t!("editor-places-folderdiff"),
             PlacesKind::Diagnostics => t!("editor-places-diagnostics"),
+            PlacesKind::Todos => t!("editor-places-todos"),
         }
     }
 
@@ -133,6 +136,7 @@ impl PlacesKind {
             PlacesKind::LocalHistory => t!("editor-places-history-count", count = n),
             PlacesKind::FolderDiff => t!("editor-places-folderdiff-count", count = n),
             PlacesKind::Diagnostics => t!("editor-places-diagnostics-count", count = n),
+            PlacesKind::Todos => t!("editor-places-todos-count", count = n),
         }
     }
 }

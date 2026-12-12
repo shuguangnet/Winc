@@ -13,6 +13,7 @@ pub(super) mod conflict;
 pub(super) mod cursors;
 pub(crate) mod definition;
 pub(super) mod diagnostics;
+pub(super) mod todos;
 pub(super) mod editing;
 pub(super) mod find;
 pub(super) mod find_field;

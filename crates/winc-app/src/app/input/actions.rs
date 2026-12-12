@@ -151,6 +151,13 @@ impl App {
             JumpHistory => self.list_jump_history(),
             RenameSymbol => self.rename_symbol_prompt(),
             CheckProblems => self.run_checks(),
+            NextProblem => self.step_problem(true),
+            PreviousProblem => self.step_problem(false),
+            ListTodos => self.list_todos(),
+            CancelExternalTasks => {
+                self.cancel_external_tasks();
+                self.flash(winc_i18n::t!("editor-process-cancelled"));
+            }
             Settings => self.open_settings(),
             ExportSettings => self.pick(Pick::ExportSettings),
             OpenConfigFile => self.open_global_config(),
@@ -942,6 +949,12 @@ impl App {
         }
     }
 
+    /// 只停止本窗口正在运行的检查与 TODO 扫描，不影响终端和格式化任务。
+    pub(in crate::app) fn cancel_external_tasks(&mut self) {
+        self.cancel_check();
+        self.cancel_todos();
+    }
+
     /// 命令当前是否可用：属于某个模块的命令只在模块开着时可用。
     pub(in crate::app) fn action_available(&self, action: Action) -> bool {
         if self.focus == Focus::Editor
@@ -1175,6 +1188,11 @@ impl App {
             }
             Action::NextTerminalPane | Action::PreviousTerminalPane
                 if self.terminal.tab().is_none_or(|t| t.pane_count() < 2) =>
+            {
+                return false;
+            }
+            Action::CancelExternalTasks
+                if !self.diagnostics.running && self.diagnostics.todo_cancel.is_none() =>
             {
                 return false;
             }

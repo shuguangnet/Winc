@@ -21,17 +21,36 @@ pub use lsp::{
 };
 pub use process::{
     BackgroundExit, BackgroundOutput, Cancel, Feed, Head, HeadOutput, Kept, LISTING_LIMIT,
-    PLUGIN_TEXT_LIMIT, capture_background, capture_head, capture_items, capture_listing,
+    MAX_OUTPUT, Output, PLUGIN_TEXT_LIMIT, RunError, capture_background, capture_head,
+    capture_items, capture_listing,
 };
 
 use std::ffi::{OsStr, OsString};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::Duration;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use environment::Vars;
+
+/// 运行外部命令，同时写入标准输入并捕获标准输出和标准错误（每路最多 [`MAX_OUTPUT`] 字节）。
+///
+/// 空输入直接关闭；工作目录为远端路径时在该主机执行。每次运行使用独立的 [`Cancel`]，
+/// 可在其他线程通过它的克隆取消。非零退出码由调用者检查 [`Output::status`]。
+///
+/// # Errors
+///
+/// 无法启动或等待、超时、输出过多或取消时返回相应的 [`RunError`]。
+pub fn run(
+    command: &mut Command,
+    input: Vec<u8>,
+    timeout: Duration,
+    cancel: &Cancel,
+) -> Result<Output, RunError> {
+    process::run(command.stderr(Stdio::piped()), input, timeout, cancel)
+}
 
 /// 运行外部程序所用的环境，各线程、各功能（格式化、`git`）共用同一个实例。
 #[derive(Debug, Clone)]

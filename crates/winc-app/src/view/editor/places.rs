@@ -374,6 +374,7 @@ pub(in crate::view) fn draw_title(
         PlacesKind::Search | PlacesKind::Calls => (name, ""),
         PlacesKind::FolderDiff => (t!("editor-places-folderdiff"), ""),
         PlacesKind::Diagnostics => (t!("editor-places-diagnostics"), ""),
+        PlacesKind::Todos => (t!("editor-places-todos"), ""),
         PlacesKind::LocalHistory => (t!("editor-places-history"), ""),
     };
     let title = ellipsize(frame, title, app.fonts.ui, (clip.right() - x) * 0.5);

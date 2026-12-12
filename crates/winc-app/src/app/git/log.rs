@@ -433,7 +433,16 @@ pub(in crate::app) enum Loaded {
     },
     /// 「检查问题」解析出的诊断列表，浮窗卡片中列出。
     Diagnostics {
+        root: PathBuf,
+        cancel: Cancel,
         result: Result<Vec<crate::app::editor::definition::Place>, String>,
+    },
+    /// 本机或远端工作区、未打开目录时的当前文档的任务注释。
+    Todos {
+        root: Option<PathBuf>,
+        doc: Option<(DocumentId, u64)>,
+        cancel: Cancel,
+        result: crate::app::editor::todos::TodoResult,
     },
     /// 提交图里展开的提交改动的文件（[`super::graph`]）。
     GraphFiles {

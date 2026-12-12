@@ -22,3 +22,12 @@ fn parses_bench_fields() {
     assert_eq!(field(out, "p95_ms"), Some(2.57));
     assert_eq!(field(out, "missing"), None);
 }
+
+#[test]
+fn typing_benchmark_requires_real_completion_candidates() {
+    assert!(!typing_has_candidates("WINC scroll_frames=300 p95_ms=1.10"));
+    assert!(!typing_has_candidates("WINC typing_completion_items=0"));
+    assert!(typing_has_candidates(
+        "WINC typing_completion_items=3\nWINC scroll_frames=300 p95_ms=1.10"
+    ));
+}

@@ -784,6 +784,7 @@ impl App {
             return;
         };
         let started = Instant::now();
+        self.poll_completion();
         self.declare_base(&mut renderer);
         // Wayland 上随本帧向合成器请求帧回调：之后的重画在合成器发出帧回调后进行，动画跟随
         // 合成器的刷新，而不是计时器。本帧在 `renderer.draw` 中绘制并提交，因此在调用它之前请求。
@@ -862,12 +863,25 @@ impl App {
                 let started = Instant::now();
                 if vim {
                     self.vim_bench_key(step);
-                } else if step % 40 == 39 {
-                    self.run(Command::Newline);
                 } else {
-                    self.run(Command::Insert("x".into()));
+                    // 反复跨过两字符门槛，命中 Rust 关键字和样本中的近邻词。换行前用空格关掉浮窗。
+                    const INPUT: &str = "stru task_ input par ";
+                    let at = step % (INPUT.len() + 1);
+                    if at == INPUT.len() {
+                        self.run(Command::Newline);
+                    } else {
+                        self.type_editor_text(&INPUT[at..at + 1]);
+                    }
                 }
                 self.frame.bench.key_handled(started.elapsed());
+                if !vim && step == 2 {
+                    let items = self
+                        .overlays
+                        .completion
+                        .as_ref()
+                        .map_or(0, |c| c.items.len());
+                    println!("WINC typing_completion_items={items}");
+                }
                 self.request_redraw();
             }
             Next::Preview => {

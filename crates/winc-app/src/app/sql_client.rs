@@ -7,17 +7,17 @@
 //! 2. `<workspace>/.winc/sql.json`
 //! 3. `~/.config/winc/sql.json`
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 use winc_config::Json;
 use winc_core::Lines;
 use winc_editor::PreviewMode;
+use winc_editor::shell::{self, Cancel};
 use winc_i18n::t;
 
+use super::scripts::ToolJob;
 use super::*;
 
 /// 解析后的数据库连接方式。
@@ -47,13 +47,10 @@ pub(crate) struct SqlResult {
     pub elapsed_ms: u128,
 }
 
-type SqlSlot = Arc<Mutex<Option<Result<SqlResult, String>>>>;
-
 /// SQL 运行器的后台状态。
 #[derive(Default)]
 pub(crate) struct SqlClientState {
-    pub running: bool,
-    pending: Option<SqlSlot>,
+    pub(super) pending: Option<ToolJob<SqlResult>>,
 }
 
 /// 判断文档是否为 `.sql` 文件或 SQL 语言模式。
@@ -346,7 +343,7 @@ pub(crate) fn extract_dsn_from_json(text: &str, preferred_conn: Option<&str>) ->
 }
 
 /// 在后台通过本地数据库 CLI 执行 SQL 并格式化结果。
-pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str) -> Result<SqlResult, String> {
+pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str, cancel: &Cancel) -> Result<SqlResult, String> {
     let started = Instant::now();
     let (mut cmd, file_hint, label) = match dsn {
         SqlDsn::Sqlite(path) => {
@@ -389,24 +386,18 @@ pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str) -> Result<SqlResult, String> 
         }
     };
 
-    cmd.stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| t!("sql-run-failed", error = e.to_string()))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        let mut payload = sql.trim().to_owned();
-        if !payload.ends_with(';') {
-            payload.push(';');
-        }
-        payload.push('\n');
-        let _ = stdin.write_all(payload.as_bytes());
+    let mut payload = sql.trim().to_owned();
+    if !payload.ends_with(';') {
+        payload.push(';');
     }
-    let output = child
-        .wait_with_output()
-        .map_err(|e| t!("sql-run-failed", error = e.to_string()))?;
+    payload.push('\n');
+    let output = shell::run(
+        &mut cmd,
+        payload.into_bytes(),
+        Duration::from_secs(60),
+        cancel,
+    )
+    .map_err(|e| t!("sql-run-failed", error = e.to_string()))?;
     let elapsed_ms = started.elapsed().as_millis();
 
     if !output.status.success() {
@@ -446,7 +437,7 @@ pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str) -> Result<SqlResult, String> 
 impl App {
     /// 执行当前文档选中 SQL 或光标所在语句，并将结果在 Winc 原生表格视图中展示。
     pub(in crate::app) fn run_sql_query(&mut self) {
-        if self.sql.running {
+        if self.sql.pending.is_some() {
             self.flash(t!("sql-running"));
             return;
         }
@@ -496,29 +487,16 @@ impl App {
             return;
         };
 
-        self.sql.running = true;
-        let slot: SqlSlot = Arc::new(Mutex::new(None));
-        self.sql.pending = Some(Arc::clone(&slot));
         self.flash(t!("sql-executing"));
-
-        self.spawn_blocking_then(UserEvent::SqlDone, move || {
-            let res = execute_sql(&dsn, &sql);
-            if let Ok(mut guard) = slot.lock() {
-                *guard = Some(res);
-            }
-        });
+        let (job, run) = ToolJob::new(move |cancel| execute_sql(&dsn, &sql, cancel));
+        self.sql.pending = Some(job);
+        self.spawn_blocking_then(UserEvent::SqlDone, run);
         self.request_redraw();
     }
 
     /// 接收后台 SQL 查询结果并在原生表格视图（或文本结果标签）中打开。
     pub(in crate::app) fn poll_sql(&mut self) {
-        self.sql.running = false;
-        let taken = self
-            .sql
-            .pending
-            .take()
-            .and_then(|slot| slot.lock().ok()?.take());
-        let Some(result) = taken else {
+        let Some(result) = ToolJob::poll(&mut self.sql.pending) else {
             return;
         };
         match result {
@@ -599,11 +577,17 @@ SELECT id, name FROM users WHERE id = 1;
 
     #[test]
     fn executes_in_memory_sqlite_query_when_cli_available() {
-        if Command::new("sqlite3").arg("--version").output().is_err() {
+        if let Err(shell::RunError::Spawn(e)) = shell::run(
+            Command::new("sqlite3").arg("--version"),
+            Vec::new(),
+            Duration::from_secs(5),
+            &Cancel::default(),
+        ) && e.kind() == std::io::ErrorKind::NotFound
+        {
             return;
         }
         let dsn = SqlDsn::Sqlite(":memory:".into());
-        let res = execute_sql(&dsn, "SELECT 1 AS id, 'winc' AS name").unwrap();
+        let res = execute_sql(&dsn, "SELECT 1 AS id, 'winc' AS name", &Cancel::default()).unwrap();
         assert!(res.tabular);
         assert_eq!(res.row_count, 1);
         assert!(res.content.contains("id,name"));

@@ -2,10 +2,12 @@
 
 use super::*;
 
+pub(super) mod background_checks;
 pub(super) mod completion;
 pub(super) mod cursors;
 pub(super) mod diagnostics;
 pub(super) mod editing;
+mod external_tools;
 pub(super) mod folding;
 // 格式化的测试用 sh 脚本冒充格式化工具。
 #[cfg(unix)]

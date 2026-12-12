@@ -13,6 +13,7 @@ cmd-check-problems = Check for Problems
 cmd-next-problem = Go to Next Problem
 cmd-previous-problem = Go to Previous Problem
 cmd-list-todos = List TODO / FIXME Tasks
+cmd-cancel-external-tasks = Cancel All External Tasks (Checks, Scripts, HTTP, SQL)
 cmd-go-back = Back
 cmd-go-forward = Forward
 cmd-settings = Settings

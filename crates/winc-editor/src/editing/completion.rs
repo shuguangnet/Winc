@@ -13,8 +13,11 @@ use winc_syntax::Language;
 /// 单次返回的最大补全候选数量。
 pub const MAX_COMPLETIONS: usize = 50;
 
-/// 扫描当前文档标识符时，光标上下最多扫描的行数。
-const WORD_SCAN_RADIUS: usize = 1500;
+/// 自动补全只看光标两侧各 8K 字符；手动补全扩大窗口。按字符而非行限制，避免读入整条压缩 JS。
+const WORD_RADIUS: usize = 8 * 1024;
+const MANUAL_WORD_RADIUS: usize = 64 * 1024;
+/// 超长连续标识符通常是生成的内容；不截断后冒充完整的自动补全前缀。
+const AUTO_PREFIX_LIMIT: usize = 128;
 
 /// 补全候选的种类。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -288,21 +291,47 @@ pub fn extract_prefix(text: &impl Lines, caret: usize) -> (usize, String) {
     let caret = caret.min(text.end_pos());
     let mut start = caret;
     while start > 0 {
-        let Some(c) = text.char_at(start - 1) else {
-            break;
-        };
-        if is_ident_char(c) {
-            start -= 1;
-        } else {
+        let from = start.saturating_sub(1024);
+        let chunk = text.substring(from, start);
+        let len = chunk
+            .chars()
+            .rev()
+            .take_while(|&c| is_ident_char(c))
+            .count();
+        start -= len;
+        if start != from {
             break;
         }
     }
-    let prefix = if start < caret {
-        text.substring(start, caret)
-    } else {
-        String::new()
-    };
-    (start, prefix)
+    (start, text.substring(start, caret))
+}
+
+/// 在读取片段、准备符号之前检查前缀。按需读取的文本也只定位一次短区间，不逐字符读行。
+/// `min_prefix_len` 为 0 表示手动补全，允许空前缀并保留完整替换范围。
+pub fn completion_prefix(
+    text: &impl Lines,
+    caret: usize,
+    min_prefix_len: usize,
+) -> Option<(usize, String)> {
+    let caret = caret.min(text.end_pos());
+    if caret < min_prefix_len {
+        return None;
+    }
+    let mut prefix = text.substring(caret.saturating_sub(AUTO_PREFIX_LIMIT + 1), caret);
+    let len = prefix
+        .chars()
+        .rev()
+        .take_while(|&c| is_ident_char(c))
+        .count();
+    if len < min_prefix_len {
+        return None;
+    }
+    if len > AUTO_PREFIX_LIMIT {
+        return (min_prefix_len == 0).then(|| extract_prefix(text, caret));
+    }
+    // 标识符全为 ASCII，字符数也就是 UTF-8 字节数。
+    prefix.drain(..prefix.len() - len);
+    Some((caret - len, prefix))
 }
 
 /// 展开代码片段模板 `template`，按行缩进 `indent` 对齐后续行，并返回 `(展开后的文本, 光标相对起点的字符偏移)`。
@@ -495,7 +524,7 @@ fn match_score(candidate: &str, prefix: &str, kind: CompletionKind) -> Option<i3
         });
     }
     // 除代码片段外，与已键入前缀完全相同时不再重复提示自己。
-    if kind != CompletionKind::Snippet && candidate == prefix {
+    if candidate.len() < prefix.len() || (kind != CompletionKind::Snippet && candidate == prefix) {
         return None;
     }
 
@@ -547,6 +576,30 @@ fn match_score(candidate: &str, prefix: &str, kind: CompletionKind) -> Option<i3
     Some(base + kind_bonus)
 }
 
+/// 大索引在后台按与浮窗相同的规则匹配，去重后才限制数量，文件末尾的符号也参与排名。
+pub fn best_symbol_matches(
+    symbols: &[crate::symbols::Symbol],
+    prefix: &str,
+) -> Vec<(String, String)> {
+    let mut matches: Vec<_> = symbols
+        .iter()
+        .filter(|s| s.name.len() >= 2)
+        .filter_map(|s| {
+            let score = match_score(&s.name, prefix, CompletionKind::Symbol)?;
+            Some((score, s))
+        })
+        .collect();
+    matches.sort_unstable_by(|(a, left), (b, right)| {
+        b.cmp(a).then_with(|| left.name.cmp(&right.name))
+    });
+    matches.dedup_by(|(_, a), (_, b)| a.name == b.name);
+    matches
+        .into_iter()
+        .take(MAX_COMPLETIONS)
+        .map(|(_, s)| (s.name.clone(), format!("{:?}", s.kind)))
+        .collect()
+}
+
 /// 收集光标 `caret` 处的代码补全候选。
 ///
 /// - `min_prefix_len`: 自动弹出通常传 `2`，手动触发（`⌃Space`）传 `0`。
@@ -562,22 +615,40 @@ pub fn collect_completions(
     user_snippets: &[UserSnippet],
     min_prefix_len: usize,
 ) -> Option<(usize, Vec<CompletionItem>)> {
-    let (start, prefix) = extract_prefix(text, caret);
-    if prefix.len() < min_prefix_len {
-        return None;
-    }
+    let (start, prefix) = completion_prefix(text, caret, min_prefix_len)?;
+    let items = collect_for_prefix(
+        text,
+        caret,
+        language,
+        extra_symbols,
+        user_snippets,
+        &prefix,
+        min_prefix_len == 0,
+    );
+    (!items.is_empty()).then_some((start, items))
+}
 
+/// 复用 [`completion_prefix`] 已检查的前缀，直接借用各文档的符号索引和用户片段。
+pub fn collect_for_prefix<'a>(
+    text: &impl Lines,
+    caret: usize,
+    language: &Language,
+    extra_symbols: impl IntoIterator<Item = &'a (String, String)>,
+    user_snippets: &[UserSnippet],
+    prefix: &str,
+    manual: bool,
+) -> Vec<CompletionItem> {
     let mut items: Vec<CompletionItem> = Vec::new();
     // 非片段按 label 去重，保留最高优先级来源；片段允许与关键字同名（如 `fn`、`try`）。
-    let mut seen_non_snippet: HashSet<String> = HashSet::new();
-    let mut seen_snippet: HashSet<String> = HashSet::new();
+    let mut seen_non_snippet: HashSet<&str> = HashSet::new();
+    let mut seen_snippet: HashSet<&str> = HashSet::new();
 
     // 1. 用户自定义代码片段
     for s in user_snippets {
-        if !seen_snippet.insert(s.prefix.clone()) {
+        if !seen_snippet.insert(&s.prefix) {
             continue;
         }
-        if let Some(score) = match_score(&s.prefix, &prefix, CompletionKind::Snippet) {
+        if let Some(score) = match_score(&s.prefix, prefix, CompletionKind::Snippet) {
             items.push(CompletionItem {
                 label: s.prefix.clone(),
                 insert: s.body.clone(),
@@ -590,10 +661,10 @@ pub fn collect_completions(
 
     // 2. 内置代码片段
     for s in builtin_snippets(language.id) {
-        if !seen_snippet.insert(s.prefix.to_string()) {
+        if !seen_snippet.insert(s.prefix) {
             continue;
         }
-        if let Some(score) = match_score(s.prefix, &prefix, CompletionKind::Snippet) {
+        if let Some(score) = match_score(s.prefix, prefix, CompletionKind::Snippet) {
             items.push(CompletionItem {
                 label: s.prefix.to_string(),
                 insert: s.body.to_string(),
@@ -606,10 +677,10 @@ pub fn collect_completions(
 
     // 3. 当前文档与已打开文档的符号
     for (name, detail) in extra_symbols {
-        if name.len() < 2 || !seen_non_snippet.insert(name.clone()) {
+        if name.len() < 2 || !seen_non_snippet.insert(name) {
             continue;
         }
-        if let Some(score) = match_score(name, &prefix, CompletionKind::Symbol) {
+        if let Some(score) = match_score(name, prefix, CompletionKind::Symbol) {
             items.push(CompletionItem {
                 label: name.clone(),
                 insert: name.clone(),
@@ -625,8 +696,8 @@ pub fn collect_completions(
         if seen_non_snippet.contains(kw) {
             continue;
         }
-        if let Some(score) = match_score(kw, &prefix, CompletionKind::Keyword) {
-            seen_non_snippet.insert(kw.to_string());
+        if let Some(score) = match_score(kw, prefix, CompletionKind::Keyword) {
+            seen_non_snippet.insert(kw);
             items.push(CompletionItem {
                 label: kw.to_string(),
                 insert: kw.to_string(),
@@ -640,8 +711,8 @@ pub fn collect_completions(
         if seen_non_snippet.contains(bi) {
             continue;
         }
-        if let Some(score) = match_score(bi, &prefix, CompletionKind::Builtin) {
-            seen_non_snippet.insert(bi.to_string());
+        if let Some(score) = match_score(bi, prefix, CompletionKind::Builtin) {
+            seen_non_snippet.insert(bi);
             items.push(CompletionItem {
                 label: bi.to_string(),
                 insert: bi.to_string(),
@@ -653,73 +724,65 @@ pub fn collect_completions(
     }
 
     // 5. 当前文档的标识符（按与光标的距离给近邻加分）
-    let caret_line = text.line_of(caret.min(text.end_pos()));
-    let line_count = text.line_count();
-    let from_line = caret_line.saturating_sub(WORD_SCAN_RADIUS);
-    let to_line = (caret_line + WORD_SCAN_RADIUS + 1).min(line_count);
-    let mut words: HashMap<String, usize> = HashMap::new();
-
-    for line_idx in from_line..to_line {
-        let line_start = text.line_start(line_idx);
-        let line_owned = text.line_content(line_idx).slice().to_string();
-        let line_str = line_owned.as_str();
-        let dist = line_idx.abs_diff(caret_line);
-
-        let mut word_start_byte: Option<usize> = None;
-        let mut word_start_char = line_start;
-        let mut char_pos = line_start;
-        for (byte_idx, ch) in line_str.char_indices() {
-            if is_ident_char(ch) {
-                if word_start_byte.is_none() {
-                    word_start_byte = Some(byte_idx);
-                    word_start_char = char_pos;
-                }
-            } else if let Some(ws) = word_start_byte.take() {
-                // 跳过光标正在输入的这个词本身。
-                if !(word_start_char <= caret && caret <= char_pos) {
-                    let word = &line_str[ws..byte_idx];
-                    if word.len() >= 2 && !word.chars().next().is_some_and(|c| c.is_ascii_digit()) {
-                        words
-                            .entry(word.to_string())
-                            .and_modify(|best| *best = (*best).min(dist))
-                            .or_insert(dist);
-                    }
-                }
-            }
-            char_pos += 1;
+    let radius = if manual {
+        MANUAL_WORD_RADIUS
+    } else {
+        WORD_RADIUS
+    };
+    let caret = caret.min(text.end_pos());
+    let from = caret.saturating_sub(radius);
+    let to = caret.saturating_add(radius).min(text.end_pos());
+    let window = text.substring(from, to);
+    let mut words: HashMap<&str, usize> = HashMap::new();
+    let mut start = None;
+    let mut line = 0usize;
+    let mut prev_cr = false;
+    let caret_line = text.line_of(caret) - text.line_of(from);
+    // 末尾的哨兵也结算文件最后一个词。窗口两端可能是被截断的词，宁可跳过，不建议残片。
+    for (offset, (byte, ch)) in window
+        .char_indices()
+        .chain([(window.len(), '\0')])
+        .enumerate()
+    {
+        if is_ident_char(ch) {
+            prev_cr = false;
+            start.get_or_insert((byte, from + offset));
+            continue;
         }
-        if let Some(ws) = word_start_byte
-            && !(word_start_char <= caret && caret <= char_pos)
+        if let Some((begin, pos)) = start.take()
+            && (begin != 0 || from == 0)
+            && (byte != window.len() || to == text.end_pos())
+            && !(pos <= caret && caret <= from + offset)
         {
-            let word = &line_str[ws..];
-            if word.len() >= 2 && !word.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            let word = &window[begin..byte];
+            if word.len() >= 2
+                && !word.as_bytes()[0].is_ascii_digit()
+                && !seen_non_snippet.contains(word)
+            {
+                let dist = line.abs_diff(caret_line);
                 words
-                    .entry(word.to_string())
+                    .entry(word)
                     .and_modify(|best| *best = (*best).min(dist))
                     .or_insert(dist);
             }
         }
+        if ch == '\r' || (ch == '\n' && !prev_cr) {
+            line += 1;
+        }
+        prev_cr = ch == '\r';
     }
 
     for (word, dist) in words {
-        if seen_non_snippet.contains(&word) {
-            continue;
-        }
-        if let Some(score) = match_score(&word, &prefix, CompletionKind::Word) {
+        if let Some(score) = match_score(word, prefix, CompletionKind::Word) {
             let proximity = 40i32.saturating_sub((dist as i32) / 5);
-            seen_non_snippet.insert(word.clone());
             items.push(CompletionItem {
-                label: word.clone(),
-                insert: word,
+                label: word.to_owned(),
+                insert: word.to_owned(),
                 kind: CompletionKind::Word,
                 detail: None,
                 score: score + proximity,
             });
         }
-    }
-
-    if items.is_empty() {
-        return None;
     }
 
     items.sort_by(|a, b| {
@@ -729,7 +792,7 @@ pub fn collect_completions(
             .then_with(|| a.label.cmp(&b.label))
     });
     items.truncate(MAX_COMPLETIONS);
-    Some((start, items))
+    items
 }
 
 #[cfg(test)]
@@ -738,6 +801,45 @@ mod tests {
     use winc_syntax::find;
 
     use super::*;
+
+    #[test]
+    fn prefix_limits_only_apply_to_automatic_requests() {
+        let text = Rope::from_str(&format!("中文 x {}", "x".repeat(1600)));
+        assert!(completion_prefix(&text, 4, 2).is_none());
+        assert_eq!(completion_prefix(&text, 3, 0), Some((3, String::new())));
+        assert_eq!(completion_prefix(&text, 7, 2), Some((5, "xx".to_owned())));
+        assert!(completion_prefix(&text, text.len_chars(), 2).is_none());
+        assert_eq!(
+            completion_prefix(&text, text.len_chars(), 0),
+            Some((5, "x".repeat(1600)))
+        );
+    }
+
+    #[test]
+    fn bounded_window_skips_partial_identifiers_and_keeps_words_near_caret() {
+        let plain = winc_syntax::detect("note.txt");
+        let left = format!("{}nearLeft 中文 nea", "a".repeat(WORD_RADIUS));
+        let caret = left.chars().count();
+        let rope = Rope::from_str(&format!(
+            "{left}rSelf nearRight near{}",
+            "z".repeat(WORD_RADIUS)
+        ));
+        let (start, items) = collect_completions(&rope, caret, plain, &[], &[], 2).unwrap();
+        assert_eq!(start, caret - 3);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].label, "nearRight");
+    }
+
+    #[test]
+    fn late_symbol_outranks_more_than_a_thousand_earlier_matches() {
+        let rust = find("rust").unwrap();
+        let mut src = "fn prefixVeryLongName() {}\n".repeat(1200);
+        src.push_str("fn prefixBest() {}");
+        let symbols = crate::symbols::symbols(&Rope::from_str(&src), rust);
+        let items = best_symbol_matches(&symbols, "prefix");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].0, "prefixBest");
+    }
 
     #[test]
     fn collects_words_keywords_symbols_and_snippets() {

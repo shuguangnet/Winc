@@ -8,7 +8,10 @@
 //! - `textDocument/completion` 将语义补全合并进实时补全浮窗
 //! - `textDocument/codeAction` 在通用选择器中列出快速修复并应用 `WorkspaceEdit`
 
+mod actions;
 pub(crate) mod protocol;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::io::{BufReader, Write};
@@ -17,8 +20,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 
 use winc_config::Json;
-use winc_core::{Lines, Selection};
-use winc_editor::Command as EditorCommand;
+use winc_core::Lines;
+use winc_editor::Document;
 use winc_editor::completion::{CompletionItem, CompletionKind};
 use winc_i18n::t;
 
@@ -27,6 +30,7 @@ use crate::app::editor::diagnostics::Diagnostic;
 use crate::app::workspace::custom_picker::{CustomPickerItem, CustomPickerKind};
 
 use super::*;
+use actions::ActionRequest;
 use protocol::{
     LspCodeAction, LspCompletion, LspTextEdit, build_code_action_params, build_did_change,
     build_did_open, build_did_save, build_initialize, build_notification, build_request,
@@ -115,13 +119,45 @@ pub(crate) fn server_spec_for(lang_id: &str) -> Option<ServerSpec> {
     }
 }
 
+/// revision 只在同一文档实例内有意义；关闭重开同一路径时 ID 会变化。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct BufferVersion {
+    id: DocumentId,
+    revision: u64,
+}
+
+impl From<&Document> for BufferVersion {
+    fn from(doc: &Document) -> Self {
+        Self {
+            id: doc.id,
+            revision: doc.revision,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CompletionContext {
+    buffer: BufferVersion,
+    path: PathBuf,
+    language: &'static str,
+    caret: usize,
+    anchor: usize,
+    manual: bool,
+}
+
+/// 编辑器位置按字符计数，LSP 默认使用 UTF-16 码元。
+fn lsp_position(text: &impl Lines, pos: usize) -> (usize, usize) {
+    let (line, col) = text.pos_to_line_col(pos);
+    (line, text.line_content(line).slice().char_to_utf16_cu(col))
+}
+
 /// 发出请求后等待异步响应的类型。
 #[derive(Debug, Clone)]
 enum PendingKind {
     Initialize,
     Hover,
     Definition,
-    Completion { doc: winc_editor::DocumentId },
+    Completion(CompletionContext),
     CodeAction,
 }
 
@@ -145,13 +181,16 @@ enum Incoming {
 /// 单个正在运行的 LSP 子进程会话。
 struct LspSession {
     spec: ServerSpec,
-    child: Child,
+    child: Option<Child>,
     tx: mpsc::Sender<Json>,
     initialized: bool,
+    save_includes_text: bool,
     next_id: u64,
     pending: HashMap<u64, PendingKind>,
-    /// 已同步的文档及其 `(version, revision)`。
-    opened: HashMap<PathBuf, (i32, u64)>,
+    /// 已同步的文档及其（协议版本，缓冲区版本）。
+    opened: HashMap<PathBuf, (i32, BufferVersion)>,
+    /// 显式启动服务器的请求及 didOpen 需等到 initialized 之后再发送。
+    deferred: Vec<Json>,
 }
 
 impl LspSession {
@@ -226,15 +265,16 @@ impl LspSession {
 
         let mut session = Self {
             spec,
-            child,
+            child: Some(child),
             tx,
             initialized: false,
+            save_includes_text: false,
             next_id: 1,
             pending: HashMap::new(),
             opened: HashMap::new(),
+            deferred: Vec::new(),
         };
-        let init_id = session.send_request("initialize", PendingKind::Initialize, None, root);
-        let _ = init_id;
+        session.send_request("initialize", PendingKind::Initialize, None, root);
         Ok(session)
     }
 
@@ -253,27 +293,37 @@ impl LspSession {
             build_request(id, method, params.unwrap_or(Json::Null))
         };
         self.pending.insert(id, kind);
-        let _ = self.tx.send(msg);
+        if method == "initialize" {
+            let _ = self.tx.send(msg);
+        } else {
+            self.send(msg);
+        }
         id
     }
 
-    fn send_notification(&self, msg: Json) {
-        let _ = self.tx.send(msg);
+    fn send(&mut self, msg: Json) {
+        if self.initialized {
+            let _ = self.tx.send(msg);
+        } else {
+            self.deferred.push(msg);
+        }
     }
 
-    fn sync_document(&mut self, path: &Path, lsp_lang: &str, revision: u64, text: &str) {
-        if let Some((ver, rev)) = self.opened.get_mut(path) {
-            if *rev == revision {
-                return;
-            }
-            *ver += 1;
-            *rev = revision;
-            let version = *ver;
-            self.send_notification(build_did_change(path, version, text));
-        } else {
-            self.opened.insert(path.to_path_buf(), (1, revision));
-            self.send_notification(build_did_open(path, lsp_lang, 1, text));
+    fn sync_document(&mut self, path: &Path, lsp_lang: &str, doc: &Document) {
+        let current = BufferVersion::from(doc);
+        let previous = self.opened.get(path).copied();
+        if previous.is_some_and(|(_, sent)| sent == current) {
+            return;
         }
+        // 只在确实要发全文时展开 rope，直接把 String 移进 JSON。
+        let text = doc.text().substring(0, doc.text().end_pos());
+        let version = previous.map_or(1, |(v, _)| v + 1);
+        self.opened.insert(path.to_path_buf(), (version, current));
+        self.send(if previous.is_some() {
+            build_did_change(path, version, text)
+        } else {
+            build_did_open(path, lsp_lang, version, text)
+        });
     }
 
     fn shutdown(&mut self) {
@@ -281,8 +331,10 @@ impl LspSession {
             .tx
             .send(build_request(self.next_id, "shutdown", Json::Null));
         let _ = self.tx.send(build_notification("exit", Json::Null));
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some(child) = self.child.as_mut() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
     }
 }
 
@@ -299,8 +351,8 @@ pub(crate) struct LspManager {
     unavailable: HashSet<&'static str>,
     incoming_tx: mpsc::Sender<Incoming>,
     incoming_rx: mpsc::Receiver<Incoming>,
-    /// 最近一次返回的 Code Actions，供 `CustomPickerKind::CodeAction` 按下标执行。
-    pub(crate) cached_actions: Vec<LspCodeAction>,
+    latest_completion: Option<(&'static str, u64)>,
+    action_request: Option<ActionRequest>,
 }
 
 impl Default for LspManager {
@@ -311,7 +363,8 @@ impl Default for LspManager {
             unavailable: HashSet::new(),
             incoming_tx,
             incoming_rx,
-            cached_actions: Vec::new(),
+            latest_completion: None,
+            action_request: None,
         }
     }
 }
@@ -319,9 +372,8 @@ impl Default for LspManager {
 impl LspManager {
     /// 关闭所有运行中的语言服务器。
     pub(crate) fn stop_all(&mut self) {
-        self.sessions.clear();
-        self.unavailable.clear();
-        self.cached_actions.clear();
+        // 旧读取线程仍可能发回相同 family/id 的响应或 Exited。
+        *self = Self::default();
     }
 }
 
@@ -332,24 +384,22 @@ impl App {
         spawn_if_missing: bool,
     ) -> Option<(&'static str, PathBuf, usize, usize)> {
         let doc = self.editor.active()?;
-        if !doc.shows_text() {
+        if !doc.shows_text() || doc.is_pending() || doc.is_large() {
             return None;
         }
-        let path = doc.path.clone()?;
+        let path = doc.path.as_deref()?;
+        if winc_backend::is_remote(path) || path.to_str().is_none() {
+            return None;
+        }
         let lang_id = doc.highlighter.language().id;
         let spec = server_spec_for(lang_id)?;
-        let revision = doc.revision;
-        let (line, col) = doc.text().pos_to_line_col(doc.selection.head);
-        let text = doc.text().substring(0, doc.text().end_pos());
-        let root = self.editor.root().map(Path::to_path_buf);
-
         if !self.lsp.sessions.contains_key(spec.family) {
             if !spawn_if_missing || self.lsp.unavailable.contains(spec.family) {
                 return None;
             }
             match LspSession::spawn(
                 spec,
-                root.as_deref(),
+                self.editor.root(),
                 self.lsp.incoming_tx.clone(),
                 self.link.proxy.clone(),
             ) {
@@ -362,10 +412,13 @@ impl App {
                 }
             }
         }
-        if let Some(session) = self.lsp.sessions.get_mut(spec.family) {
-            session.sync_document(&path, spec.lsp_lang, revision, &text);
+        let session = self.lsp.sessions.get_mut(spec.family)?;
+        if !spawn_if_missing && !session.initialized {
+            return None;
         }
-        Some((spec.family, path, line, col))
+        session.sync_document(path, spec.lsp_lang, doc);
+        let (line, col) = lsp_position(doc.text(), doc.selection.head);
+        Some((spec.family, path.to_path_buf(), line, col))
     }
 
     /// 文档保存时向已运行的 LSP 发送 `didSave`。
@@ -381,11 +434,19 @@ impl App {
         let Some(spec) = server_spec_for(doc.highlighter.language().id) else {
             return;
         };
-        let revision = doc.revision;
-        let text = doc.text().substring(0, doc.text().end_pos());
-        if let Some(session) = self.lsp.sessions.get_mut(spec.family) {
-            session.sync_document(path, spec.lsp_lang, revision, &text);
-            session.send_notification(build_did_save(path, Some(&text)));
+        if let Some(session) = self.lsp.sessions.get_mut(spec.family)
+            && session.initialized
+            && doc.shows_text()
+            && !doc.is_pending()
+            && !doc.is_large()
+            && !winc_backend::is_remote(path)
+            && path.to_str().is_some()
+        {
+            session.sync_document(path, spec.lsp_lang, doc);
+            let text = session
+                .save_includes_text
+                .then(|| doc.text().substring(0, doc.text().end_pos()));
+            session.send(build_did_save(path, text));
         }
     }
 
@@ -407,34 +468,6 @@ impl App {
         if let Some(session) = self.lsp.sessions.get_mut(family) {
             let params = build_text_doc_pos(&path, line, col);
             session.send_request("textDocument/hover", PendingKind::Hover, Some(params), None);
-        }
-    }
-
-    /// 请求 LSP 快速修复（`textDocument/codeAction`）并在选择器中呈现。
-    pub(in crate::app) fn lsp_quick_fix(&mut self) {
-        let Some(doc) = self.editor.active() else {
-            self.flash(t!("editor-no-open-file"));
-            return;
-        };
-        let lang_id = doc.highlighter.language().id;
-        let Some(spec) = server_spec_for(lang_id) else {
-            self.flash(t!("lsp-unsupported"));
-            return;
-        };
-        let (start_line, start_col) = doc.text().pos_to_line_col(doc.selection.from());
-        let (end_line, end_col) = doc.text().pos_to_line_col(doc.selection.to());
-        let Some((family, path, _, _)) = self.ensure_lsp_for_active(true) else {
-            self.flash(t!("lsp-not-installed", server = spec.program));
-            return;
-        };
-        if let Some(session) = self.lsp.sessions.get_mut(family) {
-            let params = build_code_action_params(&path, start_line, start_col, end_line, end_col);
-            session.send_request(
-                "textDocument/codeAction",
-                PendingKind::CodeAction,
-                Some(params),
-                None,
-            );
         }
     }
 
@@ -465,9 +498,6 @@ impl App {
         let Some(session) = self.lsp.sessions.get_mut(family) else {
             return false;
         };
-        if !session.initialized {
-            return false;
-        }
         let params = build_text_doc_pos(&path, line, col);
         session.send_request(
             "textDocument/definition",
@@ -478,27 +508,51 @@ impl App {
         true
     }
 
-    /// 若当前文档的 LSP 正在运行，向其发起异步补全请求并在返回后合并到当前补全浮窗。
+    fn completion_context(&self) -> Option<CompletionContext> {
+        let doc = self.editor.active()?;
+        let popup = self.overlays.completion.as_ref()?;
+        if self.focus != Focus::Editor
+            || popup.doc != doc.id
+            || !doc.edits_text()
+            || !doc.selection.is_empty()
+            || doc.has_cursors()
+        {
+            return None;
+        }
+        Some(CompletionContext {
+            buffer: doc.into(),
+            path: doc.path.clone()?,
+            language: doc.highlighter.language().id,
+            caret: doc.selection.head,
+            anchor: popup.anchor,
+            manual: popup.manual,
+        })
+    }
+
+    /// 每次刷新都淘汰上次请求，即使光标、前缀、版本恰好未变。
     pub(in crate::app) fn lsp_request_completion(&mut self) {
-        let Some(doc_id) = self.editor.active().map(|d| d.id) else {
+        if let Some((family, id)) = self.lsp.latest_completion.take()
+            && let Some(session) = self.lsp.sessions.get_mut(family)
+        {
+            session.pending.remove(&id);
+        }
+        let Some((family, path, line, col)) = self.ensure_lsp_for_active(false) else {
             return;
         };
-        let Some((family, path, line, col)) = self.ensure_lsp_for_active(false) else {
+        let Some(context) = self.completion_context() else {
             return;
         };
         let Some(session) = self.lsp.sessions.get_mut(family) else {
             return;
         };
-        if !session.initialized {
-            return;
-        }
         let params = build_text_doc_pos(&path, line, col);
-        session.send_request(
+        let id = session.send_request(
             "textDocument/completion",
-            PendingKind::Completion { doc: doc_id },
+            PendingKind::Completion(context),
             Some(params),
             None,
         );
+        self.lsp.latest_completion = Some((family, id));
     }
 
     /// 在主线程事件循环中消费所有来自后台 LSP 线程的诊断与响应。
@@ -517,6 +571,21 @@ impl App {
                 }
                 Incoming::Exited { family } => {
                     self.lsp.sessions.remove(family);
+                    if self.lsp.latest_completion.is_some_and(|(f, _)| f == family) {
+                        self.lsp.latest_completion = None;
+                    }
+                    if self
+                        .lsp
+                        .action_request
+                        .as_ref()
+                        .is_some_and(|r| r.family == family)
+                    {
+                        self.lsp.action_request = None;
+                        self.flash(t!(
+                            "lsp-code-action-failed",
+                            error = t!("lsp-request-failed")
+                        ));
+                    }
                 }
                 Incoming::Response { family, id, result } => {
                     let kind = self
@@ -529,12 +598,28 @@ impl App {
                     };
                     match kind {
                         PendingKind::Initialize => {
+                            let Some(response) =
+                                result.as_ref().filter(|v| v.as_object().is_some())
+                            else {
+                                self.lsp.sessions.remove(family);
+                                if self
+                                    .lsp
+                                    .action_request
+                                    .as_ref()
+                                    .is_some_and(|r| r.family == family)
+                                {
+                                    self.lsp.action_request = None;
+                                }
+                                self.flash(t!("lsp-request-failed"));
+                                continue;
+                            };
                             if let Some(session) = self.lsp.sessions.get_mut(family) {
+                                session.save_includes_text = protocol::save_includes_text(response);
                                 session.initialized = true;
-                                session.send_notification(build_notification(
-                                    "initialized",
-                                    json_obj(vec![]),
-                                ));
+                                session.send(build_notification("initialized", json_obj(vec![])));
+                                for message in session.deferred.drain(..) {
+                                    let _ = session.tx.send(message);
+                                }
                                 let name = session.spec.program;
                                 self.flash(t!("lsp-ready", server = name));
                             }
@@ -586,33 +671,22 @@ impl App {
                                 self.flash(t!("lsp-definition-empty"));
                             }
                         }
-                        PendingKind::Completion { doc } => {
-                            if let Some(items) = result.as_ref().map(parse_completion_items) {
-                                self.merge_lsp_completions(doc, items);
+                        PendingKind::Completion(context) => {
+                            if self.lsp.latest_completion != Some((family, id)) {
+                                continue;
+                            }
+                            self.lsp.latest_completion = None;
+                            if self.completion_context().as_ref() == Some(&context)
+                                && let Some(result) = result.as_ref()
+                            {
+                                self.merge_lsp_completions(
+                                    context.buffer.id,
+                                    parse_completion_items(result),
+                                );
                             }
                         }
                         PendingKind::CodeAction => {
-                            let actions =
-                                result.as_ref().map(parse_code_actions).unwrap_or_default();
-                            if actions.is_empty() {
-                                self.flash(t!("lsp-code-action-empty"));
-                            } else {
-                                let picker_items: Vec<CustomPickerItem> = actions
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, act)| CustomPickerItem {
-                                        title: act.title.clone(),
-                                        detail: act.kind.clone(),
-                                        payload: i.to_string(),
-                                    })
-                                    .collect();
-                                self.lsp.cached_actions = actions;
-                                self.open_custom_picker(
-                                    CustomPickerKind::CodeAction,
-                                    t!("lsp-code-action-placeholder").to_owned(),
-                                    picker_items,
-                                );
-                            }
+                            self.receive_code_actions(family, id, result.as_ref())
                         }
                     }
                 }
@@ -662,149 +736,5 @@ impl App {
             comp.selected = 0;
             comp.scroll = 0;
         }
-    }
-
-    /// 执行通用选择器中用户选中的 LSP Code Action（应用其全部 `WorkspaceEdit` 编辑）。
-    pub(in crate::app) fn apply_lsp_code_action(&mut self, payload: &str) {
-        let Ok(idx) = payload.parse::<usize>() else {
-            return;
-        };
-        let Some(action) = self.lsp.cached_actions.get(idx).cloned() else {
-            return;
-        };
-        let mut by_file: HashMap<PathBuf, Vec<LspTextEdit>> = HashMap::new();
-        for edit in action.edits {
-            by_file.entry(edit.path.clone()).or_default().push(edit);
-        }
-        let active_path = self.editor.active().and_then(|d| d.path.clone());
-        let mut applied = 0usize;
-        for (path, edits) in by_file {
-            if active_path.as_deref() == Some(path.as_path())
-                && let Some(doc) = self.editor.active()
-                && doc.edits_text()
-            {
-                let original = doc.text().substring(0, doc.text().end_pos());
-                let updated = apply_text_edits(&original, &edits);
-                if updated != original {
-                    let end = doc.text().end_pos();
-                    if let Some(doc) = self.editor.active_mut() {
-                        doc.selection = Selection::new(0, end);
-                    }
-                    self.run(EditorCommand::Paste(updated));
-                    applied += 1;
-                }
-            } else if let Ok(original) = read_local_for_edit(&path) {
-                let updated = apply_text_edits(&original, &edits);
-                if updated != original && write_local_for_edit(&path, &updated).is_ok() {
-                    applied += 1;
-                }
-            }
-        }
-        if applied > 0 {
-            self.flash(t!("lsp-code-action-applied", title = action.title));
-        }
-    }
-}
-
-#[allow(
-    clippy::disallowed_methods,
-    reason = "LSP CodeAction 跨文件编辑本地工作区文件"
-)]
-fn read_local_for_edit(path: &Path) -> std::io::Result<String> {
-    std::fs::read_to_string(path)
-}
-
-#[allow(
-    clippy::disallowed_methods,
-    reason = "LSP CodeAction 跨文件编辑本地工作区文件"
-)]
-fn write_local_for_edit(path: &Path, content: &str) -> std::io::Result<()> {
-    std::fs::write(path, content)
-}
-
-/// 将一组 LSP 文本编辑按逆序（从文件尾到文件头）安全应用到文本字符串。
-pub(crate) fn apply_text_edits(text: &str, edits: &[LspTextEdit]) -> String {
-    let mut line_starts: Vec<usize> = vec![0];
-    for (idx, b) in text.bytes().enumerate() {
-        if b == b'\n' {
-            line_starts.push(idx + 1);
-        }
-    }
-    let to_byte = |line: usize, col: usize| -> usize {
-        let start = *line_starts.get(line).unwrap_or(&text.len());
-        let end = line_starts.get(line + 1).copied().unwrap_or(text.len());
-        let slice = &text[start..end];
-        let mut offset = 0;
-        for (i, ch) in slice.chars().enumerate() {
-            if i == col {
-                break;
-            }
-            offset += ch.len_utf8();
-        }
-        (start + offset).min(text.len())
-    };
-
-    let mut sorted: Vec<(usize, usize, &str)> = edits
-        .iter()
-        .map(|e| {
-            let s = to_byte(e.start_line, e.start_col);
-            let t = to_byte(e.end_line, e.end_col).max(s);
-            (s, t, e.new_text.as_str())
-        })
-        .collect();
-    sorted.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-
-    let mut out = text.to_owned();
-    for (s, t, replacement) in sorted {
-        out.replace_range(s..t, replacement);
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn maps_languages_to_builtin_lsp_specs() {
-        assert_eq!(server_spec_for("rust").unwrap().program, "rust-analyzer");
-        assert_eq!(server_spec_for("go").unwrap().program, "gopls");
-        assert_eq!(
-            server_spec_for("typescript").unwrap().program,
-            "typescript-language-server"
-        );
-        assert_eq!(
-            server_spec_for("python").unwrap().program,
-            "pyright-langserver"
-        );
-        assert_eq!(server_spec_for("java").unwrap().program, "jdtls");
-        assert!(server_spec_for("plaintext").is_none());
-    }
-
-    #[test]
-    fn applies_multiple_lsp_text_edits_in_reverse_order() {
-        let src = "fn main() {\n    let x = 1;\n}\n";
-        let edits = vec![
-            LspTextEdit {
-                path: PathBuf::from("main.rs"),
-                start_line: 0,
-                start_col: 0,
-                end_line: 0,
-                end_col: 0,
-                new_text: "use std::io;\n".into(),
-            },
-            LspTextEdit {
-                path: PathBuf::from("main.rs"),
-                start_line: 1,
-                start_col: 8,
-                end_line: 1,
-                end_col: 9,
-                new_text: "_x".into(),
-            },
-        ];
-        assert_eq!(
-            apply_text_edits(src, &edits),
-            "use std::io;\nfn main() {\n    let _x = 1;\n}\n"
-        );
     }
 }

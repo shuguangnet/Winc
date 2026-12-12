@@ -1,12 +1,15 @@
 //! TODO / FIXME / BUG / HACK / NOTE 任务扫描与日志追踪（Log Tail）开关。
 
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use winc_backend::fs;
 use winc_core::{Lines, Selection};
+use winc_editor::shell::Cancel;
 use winc_i18n::t;
 
 use crate::app::editor::definition::{Place, PlacesKind};
+use crate::app::git::log::Loaded;
 
 use super::*;
 
@@ -37,7 +40,12 @@ pub(crate) fn extract_todo_from_line(line: &str) -> Option<(&'static str, usize,
         if let Some(rel) = find_whole_tag(tail, tag) {
             let col = line[..search_from + rel].chars().count();
             let rest = tail[rel..].trim().trim_end_matches("*/").trim();
-            return Some((tag, col, rest.to_owned()));
+            // 限制单条预览，避免把超长行带回界面线程排版。
+            let preview = match rest.char_indices().nth(240) {
+                Some((end, _)) => format!("{}…", &rest[..end]),
+                None => rest.to_owned(),
+            };
+            return Some((tag, col, preview));
         }
     }
     None
@@ -64,39 +72,33 @@ fn find_whole_tag(text: &str, tag: &str) -> Option<usize> {
     None
 }
 
-/// 在文件列表 `files` 中扫描所有任务注释并返回按优先级和路径排序的 [`Place`] 列表。
-pub(crate) fn scan_todos(root: &Path, files: &[PathBuf]) -> Vec<Place> {
-    let mut items: Vec<(u8, Place)> = Vec::new();
-    let mut scanned = 0usize;
+/// 读取部分失败或触及上限时仍保留已找到的任务，但不把结果当成一次完整扫描。
+#[derive(Default)]
+pub(in crate::app) struct TodoResult {
+    items: Vec<(u8, Place)>,
+    warning: Option<String>,
+}
 
-    for path in files {
-        if scanned >= MAX_TODO_FILES || items.len() >= MAX_TODOS {
-            break;
-        }
-        let Ok(meta) = fs::metadata(path) else {
-            continue;
-        };
-        if !meta.is_file() || meta.len == 0 || meta.len > MAX_TODO_FILE_BYTES {
-            continue;
-        }
-        scanned += 1;
-        let Ok(bytes) = fs::read(path) else {
-            continue;
-        };
-        if bytes.iter().take(1024).any(|&b| b == 0) {
-            continue;
-        }
-        let Ok(text) = String::from_utf8(bytes) else {
-            continue;
-        };
-        let relative = path
-            .strip_prefix(root)
-            .unwrap_or(path)
-            .to_string_lossy()
-            .replace('\\', "/");
+impl TodoResult {
+    fn failed(&mut self, path: &Path, error: io::Error) {
+        self.warning.get_or_insert_with(|| {
+            t!(
+                "editor-todos-failed",
+                path = winc_backend::native_lossy(path).into_owned(),
+                error = error.to_string()
+            )
+        });
+    }
 
+    fn limited(&mut self) {
+        self.warning
+            .get_or_insert_with(|| t!("editor-todos-limited").to_owned());
+    }
+
+    fn scan_text(&mut self, path: &Path, relative: &str, text: &str) {
         for (line_idx, line) in text.lines().enumerate() {
-            if items.len() >= MAX_TODOS {
+            if self.items.len() >= MAX_TODOS {
+                self.limited();
                 break;
             }
             if let Some((tag, col, preview)) = extract_todo_from_line(line) {
@@ -106,11 +108,11 @@ pub(crate) fn scan_todos(root: &Path, files: &[PathBuf]) -> Vec<Place> {
                     "HACK" | "XXX" => 2,
                     _ => 3,
                 };
-                items.push((
+                self.items.push((
                     rank,
                     Place {
-                        path: path.clone(),
-                        relative: relative.clone(),
+                        path: path.to_path_buf(),
+                        relative: relative.to_owned(),
                         line: line_idx,
                         col: Some(col),
                         preview,
@@ -121,85 +123,195 @@ pub(crate) fn scan_todos(root: &Path, files: &[PathBuf]) -> Vec<Place> {
         }
     }
 
-    items.sort_by(|a, b| {
-        a.0.cmp(&b.0)
-            .then_with(|| a.1.relative.cmp(&b.1.relative))
-            .then_with(|| a.1.line.cmp(&b.1.line))
-    });
-    items.into_iter().map(|(_, p)| p).collect()
-}
-
-/// 索引未就绪时递归收集工作区文件（跳过构建与版本管理目录）。
-fn collect_workspace_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    if out.len() >= MAX_TODO_FILES {
-        return;
+    fn scan_file(&mut self, root: &Path, path: &Path) -> io::Result<()> {
+        // 即使 metadata 之后文件增大，也不允许无上限地读入。
+        let mut file = fs::open(path, 0)?;
+        let mut bytes = Vec::new();
+        file.reader()?
+            .take(MAX_TODO_FILE_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 <= MAX_TODO_FILE_BYTES
+            && !bytes.iter().take(1024).any(|&b| b == 0)
+            && let Ok(text) = std::str::from_utf8(&bytes)
+        {
+            let relative = winc_backend::relative_lossy(path, root)
+                .unwrap_or_else(|| winc_backend::native_lossy(path).into_owned())
+                .replace('\\', "/");
+            self.scan_text(path, &relative, text);
+        }
+        Ok(())
     }
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        if out.len() >= MAX_TODO_FILES {
-            break;
+
+    /// 索引未就绪时在后台遍历，不跟随符号链接；空目录也计入遍历预算。
+    fn collect_files(&mut self, root: &Path, files: &mut Vec<PathBuf>, cancel: &Cancel) {
+        let mut dirs = vec![root.to_path_buf()];
+        let mut remaining_dirs = MAX_TODO_FILES - 1;
+        while let Some(dir) = dirs.pop() {
+            if cancel.is_cancelled() {
+                return;
+            }
+            let entries = match fs::read_dir(&dir) {
+                Ok(entries) => entries,
+                Err(error) => {
+                    self.failed(&dir, error);
+                    continue;
+                }
+            };
+            for entry in entries {
+                if cancel.is_cancelled() || files.len() > MAX_TODO_FILES {
+                    return;
+                }
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    Err(error) => {
+                        self.failed(&dir, error);
+                        continue;
+                    }
+                };
+                if matches!(
+                    entry.name.to_string_lossy().as_ref(),
+                    ".git" | "target" | "node_modules" | "dist" | "build" | ".idea" | "__pycache__"
+                ) {
+                    continue;
+                }
+                if entry.kind.is_dir() {
+                    if remaining_dirs == 0 {
+                        self.limited();
+                    } else {
+                        remaining_dirs -= 1;
+                        dirs.push(entry.path());
+                    }
+                } else if entry.kind.is_file() {
+                    files.push(entry.path());
+                }
+            }
         }
-        let name = entry.name.to_string_lossy();
-        if matches!(
-            name.as_ref(),
-            ".git" | "target" | "node_modules" | "dist" | "build" | ".idea" | "__pycache__"
-        ) {
-            continue;
+    }
+
+    fn scan_workspace(&mut self, root: &Path, mut files: Vec<PathBuf>, cancel: &Cancel) {
+        if files.is_empty() {
+            self.collect_files(root, &mut files, cancel);
         }
-        let path = entry.path();
-        if entry.kind.is_dir() {
-            collect_workspace_files(&path, out);
-        } else if entry.kind.is_file() {
-            out.push(path);
+        if files.len() > MAX_TODO_FILES {
+            files.truncate(MAX_TODO_FILES);
+            self.limited();
+        }
+        // 远端批量取得文件信息，避免逐文件等待两次往返。不可读、过大和二进制也计入文件预算。
+        for batch in files.chunks(64) {
+            if cancel.is_cancelled() {
+                return;
+            }
+            for (path, meta) in batch.iter().zip(fs::metadata_many(batch)) {
+                if cancel.is_cancelled() {
+                    return;
+                }
+                if self.items.len() >= MAX_TODOS {
+                    self.limited();
+                    return;
+                }
+                match meta {
+                    Err(error) => self.failed(path, error),
+                    Ok(m) if m.is_file() && (1..=MAX_TODO_FILE_BYTES).contains(&m.len) => {
+                        if let Err(error) = self.scan_file(root, path) {
+                            self.failed(path, error);
+                        }
+                    }
+                    Ok(_) => {}
+                }
+            }
         }
     }
 }
 
 impl App {
-    /// 扫描工作区（未打开目录时扫描当前文档）中的 `TODO` / `FIXME` / `BUG` / `HACK` / `NOTE` 注释并在位置卡片中展示。
+    /// 只在界面线程取有界的索引快照或克隆 `Rope`。远端目录由 `spawn_then` 转交独立的阻塞线程。
     pub(in crate::app) fn list_todos(&mut self) {
-        let places = if let Some(root) = self.editor.root().map(Path::to_path_buf) {
-            let mut files: Vec<PathBuf> = (0..self.overlays.picker.index.len())
-                .filter_map(|i| self.overlays.picker.index.absolute(i))
-                .collect();
-            if files.is_empty() {
-                collect_workspace_files(&root, &mut files);
+        if let Some(previous) = self.diagnostics.todo_cancel.take() {
+            previous.cancel();
+        }
+        let root = self.editor.root().map(Path::to_path_buf);
+        let mut files = Vec::new();
+        let mut snapshot = None;
+        if let Some(root) = &root {
+            let index = &self.overlays.picker.index;
+            if index.root() == Some(root) {
+                files = (0..index.len().min(MAX_TODO_FILES + 1))
+                    .filter_map(|i| index.absolute(i))
+                    .collect();
             }
-            scan_todos(&root, &files)
         } else if let Some(doc) = self.editor.active() {
-            let path = doc
-                .path
-                .clone()
-                .unwrap_or_else(|| PathBuf::from(doc.name().as_ref()));
+            let Some(text) = doc
+                .text()
+                .rope()
+                .filter(|r| r.len_bytes() as u64 <= MAX_TODO_FILE_BYTES)
+            else {
+                self.flash(t!("editor-todos-too-large"));
+                return;
+            };
             let relative = doc.name().into_owned();
-            let text = doc.text().substring(0, doc.text().end_pos());
-            text.lines()
-                .enumerate()
-                .filter_map(|(line_idx, line)| {
-                    let (_, col, preview) = extract_todo_from_line(line)?;
-                    Some(Place {
-                        path: path.clone(),
-                        relative: relative.clone(),
-                        line: line_idx,
-                        col: Some(col),
-                        preview,
-                        marks: Vec::new(),
-                    })
-                })
-                .collect()
+            let path = doc.path.clone().unwrap_or_else(|| PathBuf::from(&relative));
+            snapshot = Some(((doc.id, doc.revision), path, relative, text.clone()));
         } else {
             self.flash(t!("editor-no-open-file"));
             return;
-        };
+        }
+        let cancel = Cancel::default();
+        self.diagnostics.todo_cancel = Some(cancel.clone());
+        self.flash(t!("editor-todos-running"));
+        let sender = self.git.log.results.0.clone();
+        self.spawn_then(UserEvent::GitLog, move || {
+            let mut result = TodoResult::default();
+            let doc = if let Some((doc, path, relative, text)) = snapshot {
+                result.scan_text(&path, &relative, &text.to_string());
+                Some(doc)
+            } else {
+                if let Some(root) = &root {
+                    result.scan_workspace(root, files, &cancel);
+                }
+                None
+            };
+            if cancel.is_cancelled() {
+                return;
+            }
+            result.items.sort_by(|a, b| {
+                a.0.cmp(&b.0)
+                    .then_with(|| a.1.relative.cmp(&b.1.relative))
+                    .then_with(|| a.1.line.cmp(&b.1.line))
+            });
+            let _ = sender.send(Loaded::Todos {
+                root,
+                doc,
+                cancel,
+                result,
+            });
+        });
+    }
 
-        if places.is_empty() {
-            self.flash(t!("editor-todos-empty"));
+    pub(in crate::app) fn todos_arrived(
+        &mut self,
+        root: Option<&Path>,
+        doc: Option<(DocumentId, u64)>,
+        cancel: &Cancel,
+        result: TodoResult,
+    ) {
+        if cancel.is_cancelled() || root != self.editor.root() {
             return;
         }
-        self.show_places(PlacesKind::Todos, String::new(), places);
-        self.request_redraw();
+        self.diagnostics.todo_cancel = None;
+        self.clear_scan_progress(t!("editor-todos-running"));
+        if doc.is_some() && doc != self.editor.active().map(|d| (d.id, d.revision)) {
+            return;
+        }
+        if let Some(warning) = result.warning {
+            self.notify(warning);
+        } else if result.items.is_empty() {
+            self.flash(t!("editor-todos-empty"));
+        }
+        if !result.items.is_empty() {
+            let places = result.items.into_iter().map(|(_, place)| place).collect();
+            self.show_places(PlacesKind::Todos, String::new(), places);
+            self.request_redraw();
+        }
     }
 
     /// 切换当前文档的日志追踪模式（自动锁定滚动到文件末尾 + `ERROR`/`WARN` 日志行着色）。
@@ -230,6 +342,38 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn todo_scan_bounds_files_entries_and_preview_chars() {
+        let root = std::env::temp_dir().join(format!("winc-todo-limits-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("target")).unwrap();
+        let text = root.join("text.rs");
+        let binary = root.join("binary");
+        std::fs::write(&text, format!("// TODO: {}", "文".repeat(500))).unwrap();
+        std::fs::write(&binary, b"\0// TODO: binary").unwrap();
+        std::fs::write(root.join("target/generated"), "// TODO: generated").unwrap();
+        std::fs::write(
+            root.join("large"),
+            format!("// TODO: {}", "a".repeat(MAX_TODO_FILE_BYTES as usize)),
+        )
+        .unwrap();
+        let mut result = TodoResult::default();
+        result.scan_workspace(&root, Vec::new(), &Cancel::default());
+        assert_eq!(result.items.len(), 1);
+        assert!(result.warning.is_none());
+        assert_eq!(result.items[0].1.preview.chars().count(), 241);
+
+        let mut files = vec![root.clone(); MAX_TODO_FILES];
+        files.push(text.clone());
+        let mut result = TodoResult::default();
+        result.scan_workspace(&root, files, &Cancel::default());
+        assert!(result.items.is_empty() && result.warning.is_some());
+        let mut result = TodoResult::default();
+        result.scan_text(&text, "text.rs", &"# TODO: line\n".repeat(MAX_TODOS + 1));
+        assert_eq!(result.items.len(), MAX_TODOS);
+        assert!(result.warning.is_some());
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn extracts_comment_todos_and_ignores_plain_code() {

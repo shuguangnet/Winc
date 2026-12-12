@@ -15,7 +15,7 @@ use winc_i18n::t;
 /// 标准输出、标准错误各自允许收集的最大字节数（64 MiB，经验值）。
 ///
 /// 任一路超过该值即视为失败（[`RunError::TooLarge`]）并终止进程组，防止失控的程序耗尽内存。
-pub(crate) const MAX_OUTPUT: usize = 64 << 20;
+pub const MAX_OUTPUT: usize = 64 << 20;
 /// 程序退出后，等待其遗留的子进程释放输出管道的时长（200 毫秒，经验值）；超时后终止进程组。
 const GRACE: Duration = Duration::from_millis(200);
 /// 启动程序最多尝试的次数（经验值）。
@@ -23,7 +23,7 @@ const SPAWN_TRIES: u32 = 5;
 
 /// 程序的运行结果：退出状态和捕获的输出。
 #[derive(Debug)]
-pub(crate) struct Output {
+pub struct Output {
     /// 程序的退出状态。
     pub status: ExitStatus,
     /// 标准输出的内容（字节）。
@@ -34,7 +34,7 @@ pub(crate) struct Output {
 
 /// 运行外部程序时的失败原因。
 #[derive(Debug)]
-pub(crate) enum RunError {
+pub enum RunError {
     /// 无法启动程序（如找不到、没有执行权限），或无法获取退出状态。
     Spawn(io::Error),
     /// 超过限定时间仍未结束。
@@ -58,7 +58,7 @@ impl std::fmt::Display for RunError {
 
 /// 用于取消一次运行的句柄。
 ///
-/// 取消在程序启动之前也有效：程序启动后立即被终止。
+/// 取消在程序启动之前也有效；若取消与启动并发，程序启动后立即被终止。
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<Mutex<CancelState>>);
 
@@ -158,6 +158,10 @@ pub(crate) fn run_watched(
     cancel: &Cancel,
     watch: Option<Watch>,
 ) -> Result<Output, RunError> {
+    // 已排队的任务可能尚未启动就被取消，尤其是有副作用的脚本和 SQL，不能先启动再杀。
+    if cancel.is_cancelled() {
+        return Err(RunError::Cancelled);
+    }
     if let Some(dir) = command.get_current_dir()
         && winc_backend::is_remote(dir)
     {

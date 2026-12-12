@@ -479,6 +479,13 @@ fn strokes(
     }
 }
 
+/// 色带上下各留一行余量，沿用像素坐标判定边界。返回全局序号，供色带、焦点和代码行共用。
+fn visible_diff_hunks(view: &DiffView, area: Rect, pos_y: impl Fn(f64) -> f32) -> Range<usize> {
+    let start = view.partition_hunks(|span| pos_y(span.end) + DIFF_MINIMAP_ROW < area.y);
+    let end = view.partition_hunks(|span| pos_y(span.start) - DIFF_MINIMAP_ROW < area.bottom());
+    start..end
+}
+
 /// 绘制差异标签右侧的缩略图：按滚动坐标高亮每处新增、修改与删除区间，并在其上绘制分层的代码小块。
 ///
 /// 采用更疏朗的 3px 行高与 1px 整像素列宽以消除亚像素糊成一团的问题；未改动上下文退后显示
@@ -511,14 +518,14 @@ pub(in crate::view) fn draw_diff_minimap(
     let band_alpha = if p.dark { 0.42 } else { 0.34 };
 
     // 标出每处改动：单栏修改先红（删除）后绿（新增），并排按改动种类着色；跳转聚焦的一处左缘标强调色。
-    for (h, hunk) in view.hunks.iter().enumerate() {
+    let visible = visible_diff_hunks(view, area, pos_y);
+    let unified = view.is_unified();
+    for h in visible.clone() {
+        let hunk = &view.hunks[h];
         let span = view.hunk_span(h);
         let (y0, y1) = (pos_y(span.start), pos_y(span.end));
-        if y1 + DIFF_MINIMAP_ROW < area.y || y0 - DIFF_MINIMAP_ROW >= area.bottom() {
-            continue;
-        }
         let metrics = (DIFF_MINIMAP_ROW, stripe_x, DIFF_STRIPE, band_alpha);
-        if view.is_unified() && HunkKind::of(hunk) == HunkKind::Modified {
+        if unified && HunkKind::of(hunk) == HunkKind::Modified {
             let old_rows = view.hunk_rows[LEFT][h].len() as f64;
             let y_mid = pos_y(span.start + old_rows);
             if y_mid > y0 {
@@ -560,11 +567,8 @@ pub(in crate::view) fn draw_diff_minimap(
     let columns = ((area.w - DIFF_PAD - 2.0).max(0.0) / DIFF_CELL) as usize;
     let tab_width = app.editor.documents[index].tab_width(app.editor.tab_width);
     let view_wrap = view.wrap();
-    let unified = view.is_unified();
-    let mut h_idx = 0;
-    while h_idx < view.hunks.len() && view.hunk_span(h_idx).end <= first as f64 {
-        h_idx += 1;
-    }
+    // 色带的余量不参与行着色；只在越过当前段时读取下一段的范围。
+    let mut spans = visible.map(|h| (h, view.hunk_span(h))).peekable();
 
     let mut chars = Vec::with_capacity(128);
     let mut tokens = Vec::with_capacity(32);
@@ -578,16 +582,14 @@ pub(in crate::view) fn draw_diff_minimap(
             break;
         }
         let pos_f = pos as f64;
-        while h_idx < view.hunks.len() && view.hunk_span(h_idx).end <= pos_f {
-            h_idx += 1;
+        while spans.peek().is_some_and(|(_, span)| span.end <= pos_f) {
+            spans.next();
         }
-        let in_hunk = h_idx < view.hunks.len()
-            && view.hunk_span(h_idx).start < pos_f + 1.0
-            && view.hunk_span(h_idx).end > pos_f;
+        let hunk = spans.peek().filter(|(_, span)| span.start < pos_f + 1.0);
         let target = if unified {
             view.unified_row(pos)
         } else {
-            let deleted_only = in_hunk && view.hunk_rows[RIGHT][h_idx].is_empty();
+            let deleted_only = hunk.is_some_and(|(h, _)| view.hunk_rows[RIGHT][*h].is_empty());
             if deleted_only {
                 let row = view.row_at(LEFT, pos_f).floor() as usize;
                 (row < view.rows[LEFT].len()).then_some((LEFT, row))
@@ -649,7 +651,7 @@ pub(in crate::view) fn draw_diff_minimap(
             columns,
             |cells, kind| {
                 let raw = p.token(kind);
-                let (color, opacity) = if in_hunk {
+                let (color, opacity) = if hunk.is_some() {
                     let op = if kind == TokenKind::Comment {
                         DIFF_CHANGED_COMMENT_OPACITY
                     } else {

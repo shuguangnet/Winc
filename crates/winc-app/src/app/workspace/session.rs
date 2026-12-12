@@ -249,6 +249,10 @@ impl App {
         // 输入框和浮层中保存的行号、路径属于旧目录，在新目录中无效。
         self.panels.name_input = None;
         self.overlays.completion = None;
+        self.caches.completion = Default::default();
+        // 旧目录的语言服务器及后台结果不能继续修改新工作区的标签或诊断。
+        self.lsp.stop_all();
+        self.cancel_external_tools();
         self.diagnostics.clear();
         self.bars.goto_input = None;
         self.panels.tree.drag = None;

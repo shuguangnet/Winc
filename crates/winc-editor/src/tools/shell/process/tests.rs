@@ -138,11 +138,11 @@ fn cancel_stops_a_running_program() {
     assert!(matches!(result, Err(RunError::Cancelled)), "{result:?}");
     assert!(started.elapsed() < Duration::from_secs(3));
 
-    // 启动之前就已取消：程序启动后立即被终止，结果为 `Cancelled`。
+    // 启动之前就已取消：不尝试启动，即使找不到程序也返回 `Cancelled`。
     let cancel = Cancel::default();
     cancel.cancel();
     let result = run(
-        &mut sh("sleep 30"),
+        &mut Command::new("/no/such/program"),
         Vec::new(),
         Duration::from_secs(20),
         &cancel,

@@ -97,6 +97,12 @@ impl App {
                 if !quiet {
                     self.flash(winc_i18n::t!("workspace-saved", name = name));
                 }
+                // 保存期间可能继续输入；不能把更新的未保存内容当成本次写出的版本。
+                if let Some(path) = &path
+                    && self.editor.document(id).is_some_and(|doc| !doc.is_dirty())
+                {
+                    self.lsp_notify_save(path);
+                }
                 self.blame_saved(id);
                 self.record_local_history(id);
                 self.run_file_saved(id);
@@ -106,7 +112,6 @@ impl App {
         }
         // 后台保存期间没有同步磁盘：现在补一次，期间其他程序确实修改过就报冲突。
         if let Some(path) = path {
-            self.lsp_notify_save(&path);
             self.sync_documents(|p| p == path);
         }
         if let Some(quiet) = self.disk.saves.again.remove(&id)

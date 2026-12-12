@@ -111,12 +111,17 @@ editor-places-todos-count = { $count ->
         [one] { $count } task
        *[other] { $count } tasks
     }
+editor-todos-running = Scanning for TODO / FIXME comments…
+editor-todos-failed = TODO scan incomplete. Could not read “{ $path }”: { $error }
+editor-todos-limited = TODO scan limit reached. Results may be incomplete.
+editor-todos-too-large = Cannot scan for TODO comments in a document larger than 512 KiB
 editor-todos-empty = No TODO / FIXME comments found
 editor-log-tail-on = Log Tail enabled (auto-follow bottom & highlight ERROR/WARN)
 editor-log-tail-off = Log Tail disabled
 editor-check-running = Checking, hang on…
 editor-check-clean = No problems found
 editor-check-invalid-command = No check command is configured
+editor-check-failed = Check command “{ $command }” failed: { $error }
 editor-check-run-failed = The check command “{ $command }” failed to run: { $error }
 editor-places-history-count = { $count ->
         [one] { $count } save point
@@ -171,6 +176,12 @@ lsp-definition-empty = LSP found no definition at cursor
 lsp-code-action-empty = No code actions available here
 lsp-code-action-placeholder = Select LSP Quick Fix (Code Action)
 lsp-code-action-applied = Applied code action: { $title }
+lsp-code-action-failed = Couldn’t apply code action: { $error }
+lsp-request-failed = Language server request failed
+lsp-edit-stale = The file or document version changed; request the fix again
+lsp-edit-invalid = Invalid or unsupported workspace edit
+lsp-edit-limit = Too many files or too much data to open for this fix
+lsp-edit-unchanged = The code action made no changes
 script-none-found = No user scripts found (run “Scripts: Open Scripts Folder & Guide” to set up)
 script-picker-placeholder = Select a user script plugin to run
 script-reloaded = Reloaded user scripts: { $count } found
@@ -178,6 +189,8 @@ script-folder-opened = Opened scripts folder: { $path }
 script-running = A user script is already running…
 script-starting = Running script “{ $name }”…
 script-done = Script “{ $name }” finished
+script-output-kept = Could not safely update the original document. Opened the output of “{ $name }” in a read-only tab.
+script-local-only = Local scripts cannot run in a remote workspace
 script-run-failed = Script “{ $name }” failed: { $error }
 
 ## Diff view.

@@ -49,9 +49,8 @@ pub(crate) struct EditorCaches {
     pub highlight_pending: bool,
     /// 光标旁括号的配对结果缓存。
     pub brace_cache: Option<(BraceKey, Option<(usize, usize)>)>,
-    /// 按语言缓存的用户自定义代码片段（来自配置目录 `snippets/`）。
-    pub(in crate::app) user_snippets:
-        Option<(&'static str, Vec<winc_editor::completion::UserSnippet>)>,
+    /// 用户片段、按文档版本缓存的符号与进行中的补全提取。
+    pub(in crate::app) completion: completion::CompletionCache,
 }
 
 /// 编辑区顶部的输入条：查找条与跳转条。

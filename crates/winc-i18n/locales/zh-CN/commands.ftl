@@ -13,6 +13,7 @@ cmd-check-problems = 检查问题
 cmd-next-problem = 转到下一个问题
 cmd-previous-problem = 转到上一个问题
 cmd-list-todos = 列出 TODO / FIXME 任务
+cmd-cancel-external-tasks = 取消全部外部任务（检查、脚本、HTTP、SQL）
 cmd-go-back = 后退
 cmd-go-forward = 前进
 cmd-settings = 设置

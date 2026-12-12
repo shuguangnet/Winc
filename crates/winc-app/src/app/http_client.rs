@@ -2,17 +2,18 @@
 //! `http-client.env.json` 与文件内 `@var = val` 变量替换 `{{var}}`，在后台通过 `curl` 发送请求，
 //! 并将响应状态码、耗时、响应头和自动格式化的 JSON 响应体展示在只读结果标签中。
 
+use std::borrow::Cow;
 use std::collections::HashMap;
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 use winc_config::Json;
 use winc_core::Lines;
+use winc_editor::shell::{self, Cancel};
 use winc_i18n::t;
 
+use super::scripts::ToolJob;
 use super::*;
 
 /// 支持的 HTTP 方法列表。
@@ -42,16 +43,12 @@ pub(crate) struct HttpResult {
     pub content: String,
 }
 
-/// 后台 HTTP 请求共享槽位。
-type HttpSlot = Arc<Mutex<Option<Result<HttpResult, String>>>>;
-
 /// HTTP 客户端后台运行状态。
 #[derive(Default)]
 pub(crate) struct HttpClientState {
-    pub running: bool,
     /// 当前会话手动覆盖的环境名（来自 `http-client.env.json`）。
     pub active_env: Option<String>,
-    pending: Option<HttpSlot>,
+    pub(super) pending: Option<ToolJob<HttpResult>>,
 }
 
 /// 判断文档是否为 `.http` / `.rest` 文件或包含 HTTP 请求行。
@@ -290,7 +287,7 @@ fn merge_env_json(text: &str, preferred_env: Option<&str>, out: &mut HashMap<Str
 }
 
 /// 在后台通过 `curl` 执行请求并格式化输出（状态行、耗时、响应头与自动美化 JSON 响应体）。
-fn execute_curl(req: &HttpRequest) -> Result<HttpResult, String> {
+fn execute_curl(req: HttpRequest, cancel: &Cancel) -> Result<HttpResult, String> {
     let started = Instant::now();
     let mut cmd = Command::new("curl");
     cmd.args(["-sS", "-i", "--max-time", "30", "-X", &req.method]);
@@ -300,40 +297,24 @@ fn execute_curl(req: &HttpRequest) -> Result<HttpResult, String> {
     if !req.body.is_empty() {
         cmd.args(["--data-binary", "@-"]);
     }
-    cmd.arg(&req.url);
-    cmd.stdin(if req.body.is_empty() {
-        Stdio::null()
-    } else {
-        Stdio::piped()
-    });
-    cmd.stdout(Stdio::piped());
-    cmd.stderr(Stdio::piped());
-
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| t!("http-run-failed", error = e.to_string()).to_owned())?;
-    if !req.body.is_empty()
-        && let Some(mut stdin) = child.stdin.take()
-    {
-        let _ = stdin.write_all(req.body.as_bytes());
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|e| t!("http-run-failed", error = e.to_string()).to_owned())?;
+    cmd.arg("--").arg(&req.url);
+    // 优先让 curl 在 30 秒时给出具体错误；独立的进程超时兜底。
+    let output = shell::run(
+        &mut cmd,
+        req.body.into_bytes(),
+        Duration::from_secs(35),
+        cancel,
+    )
+    .map_err(|e| t!("http-run-failed", error = e.to_string()))?;
     let elapsed_ms = started.elapsed().as_millis();
 
-    if !output.status.success() && output.stdout.is_empty() {
-        let err = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        return Err(t!("http-run-failed", error = err).to_owned());
-    }
-
-    let raw = String::from_utf8_lossy(&output.stdout).into_owned();
+    let raw = curl_response(&output)?;
     let (headers_part, body_part) = split_http_response(&raw);
     let status_line = headers_part.lines().next().unwrap_or("HTTP").trim();
 
     let (pretty_body, is_json) = match Json::parse(body_part.trim()) {
-        Some(json) => (json.pretty(), true),
-        None => (body_part.to_owned(), false),
+        Some(json) => (Cow::Owned(json.pretty()), true),
+        None => (Cow::Borrowed(body_part), false),
     };
 
     let mut content = String::new();
@@ -368,6 +349,20 @@ fn execute_curl(req: &HttpRequest) -> Result<HttpResult, String> {
     })
 }
 
+/// curl 可能先写出 200 响应头和部分正文，随后才发现连接中断；不能把半份响应当作成功。
+fn curl_response(output: &shell::Output) -> Result<Cow<'_, str>, String> {
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let error = if stderr.trim().is_empty() {
+            output.status.to_string()
+        } else {
+            stderr.trim().to_owned()
+        };
+        return Err(t!("http-run-failed", error = error));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout))
+}
+
 fn split_http_response(raw: &str) -> (&str, &str) {
     // 处理 `HTTP/1.1 100 Continue` 等多段响应头：取最后一段头与正文的分界。
     let mut head_end = 0usize;
@@ -395,11 +390,11 @@ fn short_url(url: &str) -> &str {
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
         .unwrap_or(url);
-    if trimmed.len() <= 36 {
-        trimmed
-    } else {
-        &trimmed[..36]
-    }
+    // 标题最多显示 36 个字符；字节偏移可能落在中文或 emoji 内部。
+    trimmed
+        .char_indices()
+        .nth(36)
+        .map_or(trimmed, |(end, _)| &trimmed[..end])
 }
 
 /// 判断单行文本是否为 `.http` 请求起始行（例如 `GET https://...` 或 `POST {{host}}/api`）。
@@ -704,7 +699,7 @@ impl App {
 
     /// 执行当前文档中指定行（从 0 起）对应的 `.http` 请求块。
     pub(in crate::app) fn run_http_request_at_line(&mut self, line: usize) {
-        if self.http.running {
+        if self.http.pending.is_some() {
             self.flash(t!("http-running"));
             return;
         }
@@ -717,17 +712,10 @@ impl App {
             return;
         };
 
-        self.http.running = true;
-        let slot: HttpSlot = Arc::new(Mutex::new(None));
-        self.http.pending = Some(Arc::clone(&slot));
         self.flash(t!("http-sending", method = &req.method, url = &req.url));
-
-        self.spawn_blocking_then(UserEvent::HttpDone, move || {
-            let res = execute_curl(&req);
-            if let Ok(mut guard) = slot.lock() {
-                *guard = Some(res);
-            }
-        });
+        let (job, run) = ToolJob::new(move |cancel| execute_curl(req, cancel));
+        self.http.pending = Some(job);
+        self.spawn_blocking_then(UserEvent::HttpDone, run);
         self.request_redraw();
     }
 
@@ -820,13 +808,7 @@ impl App {
 
     /// 接收后台 HTTP 请求结果并打开响应标签。
     pub(in crate::app) fn poll_http(&mut self) {
-        self.http.running = false;
-        let taken = self
-            .http
-            .pending
-            .take()
-            .and_then(|slot| slot.lock().ok()?.take());
-        let Some(result) = taken else {
+        let Some(result) = ToolJob::poll(&mut self.http.pending) else {
             return;
         };
         match result {
@@ -882,6 +864,47 @@ Content-Type: application/json
         assert_eq!(req2.method, "POST");
         assert_eq!(req2.url, "https://api.example.com/orders");
         assert_eq!(req2.body, "{\"userId\": 42}");
+    }
+
+    #[test]
+    fn short_url_stops_at_character_boundaries() {
+        // 35 个 ASCII 字符后接多字节字符，旧的第 36 字节正落在字符中间。
+        let prefix = "a".repeat(35);
+        for ch in ['中', '🌐'] {
+            let label = format!("{prefix}{ch}");
+            assert_eq!(short_url(&format!("https://{label}/test")), label);
+            assert_eq!(short_url(&format!("http://{label}")), label);
+        }
+        assert_eq!(short_url(&"界".repeat(37)), "界".repeat(36));
+        assert_eq!(short_url("https://例子.测试/你好"), "例子.测试/你好");
+        assert_eq!(short_url(&"a".repeat(37)), "a".repeat(36));
+    }
+
+    #[test]
+    fn nonzero_curl_exit_rejects_even_a_partial_200_response() {
+        #[cfg(unix)]
+        use std::os::unix::process::ExitStatusExt;
+        #[cfg(windows)]
+        use std::os::windows::process::ExitStatusExt;
+        let mut output = shell::Output {
+            status: std::process::ExitStatus::from_raw(18 << 8),
+            stdout: b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\npartial".to_vec(),
+            stderr: b"curl: (18) transfer closed".to_vec(),
+        };
+        assert!(
+            curl_response(&output)
+                .unwrap_err()
+                .contains("transfer closed")
+        );
+        output.stderr.clear();
+        assert!(
+            curl_response(&output)
+                .unwrap_err()
+                .contains(&output.status.to_string())
+        );
+        output.status = std::process::ExitStatus::from_raw(0);
+        output.stdout = b"HTTP/1.1 404 Not Found\r\n\r\nmissing".to_vec();
+        assert!(curl_response(&output).unwrap().contains("404 Not Found"));
     }
 
     #[test]

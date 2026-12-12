@@ -5,14 +5,15 @@
 //! 同时将选中文本（无选区时为全文）写入子进程 `stdin`，根据 `mode` 将 `stdout` 写回选区（支持一步撤销）、
 //! 打开只读输出标签或弹出提示条。
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::process::Command;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use winc_config::Json;
-use winc_core::{Lines, Selection};
-use winc_editor::Command as EditorCommand;
+use winc_core::{EditKind, Lines, Selection, edit};
+use winc_editor::shell::{self, Cancel};
+use winc_editor::{Document, DocumentId, EDIT_LIMIT};
 use winc_i18n::t;
 
 use crate::app::workspace::custom_picker::{CustomPickerItem, CustomPickerKind};
@@ -60,6 +61,67 @@ pub(crate) struct UserScript {
     pub source_dir: PathBuf,
 }
 
+/// 启动时的目标，字符偏移仅对该文档的这一版有效，不能在回调时按当前选区重新计算。
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ScriptTarget {
+    id: DocumentId,
+    revision: u64,
+    from: usize,
+    to: usize,
+}
+
+impl ScriptTarget {
+    /// 先检查字节上限，再复制输入（尤其是无选区时，不要先物化整个大文件）。
+    pub(super) fn capture(doc: &Document, limit: u64) -> Option<(Self, String)> {
+        let (from, to) = if doc.selection.is_empty() {
+            (0, doc.text().end_pos())
+        } else {
+            (doc.selection.from(), doc.selection.to())
+        };
+        let input = doc.text().text_range(from, to, limit)?;
+        let target = Self {
+            id: doc.id,
+            revision: doc.revision,
+            from,
+            to,
+        };
+        Some((target, input))
+    }
+
+    fn replace(self, doc: &mut Document, stdout: &str) -> bool {
+        if doc.id != self.id
+            || doc.revision != self.revision
+            || !doc.edits_text()
+            || doc.readonly_reason().is_some()
+            || self.from > self.to
+            || self.to > doc.text().end_pos()
+            || doc.text().byte_len(self.from, self.to) > EDIT_LIMIT
+        {
+            return false;
+        }
+        // 只写启动时的一处，不让后来添加的多光标、Vim 模式或粘贴缩进改变脚本结果。
+        let ending = doc.line_ending.as_str();
+        let normalized;
+        let inserted = if ending == "\n" && !stdout.contains('\r') {
+            stdout
+        } else {
+            normalized = stdout
+                .replace("\r\n", "\n")
+                .replace('\r', "\n")
+                .replace('\n', ending);
+            &normalized
+        };
+        doc.apply(edit::replace_selection(
+            doc.text(),
+            Selection::new(self.from, self.to),
+            inserted,
+            EditKind::Other,
+        ));
+        doc.goal_cell = None;
+        true
+    }
+}
+
 /// 脚本执行的上下文快照（跨线程安全）。
 #[derive(Debug, Clone)]
 pub(crate) struct ScriptContext {
@@ -69,7 +131,7 @@ pub(crate) struct ScriptContext {
     pub col_1: usize,
     pub lang: String,
     pub input: String,
-    pub target_range: Option<(usize, usize)>,
+    pub(super) target: Option<ScriptTarget>,
 }
 
 /// 后台脚本执行结果。
@@ -77,17 +139,50 @@ pub(crate) struct ScriptResult {
     pub name: String,
     pub mode: ScriptMode,
     pub stdout: String,
-    pub target_range: Option<(usize, usize)>,
+    pub error: Option<String>,
+    pub(super) target: Option<ScriptTarget>,
 }
 
-type ScriptSlot = Arc<Mutex<Option<Result<ScriptResult, String>>>>;
+/// 脚本、HTTP 和 SQL 各自持有一个任务。只在主线程保留接收端，取消或关闭窗口时
+/// 丢弃它，已经排队的结果也不能再写回。每次启动使用独立通道，避免旧完成事件抢走新任务。
+pub(super) struct ToolJob<T> {
+    cancel: Cancel,
+    result: mpsc::Receiver<Result<T, String>>,
+}
+
+impl<T: Send + 'static> ToolJob<T> {
+    pub(super) fn new(
+        execute: impl FnOnce(&Cancel) -> Result<T, String> + Send + 'static,
+    ) -> (Self, impl FnOnce() + Send + 'static) {
+        let (sender, result) = mpsc::channel();
+        let cancel = Cancel::default();
+        let worker = cancel.clone();
+        (Self { cancel, result }, move || {
+            let _ = sender.send(execute(&worker));
+        })
+    }
+
+    pub(super) fn poll(pending: &mut Option<Self>) -> Option<Result<T, String>> {
+        let result = pending.as_ref()?.result.try_recv();
+        if matches!(result, Err(mpsc::TryRecvError::Empty)) {
+            return None;
+        }
+        *pending = None;
+        result.ok()
+    }
+}
+
+impl<T> Drop for ToolJob<T> {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
 
 /// 本地脚本插件的运行时状态。
 #[derive(Default)]
 pub(crate) struct ScriptsState {
-    pub running: bool,
     pub cached: Vec<UserScript>,
-    pending: Option<ScriptSlot>,
+    pub(super) pending: Option<ToolJob<ScriptResult>>,
 }
 
 /// 返回用户级脚本目录（`~/.config/winc/scripts`）。
@@ -243,14 +338,16 @@ pub(crate) fn parse_script_manifest(content: &str, source_dir: &Path) -> Option<
 )]
 pub(crate) fn execute_script(
     script: &UserScript,
-    ctx: &ScriptContext,
+    ctx: ScriptContext,
+    cancel: &Cancel,
 ) -> Result<ScriptResult, String> {
     let mut cmd = Command::new(&script.command);
-    cmd.args(&script.args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.args(&script.args);
     if let Some(ws) = &ctx.workspace {
+        // shell::run 会按工作目录路由到远端；本地脚本不能因此在另一台主机上执行。
+        if winc_backend::is_remote(ws) {
+            return Err(t!("script-local-only").to_owned());
+        }
         cmd.current_dir(ws);
         cmd.env("WINC_WORKSPACE", ws);
     } else if script.source_dir.is_dir() {
@@ -263,46 +360,56 @@ pub(crate) fn execute_script(
         .env("WINC_COL", ctx.col_1.to_string())
         .env("WINC_LANG", &ctx.lang);
     // 环境变量长度受限，仅在较短时同步到 WINC_SELECTION（完整内容始终走 stdin）。
-    if ctx.input.len() <= 32 * 1024 {
+    if ctx.input.len() <= 32 * 1024 && !ctx.input.contains('\0') {
         cmd.env("WINC_SELECTION", &ctx.input);
+    } else {
+        cmd.env_remove("WINC_SELECTION");
     }
 
-    let mut child = cmd.spawn().map_err(|e| {
+    let output = shell::run(
+        &mut cmd,
+        ctx.input.into_bytes(),
+        Duration::from_secs(60),
+        cancel,
+    )
+    .map_err(|e| {
         t!(
             "script-run-failed",
             name = &script.name,
             error = e.to_string()
         )
     })?;
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(ctx.input.as_bytes());
-    }
-    let output = child.wait_with_output().map_err(|e| {
-        t!(
-            "script-run-failed",
-            name = &script.name,
-            error = e.to_string()
-        )
-    })?;
-    if !output.status.success() {
-        let err = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        let detail = if err.is_empty() {
-            format!("exit {}", output.status)
+    let error = (!output.status.success()).then(|| {
+        let err = String::from_utf8_lossy(&output.stderr);
+        let detail = if err.trim().is_empty() {
+            output.status.to_string()
         } else {
-            err
+            err.trim().to_owned()
         };
-        return Err(t!("script-run-failed", name = &script.name, error = detail));
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        t!("script-run-failed", name = &script.name, error = detail)
+    });
     Ok(ScriptResult {
         name: script.name.clone(),
         mode: script.mode,
-        stdout,
-        target_range: ctx.target_range,
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        error,
+        target: ctx.target,
     })
 }
 
 impl App {
+    /// 是否有尚未处理结果的外部任务。
+    pub(in crate::app) fn external_tools_running(&self) -> bool {
+        self.scripts.pending.is_some() || self.http.pending.is_some() || self.sql.pending.is_some()
+    }
+
+    /// 取消本窗口的脚本、HTTP 和 SQL，释放已排队的结果。
+    pub(in crate::app) fn cancel_external_tools(&mut self) {
+        self.scripts.pending = None;
+        self.http.pending = None;
+        self.sql.pending = None;
+    }
+
     /// 扫描全部脚本目录并打开本地脚本插件选择器。
     pub(in crate::app) fn open_user_scripts(&mut self) {
         let root = self.editor.root().map(Path::to_path_buf);
@@ -416,7 +523,7 @@ or `<workspace>/.winc/scripts/`, then run **Scripts: Run User Script** from the 
 
     /// 执行通用选择器中选中的本地脚本插件。
     pub(in crate::app) fn run_cached_user_script(&mut self, payload: &str) {
-        if self.scripts.running {
+        if self.scripts.pending.is_some() {
             self.flash(t!("script-running"));
             return;
         }
@@ -428,23 +535,24 @@ or `<workspace>/.winc/scripts/`, then run **Scripts: Run User Script** from the 
         };
 
         let workspace = self.editor.root().map(Path::to_path_buf);
-        let (file, line_1, col_1, lang, input, target_range) = if let Some(doc) =
-            self.editor.active()
+        let (file, line_1, col_1, lang, input, target) = if let Some(doc) = self.editor.active()
             && doc.shows_text()
         {
             let (l, c) = doc.text().pos_to_line_col(doc.selection.head);
-            let (from, to) = if doc.selection.is_empty() {
-                (0, doc.text().end_pos())
-            } else {
-                (doc.selection.from(), doc.selection.to())
+            let Some((target, input)) = ScriptTarget::capture(doc, COPY_LIMIT) else {
+                self.flash(t!(
+                    "editor-selection-too-large-to-copy",
+                    size = COPY_LIMIT >> 20
+                ));
+                return;
             };
             (
                 doc.path.clone(),
                 l + 1,
                 c + 1,
                 doc.highlighter.language().id.to_owned(),
-                doc.text().substring(from, to),
-                Some((from, to)),
+                input,
+                Some(target),
             )
         } else {
             (None, 1, 1, String::new(), String::new(), None)
@@ -457,60 +565,55 @@ or `<workspace>/.winc/scripts/`, then run **Scripts: Run User Script** from the 
             col_1,
             lang,
             input,
-            target_range,
+            target,
         };
 
-        self.scripts.running = true;
-        let slot: ScriptSlot = Arc::new(Mutex::new(None));
-        self.scripts.pending = Some(Arc::clone(&slot));
         self.flash(t!("script-starting", name = &script.name));
-
-        self.spawn_blocking_then(UserEvent::ScriptDone, move || {
-            let res = execute_script(&script, &ctx);
-            if let Ok(mut guard) = slot.lock() {
-                *guard = Some(res);
-            }
-        });
+        let (job, run) = ToolJob::new(move |cancel| execute_script(&script, ctx, cancel));
+        self.scripts.pending = Some(job);
+        self.spawn_blocking_then(UserEvent::ScriptDone, run);
         self.request_redraw();
+    }
+
+    fn show_script_output(&mut self, res: &ScriptResult) {
+        self.editor
+            .show_output(&format!("Script: {}", res.name), &res.stdout);
+        self.focus = Focus::Editor;
+        self.relayout();
+        self.clamp_scroll();
     }
 
     /// 接收后台脚本插件执行结果并按 `mode` 落地。
     pub(in crate::app) fn poll_scripts(&mut self) {
-        self.scripts.running = false;
-        let taken = self
-            .scripts
-            .pending
-            .take()
-            .and_then(|slot| slot.lock().ok()?.take());
-        let Some(result) = taken else {
+        let Some(result) = ToolJob::poll(&mut self.scripts.pending) else {
             return;
         };
         match result {
+            Ok(res) if res.error.is_some() => {
+                if !res.stdout.is_empty() {
+                    self.show_script_output(&res);
+                }
+                if let Some(error) = res.error {
+                    self.flash(error);
+                }
+            }
             Ok(res) => match res.mode {
                 ScriptMode::ReplaceSelection => {
-                    if let Some((from, to)) = res.target_range
+                    if let Some(target) = res.target
                         && let Some(doc) = self.editor.active_mut()
-                        && doc.edits_text()
+                        && target.replace(doc, &res.stdout)
                     {
-                        let end = doc.text().end_pos();
-                        doc.selection = Selection::new(from.min(end), to.min(end));
-                        self.focus = Focus::Editor;
-                        self.run(EditorCommand::Paste(res.stdout));
-                    } else {
-                        self.editor
-                            .show_output(&format!("Script: {}", res.name), &res.stdout);
                         self.focus = Focus::Editor;
                         self.relayout();
+                        self.ensure_caret_visible();
+                        self.reset_blink();
+                        self.flash(t!("script-done", name = &res.name));
+                    } else {
+                        self.show_script_output(&res);
+                        self.flash(t!("script-output-kept", name = &res.name));
                     }
-                    self.flash(t!("script-done", name = &res.name));
                 }
-                ScriptMode::OutputTab => {
-                    self.editor
-                        .show_output(&format!("Script: {}", res.name), &res.stdout);
-                    self.focus = Focus::Editor;
-                    self.relayout();
-                    self.clamp_scroll();
-                }
+                ScriptMode::OutputTab => self.show_script_output(&res),
                 ScriptMode::Notify => {
                     let first = res.stdout.lines().next().unwrap_or("").trim();
                     if first.is_empty() {
@@ -530,6 +633,34 @@ or `<workspace>/.winc/scripts/`, then run **Scripts: Run User Script** from the 
 mod tests {
     use super::*;
 
+    #[test]
+    fn script_input_is_limited_by_bytes_before_copying_the_range() {
+        let mut doc = Document::from_text(DocumentId(1), "甲乙a");
+        assert!(ScriptTarget::capture(&doc, 6).is_none());
+        assert_eq!(ScriptTarget::capture(&doc, 7).unwrap().1, "甲乙a");
+        doc.selection = Selection::new(2, 1);
+        assert_eq!(ScriptTarget::capture(&doc, 3).unwrap().1, "乙");
+        assert!(ScriptTarget::capture(&doc, 2).is_none());
+    }
+
+    #[test]
+    fn invalid_script_ranges_are_not_clamped_to_the_current_document() {
+        let mut doc = Document::from_text(DocumentId(1), "甲乙a");
+        let (target, _) = ScriptTarget::capture(&doc, COPY_LIMIT).unwrap();
+        assert!(!ScriptTarget { to: 4, ..target }.replace(&mut doc, "bad"));
+        assert!(
+            !ScriptTarget {
+                from: 2,
+                to: 1,
+                ..target
+            }
+            .replace(&mut doc, "bad")
+        );
+        assert_eq!(doc.revision, target.revision);
+        assert_eq!(doc.text().substring(0, 3), "甲乙a");
+    }
+
+    #[cfg(unix)]
     #[test]
     fn discovers_and_executes_local_script_manifest() {
         let dir = std::env::temp_dir().join(format!("winc-scripts-test-{}", std::process::id()));
@@ -557,9 +688,9 @@ mod tests {
             col_1: 1,
             lang: "rust".into(),
             input: "hello winc".into(),
-            target_range: Some((0, 10)),
+            target: None,
         };
-        let res = execute_script(&scripts[0], &ctx).unwrap();
+        let res = execute_script(&scripts[0], ctx, &Cancel::default()).unwrap();
         assert_eq!(res.stdout, "HELLO WINC");
 
         let _ = std::fs::remove_dir_all(&dir);

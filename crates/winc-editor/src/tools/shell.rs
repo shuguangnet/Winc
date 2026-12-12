@@ -1,5 +1,5 @@
 //! 运行外部程序（格式化工具、`git` 等）的公共部分：用户 shell 的环境（[`Shell`]）、在 `PATH`
-//! 里找程序，以及带超时和取消的运行（`process::run`、[`Cancel`]）。
+//! 里找程序，以及带超时和取消的运行（[`run`]、[`Cancel`]）。
 //!
 //! 从图形界面启动的应用只继承系统提供的最小环境，`PATH` 里缺少用户自己装的工具，因此第一次
 //! 用到时向用户的登录 shell 查询一次环境（见 `environment::resolve`），之后各处共用。
@@ -12,16 +12,34 @@
 pub(crate) mod environment;
 pub(crate) mod process;
 
-pub use process::Cancel;
+pub use process::{Cancel, MAX_OUTPUT, Output, RunError};
 
 use std::ffi::{OsStr, OsString};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use environment::Vars;
+
+/// 运行外部命令，同时写入标准输入并捕获标准输出和标准错误（每路最多 [`MAX_OUTPUT`] 字节）。
+///
+/// 空输入直接关闭；工作目录为远端路径时在该主机执行。每次运行使用独立的 [`Cancel`]，
+/// 可在其他线程通过它的克隆取消。非零退出码由调用者检查 [`Output::status`]。
+///
+/// # Errors
+///
+/// 无法启动或等待、超时、输出过多或取消时返回相应的 [`RunError`]。
+pub fn run(
+    command: &mut Command,
+    input: Vec<u8>,
+    timeout: Duration,
+    cancel: &Cancel,
+) -> Result<Output, RunError> {
+    process::run(command.stderr(Stdio::piped()), input, timeout, cancel)
+}
 
 /// 运行外部程序所用的环境，各线程、各功能（格式化、`git`）共用同一个实例。
 #[derive(Debug, Clone)]

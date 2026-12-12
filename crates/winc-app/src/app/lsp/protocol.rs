@@ -14,6 +14,7 @@ use crate::app::editor::diagnostics::{Diagnostic, DiagnosticLevel};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LspTextEdit {
     pub path: PathBuf,
+    pub version: Option<i32>,
     pub start_line: usize,
     pub start_col: usize,
     pub end_line: usize,
@@ -85,6 +86,8 @@ pub(crate) fn read_message<R: BufRead>(reader: &mut R) -> io::Result<Option<Json
 /// 将本机文件路径转换为 `file://` URI（对空格与非 ASCII 字符做百分号编码）。
 pub(crate) fn path_to_uri(path: &Path) -> String {
     let raw = path.to_string_lossy();
+    #[cfg(windows)]
+    let raw = raw.trim_start_matches(r"\\?\").replace('\\', "/");
     let mut out = String::from("file://");
     if !raw.starts_with('/') {
         out.push('/');
@@ -103,28 +106,32 @@ pub(crate) fn path_to_uri(path: &Path) -> String {
 
 /// 将 `file://` URI 解码回本机路径。
 pub(crate) fn uri_to_path(uri: &str) -> Option<PathBuf> {
-    let rest = uri
-        .strip_prefix("file://localhost")
-        .or_else(|| uri.strip_prefix("file://"))?;
+    let rest = uri.strip_prefix("file://")?;
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    if !rest.starts_with('/') || rest.contains(['?', '#']) {
+        return None;
+    }
     let mut bytes = Vec::with_capacity(rest.len());
-    let raw = rest.as_bytes();
-    let mut i = 0;
-    while i < raw.len() {
-        if raw[i] == b'%'
-            && i + 2 < raw.len()
-            && let (Some(h), Some(l)) = (
-                (raw[i + 1] as char).to_digit(16),
-                (raw[i + 2] as char).to_digit(16),
-            )
-        {
-            bytes.push(((h << 4) | l) as u8);
-            i += 3;
-            continue;
-        }
-        bytes.push(raw[i]);
-        i += 1;
+    let mut raw = rest.bytes();
+    while let Some(byte) = raw.next() {
+        bytes.push(if byte == b'%' {
+            let h = char::from(raw.next()?).to_digit(16)?;
+            let l = char::from(raw.next()?).to_digit(16)?;
+            ((h << 4) | l) as u8
+        } else {
+            byte
+        });
     }
     let decoded = String::from_utf8(bytes).ok()?;
+    if decoded.contains('\0') || decoded.starts_with("//") {
+        return None;
+    }
+    #[cfg(windows)]
+    let decoded = if decoded.as_bytes().get(2) == Some(&b':') {
+        &decoded[1..]
+    } else {
+        &decoded
+    };
     Some(PathBuf::from(decoded))
 }
 
@@ -201,7 +208,7 @@ pub(crate) fn build_initialize(id: u64, root: Option<&Path>) -> Json {
     build_request(id, "initialize", params)
 }
 
-pub(crate) fn build_did_open(path: &Path, lang_id: &str, version: i32, text: &str) -> Json {
+pub(crate) fn build_did_open(path: &Path, lang_id: &str, version: i32, text: String) -> Json {
     build_notification(
         "textDocument/didOpen",
         json_obj(vec![(
@@ -210,13 +217,13 @@ pub(crate) fn build_did_open(path: &Path, lang_id: &str, version: i32, text: &st
                 ("uri", Json::String(path_to_uri(path))),
                 ("languageId", Json::String(lang_id.to_owned())),
                 ("version", Json::Number(f64::from(version))),
-                ("text", Json::String(text.to_owned())),
+                ("text", Json::String(text)),
             ]),
         )]),
     )
 }
 
-pub(crate) fn build_did_change(path: &Path, version: i32, text: &str) -> Json {
+pub(crate) fn build_did_change(path: &Path, version: i32, text: String) -> Json {
     build_notification(
         "textDocument/didChange",
         json_obj(vec![
@@ -229,22 +236,28 @@ pub(crate) fn build_did_change(path: &Path, version: i32, text: &str) -> Json {
             ),
             (
                 "contentChanges",
-                Json::Array(vec![json_obj(vec![(
-                    "text",
-                    Json::String(text.to_owned()),
-                )])]),
+                Json::Array(vec![json_obj(vec![("text", Json::String(text))])]),
             ),
         ]),
     )
 }
 
-pub(crate) fn build_did_save(path: &Path, text: Option<&str>) -> Json {
+/// 只有服务器在 initialize 响应中要求时，didSave 才需要附带全文。
+pub(super) fn save_includes_text(result: &Json) -> bool {
+    ["capabilities", "textDocumentSync", "save", "includeText"]
+        .into_iter()
+        .try_fold(result, |json, key| json.as_object()?.get(key))
+        .and_then(Json::as_bool)
+        == Some(true)
+}
+
+pub(crate) fn build_did_save(path: &Path, text: Option<String>) -> Json {
     let mut entries = vec![(
         "textDocument",
         json_obj(vec![("uri", Json::String(path_to_uri(path)))]),
     )];
     if let Some(t) = text {
-        entries.push(("text", Json::String(t.to_owned())));
+        entries.push(("text", Json::String(t)));
     }
     build_notification("textDocument/didSave", json_obj(entries))
 }
@@ -470,110 +483,115 @@ pub(crate) fn parse_completion_items(result: &Json) -> Vec<LspCompletion> {
 }
 
 /// 解析 `textDocument/codeAction` 响应并提取其中的 `WorkspaceEdit` 编辑操作。
-pub(crate) fn parse_code_actions(result: &Json) -> Vec<LspCodeAction> {
-    let Some(arr) = result.as_array() else {
-        return Vec::new();
-    };
+pub(crate) fn parse_code_actions(result: &Json) -> Result<Vec<LspCodeAction>, ()> {
+    if matches!(result, Json::Null) {
+        return Ok(Vec::new());
+    }
     let mut out = Vec::new();
-    for item in arr {
+    let mut invalid = false;
+    for item in result.as_array().ok_or(())? {
         let Some(obj) = item.as_object() else {
             continue;
         };
-        let Some(title) = obj.get("title").and_then(Json::as_str) else {
+        let Some(edit) = obj.get("edit") else {
             continue;
         };
-        let kind = obj
-            .get("kind")
-            .and_then(Json::as_str)
-            .unwrap_or("quickfix")
-            .to_owned();
-        let mut edits = Vec::new();
-        if let Some(edit_obj) = obj.get("edit").and_then(Json::as_object) {
-            if let Some(changes) = edit_obj.get("changes").and_then(Json::as_object) {
-                for (uri, list) in changes {
-                    let Some(path) = uri_to_path(uri) else {
-                        continue;
-                    };
-                    if let Some(arr) = list.as_array() {
-                        collect_text_edits(&path, arr, &mut edits);
-                    }
-                }
-            }
-            if let Some(doc_changes) = edit_obj.get("documentChanges").and_then(Json::as_array) {
-                for change in doc_changes {
-                    let Some(cobj) = change.as_object() else {
-                        continue;
-                    };
-                    let Some(uri) = cobj
-                        .get("textDocument")
-                        .and_then(Json::as_object)
-                        .and_then(|td| td.get("uri"))
-                        .and_then(Json::as_str)
-                    else {
-                        continue;
-                    };
-                    let Some(path) = uri_to_path(uri) else {
-                        continue;
-                    };
-                    if let Some(arr) = cobj.get("edits").and_then(Json::as_array) {
-                        collect_text_edits(&path, arr, &mut edits);
-                    }
-                }
-            }
+        if obj.contains_key("disabled") {
+            continue;
         }
+        // 不可只保留一项修复中能解析的部分（例如忽略重命名但仍修改引用）。
+        let (Some(title), Some(edits)) = (
+            obj.get("title").and_then(Json::as_str),
+            parse_workspace_edit(edit),
+        ) else {
+            invalid = true;
+            continue;
+        };
         if !edits.is_empty() {
             out.push(LspCodeAction {
                 title: title.to_owned(),
-                kind,
+                kind: obj
+                    .get("kind")
+                    .and_then(Json::as_str)
+                    .unwrap_or("quickfix")
+                    .to_owned(),
                 edits,
             });
         }
     }
-    out
+    if invalid && out.is_empty() {
+        Err(())
+    } else {
+        Ok(out)
+    }
 }
 
-fn collect_text_edits(path: &Path, arr: &[Json], out: &mut Vec<LspTextEdit>) {
-    for edit in arr {
-        let Some(obj) = edit.as_object() else {
-            continue;
-        };
-        let Some(new_text) = obj.get("newText").and_then(Json::as_str) else {
-            continue;
-        };
-        let Some(range) = obj.get("range").and_then(Json::as_object) else {
-            continue;
-        };
-        let Some(start) = range.get("start").and_then(Json::as_object) else {
-            continue;
-        };
-        let Some(end) = range.get("end").and_then(Json::as_object) else {
-            continue;
-        };
-        let start_line = start
-            .get("line")
-            .and_then(json_f64)
-            .map_or(0, |v| v.max(0.0) as usize);
-        let start_col = start
-            .get("character")
-            .and_then(json_f64)
-            .map_or(0, |v| v.max(0.0) as usize);
-        let end_line = end
-            .get("line")
-            .and_then(json_f64)
-            .map_or(start_line, |v| v.max(0.0) as usize);
-        let end_col = end
-            .get("character")
-            .and_then(json_f64)
-            .map_or(start_col, |v| v.max(0.0) as usize);
+fn parse_workspace_edit(edit: &Json) -> Option<Vec<LspTextEdit>> {
+    let obj = edit.as_object()?;
+    let mut edits = Vec::new();
+    match (obj.get("changes"), obj.get("documentChanges")) {
+        (Some(changes), None) => {
+            for (uri, list) in changes.as_object()? {
+                collect_text_edits(uri, None, list, &mut edits)?;
+            }
+        }
+        (None, Some(changes)) => {
+            for change in changes.as_array()? {
+                let change = change.as_object()?;
+                let doc = change.get("textDocument")?.as_object()?;
+                let version = match doc.get("version") {
+                    None | Some(Json::Null) => None,
+                    Some(value) => Some(integer(value)?),
+                };
+                collect_text_edits(
+                    doc.get("uri")?.as_str()?,
+                    version,
+                    change.get("edits")?,
+                    &mut edits,
+                )?;
+            }
+        }
+        _ => return None,
+    }
+    Some(edits)
+}
+
+fn integer(value: &Json) -> Option<i32> {
+    let n = json_f64(value)?;
+    let int = n as i32;
+    (n == f64::from(int)).then_some(int)
+}
+
+fn collect_text_edits(
+    uri: &str,
+    version: Option<i32>,
+    list: &Json,
+    out: &mut Vec<LspTextEdit>,
+) -> Option<()> {
+    let path = uri_to_path(uri)?;
+    let position = |value: &Json| -> Option<(usize, usize)> {
+        let pos = value.as_object()?;
+        Some((
+            integer(pos.get("line")?)?.try_into().ok()?,
+            integer(pos.get("character")?)?.try_into().ok()?,
+        ))
+    };
+    for edit in list.as_array()? {
+        let obj = edit.as_object()?;
+        let range = obj.get("range")?.as_object()?;
+        let (start_line, start_col) = position(range.get("start")?)?;
+        let (end_line, end_col) = position(range.get("end")?)?;
         out.push(LspTextEdit {
-            path: path.to_path_buf(),
+            path: path.clone(),
+            version,
             start_line,
             start_col,
             end_line,
             end_col,
-            new_text: new_text.to_owned(),
+            new_text: obj.get("newText")?.as_str()?.to_owned(),
         });
     }
+    Some(())
 }
 
 #[cfg(test)]
@@ -654,7 +672,7 @@ mod tests {
             }]"#,
         )
         .unwrap();
-        let actions = parse_code_actions(&action_json);
+        let actions = parse_code_actions(&action_json).unwrap();
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].title, "Add missing import");
         assert_eq!(actions[0].edits[0].new_text, "use std::fmt;\n");

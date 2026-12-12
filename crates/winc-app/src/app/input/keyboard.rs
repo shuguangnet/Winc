@@ -360,6 +360,7 @@ impl App {
             Key::Named(NamedKey::Backspace) => Command::Backspace { word },
             Key::Named(NamedKey::Delete) => Command::Delete { word },
             Key::Named(NamedKey::Escape) => {
+                self.dismiss_completion();
                 if self.bars.find.open {
                     self.close_search();
                 } else if let Some(doc) = self.editor.active_mut() {
@@ -373,26 +374,18 @@ impl App {
                     && let Some(text) = &event.text
                     && !text.chars().any(char::is_control)
                 {
-                    let ident = text.chars().all(winc_editor::completion::is_ident_char)
-                        && !text.is_empty();
-                    let manual = self.overlays.completion.as_ref().is_some_and(|c| c.manual);
-                    self.run(Command::Insert(text.to_string()));
-                    if ident {
-                        self.refresh_completion(manual);
-                    } else {
-                        self.dismiss_completion();
-                    }
+                    self.type_editor_text(text);
                 }
                 return;
             }
         };
 
         let head = self.editor.active().map(|d| (d.selection.head, d.revision));
-        let keep_completion = matches!(command, Command::Backspace { word: false })
-            && self.overlays.completion.is_some();
-        let manual = self.overlays.completion.as_ref().is_some_and(|c| c.manual);
+        let completion = self
+            .completion_mode()
+            .filter(|_| matches!(command, Command::Backspace { word: false }));
         self.run(command);
-        if keep_completion {
+        if let Some(manual) = completion {
             self.refresh_completion(manual);
         } else {
             self.dismiss_completion();
@@ -402,6 +395,18 @@ impl App {
             && self.editor.active().is_some_and(|d| d.revision == revision)
         {
             self.live_settle_caret(head);
+        }
+    }
+
+    /// 普通字符的真实输入路径；键入基准也从这里进入，包含补全判定、候选刷新与关闭。
+    pub(in crate::app) fn type_editor_text(&mut self, text: &str) {
+        let ident = !text.is_empty() && text.chars().all(winc_editor::completion::is_ident_char);
+        let manual = self.completion_mode().unwrap_or(false);
+        self.run(Command::Insert(text.to_owned()));
+        if ident {
+            self.refresh_completion(manual);
+        } else {
+            self.dismiss_completion();
         }
     }
 

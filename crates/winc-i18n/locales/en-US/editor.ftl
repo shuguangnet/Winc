@@ -123,6 +123,7 @@ editor-check-clean = No problems found
 editor-check-invalid-command = No check command is configured
 editor-check-failed = Check command “{ $command }” failed: { $error }
 editor-check-run-failed = The check command “{ $command }” failed to run: { $error }
+tool-program-missing = Program “{ $program }” not found in PATH
 editor-places-history-count = { $count ->
         [one] { $count } save point
        *[other] { $count } save points
@@ -178,6 +179,7 @@ lsp-code-action-placeholder = Select LSP Quick Fix (Code Action)
 lsp-code-action-applied = Applied code action: { $title }
 lsp-code-action-failed = Couldn’t apply code action: { $error }
 lsp-request-failed = Language server request failed
+lsp-server-exited = Language server “{ $server }” exited unexpectedly: { $detail }
 lsp-edit-stale = The file or document version changed; request the fix again
 lsp-edit-invalid = Invalid or unsupported workspace edit
 lsp-edit-limit = Too many files or too much data to open for this fix
@@ -192,6 +194,9 @@ script-done = Script “{ $name }” finished
 script-output-kept = Could not safely update the original document. Opened the output of “{ $name }” in a read-only tab.
 script-local-only = Local scripts cannot run in a remote workspace
 script-run-failed = Script “{ $name }” failed: { $error }
+script-mode-replace = replace
+script-mode-output = output
+script-mode-notify = notify
 
 ## Diff view.
 

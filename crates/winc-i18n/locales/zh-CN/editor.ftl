@@ -100,6 +100,7 @@ editor-check-clean = 没有发现问题
 editor-check-invalid-command = 未配置检查命令
 editor-check-failed = 检查命令「{ $command }」执行失败：{ $error }
 editor-check-run-failed = 检查命令「{ $command }」无法运行：{ $error }
+tool-program-missing = 未找到程序「{ $program }」，请确认已安装并加入 PATH
 editor-history-none = 此文件还没有本地历史
 editor-history-side = 「{ $time }」的快照
 editor-history-tab-title = 本地历史「{ $name }」
@@ -151,6 +152,7 @@ lsp-code-action-placeholder = 选择 LSP 快速修复（Code Action）
 lsp-code-action-applied = 已应用快速修复：{ $title }
 lsp-code-action-failed = 无法应用快速修复：{ $error }
 lsp-request-failed = 语言服务器请求失败
+lsp-server-exited = 语言服务器「{ $server }」意外退出：{ $detail }
 lsp-edit-stale = 文件或文档版本已变化，请重新请求快速修复
 lsp-edit-invalid = 工作区编辑无效或不受支持
 lsp-edit-limit = 此次修复涉及的文件过多或需打开的文件过大
@@ -165,6 +167,9 @@ script-done = 脚本「{ $name }」执行完成
 script-output-kept = 未能安全写回原文档，脚本「{ $name }」的结果已在只读标签中打开
 script-local-only = 本地脚本无法在远端工作区中运行
 script-run-failed = 脚本「{ $name }」执行失败：{ $error }
+script-mode-replace = 替换
+script-mode-output = 输出
+script-mode-notify = 提示
 
 ## 差异视图。
 

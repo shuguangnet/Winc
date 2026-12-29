@@ -87,6 +87,11 @@ pub fn run() {
     let tokens = instance::LaunchTokens::take();
     shell_command::enter_real_path();
     crash::install();
+    // 在后台取得用户的登录 shell 环境：从图形界面启动时 PATH 只有系统目录，LSP、诊断、
+    // SQL 和本地脚本靠它找到用户自己安装的工具。不阻塞启动。
+    winc_editor::background::spawn_blocking(|| {
+        winc_editor::shell::Shell::shared().resolve();
+    });
     // 本线程是界面线程：不等待远端主机的应答，访问远端文件的操作都在后台线程上进行。
     winc_backend::remote::forbid_blocking();
     // 连接断开时各项操作失败的原因原样出现在提示里：用界面语言说明。

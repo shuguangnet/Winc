@@ -31,6 +31,7 @@ mod snapshot;
 mod status;
 pub(crate) mod terminal;
 pub(crate) mod tickets;
+mod tools;
 pub(crate) mod vim;
 pub(crate) mod workspace;
 

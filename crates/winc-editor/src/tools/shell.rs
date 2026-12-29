@@ -76,6 +76,16 @@ impl Default for Shell {
 }
 
 impl Shell {
+    /// 整个应用共用的环境与 `PATH` 清单。
+    ///
+    /// 格式化、git、LSP、诊断、SQL 和本地脚本共用同一个实例，登录 shell 只运行一次。
+    /// 第一次调用时才开始取得环境；应用启动后应在后台调用 [`Shell::resolve`]。
+    pub fn shared() -> &'static Shell {
+        static SHARED: std::sync::LazyLock<Shell> =
+            std::sync::LazyLock::new(Shell::default);
+        &SHARED
+    }
+
     /// 使用给定的环境变量创建，不运行登录 shell（测试用）。
     pub fn with_vars(vars: Vec<(OsString, OsString)>) -> Self {
         Shell::with(Some(vars))
@@ -198,6 +208,19 @@ impl Shell {
         let vars = self.vars();
         let path = path_value(&vars, true)?;
         exact_in_dirs(name, std::env::split_paths(path), is_executable)
+    }
+
+    /// 在 `PATH` 里找程序 `name`，不等待登录 shell 的环境。
+    ///
+    /// 环境已取到时与 [`Shell::find`] 一样在用户的 `PATH` 里查找；尚未取到时用继承来的
+    /// `PATH` 补上常见的安装目录（见 `environment::fallback_path`）后查找。可以在界面线程
+    /// 上调用；应用启动后在后台调用 [`Shell::resolve`]，后续查找即使用完整环境。
+    pub fn find_nowait(&self, name: &str) -> Option<PathBuf> {
+        if let Some(vars) = self.0.fixed.clone().or_else(|| self.current()) {
+            return find_in_path(name, path_value(&vars, cfg!(windows)));
+        }
+        let path = environment::fallback_path();
+        find_in_path(name, path.as_deref())
     }
 
     /// 按 `PATH` 的清单找程序 `name`，不等待：尚未取到环境时返回 `None`。

@@ -41,12 +41,14 @@ Measured on macOS; results vary with hardware and system load.
 
 | Area | Capabilities |
 | --- | --- |
-| Editing | Multiple cursors, find and replace, native input methods, smooth scrolling in gigabyte-sized files, and an experimental Vim mode |
-| Syntax | Highlighting for common programming, markup, data, and configuration languages, plus lightweight go-to-definition and usages without a language server |
+| Editing | Multiple cursors, find and replace, native input methods, smooth scrolling in gigabyte-sized files, and an experimental Vim mode; code completion and snippets, TODO/FIXME scanning, Log Tail, clipboard history, and a Zen mode |
+| Syntax | Highlighting for common programming, markup, data, and configuration languages, plus lightweight go-to-definition and usages without a language server; optional stdio LSP servers (`rust-analyzer`, `gopls`, `typescript-language-server`, `pyright-langserver`, `clangd`, `jdtls`) for hover, completion, definition, and quick fixes; multi-language diagnostics from project check commands |
 | Formatting | Whole-file formatting with external tools such as rustfmt, Prettier, Black, Ruff, and gofmt |
 | Preview | Markdown with math and Mermaid diagrams, images, SVG, PDF (macOS and Windows), Word documents (docx), and spreadsheets (xlsx, csv), with the source one click away |
 | Git | Side-by-side diffs with word-level highlights, staging by hunk, commit and push, a commit graph, and blame |
 | Project | A file tree, quick open, and project search that follows `.gitignore` |
+| Tools | `.http` request client with environment variables, a SQL runner for SQLite/MySQL/PostgreSQL, local script plugins, and developer tools (JWT decoding, YAML/JSON/Properties conversion, MD5/SHA-256, UUID, timestamps, case conversion) |
+| Java | Arthas hot-swap and Alibaba Cloud OSS upload helpers |
 | Terminal | An integrated terminal with automatic loading of project-local Python environments |
 | Remote | Experimental SSH remote: open a folder on a Linux host and edit, search, format, use Git, and open terminals there. On Windows, open folders inside WSL distributions |
 | Interface | Sixteen built-in themes, light and dark, and a complete interface in English and Simplified Chinese |

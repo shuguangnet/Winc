@@ -5,7 +5,6 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use winc_config::Json;
@@ -289,7 +288,8 @@ fn merge_env_json(text: &str, preferred_env: Option<&str>, out: &mut HashMap<Str
 /// 在后台通过 `curl` 执行请求并格式化输出（状态行、耗时、响应头与自动美化 JSON 响应体）。
 fn execute_curl(req: HttpRequest, cancel: &Cancel) -> Result<HttpResult, String> {
     let started = Instant::now();
-    let mut cmd = Command::new("curl");
+    // 和更新器、Arthas 上传共用同一份 curl 设置：Windows 上不创建控制台窗口，并跟随系统代理。
+    let mut cmd = crate::web::curl();
     cmd.args(["-sS", "-i", "--max-time", "30", "-X", &req.method]);
     for (k, v) in &req.headers {
         cmd.arg("-H").arg(format!("{k}: {v}"));
@@ -363,18 +363,30 @@ fn curl_response(output: &shell::Output) -> Result<Cow<'_, str>, String> {
     Ok(String::from_utf8_lossy(&output.stdout))
 }
 
+/// 解析 `text` 开头的一段 HTTP 响应头，返回（头的字节长度，状态码）。
+///
+/// 不是以 `HTTP/` 状态行开头、没有状态码或找不到头部结束的空行时返回 `None`。
+fn http_head(text: &str) -> Option<(usize, u16)> {
+    let rest = text.strip_prefix("HTTP/")?;
+    let line_end = rest.find('\n')?;
+    let mut parts = rest[..line_end].split(' ');
+    let _version = parts.next()?;
+    let code = parts.next()?.trim().parse::<u16>().ok()?;
+    let len = if let Some(pos) = text.find("\r\n\r\n") {
+        pos + 4
+    } else {
+        text.find("\n\n")? + 2
+    };
+    Some((len, code))
+}
+
 fn split_http_response(raw: &str) -> (&str, &str) {
-    // 处理 `HTTP/1.1 100 Continue` 等多段响应头：取最后一段头与正文的分界。
+    // 中间响应（1xx，如 `100 Continue`）之后可能还有最终响应头；最终响应头之后就是正文。
+    // 只看 1xx 之后的状态行，避免把正文里恰好以 `HTTP/1.1 200 ...` 开头的一行当成新的响应头。
     let mut head_end = 0usize;
-    let mut rest = raw;
-    while rest.starts_with("HTTP/") {
-        if let Some(pos) = rest.find("\r\n\r\n") {
-            head_end += pos + 4;
-            rest = &raw[head_end..];
-        } else if let Some(pos) = rest.find("\n\n") {
-            head_end += pos + 2;
-            rest = &raw[head_end..];
-        } else {
+    while let Some((len, code)) = http_head(&raw[head_end..]) {
+        head_end += len;
+        if !(100..200).contains(&code) {
             break;
         }
     }
@@ -913,6 +925,15 @@ Content-Type: application/json
         let (head, body) = split_http_response(raw);
         assert!(head.contains("200 OK"));
         assert_eq!(body, "{\"ok\":true}");
+    }
+
+    #[test]
+    fn body_starting_with_a_status_line_is_not_eaten_as_a_header() {
+        let raw = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nHTTP/1.1 200 is part of the body\r\n\r\nstill body";
+        let (head, body) = split_http_response(raw);
+        assert!(head.contains("200 OK"));
+        assert_eq!(body, "HTTP/1.1 200 is part of the body\r\n\r\nstill body");
+        assert_eq!(split_http_response("plain body"), ("", "plain body"));
     }
 
     #[test]

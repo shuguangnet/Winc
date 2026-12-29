@@ -14,10 +14,10 @@ pub(crate) mod protocol;
 mod tests;
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufReader, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 use winc_config::Json;
 use winc_core::Lines;
@@ -33,10 +33,10 @@ use super::*;
 use actions::ActionRequest;
 use protocol::{
     LspCodeAction, LspCompletion, LspTextEdit, build_code_action_params, build_did_change,
-    build_did_open, build_did_save, build_initialize, build_notification, build_request,
-    build_text_doc_pos, encode_message, json_f64, json_obj, parse_code_actions,
-    parse_completion_items, parse_definition_locations, parse_hover_text,
-    parse_publish_diagnostics, read_message,
+    build_did_change_range, build_did_close, build_did_open, build_did_save, build_initialize,
+    build_notification, build_request, build_text_doc_pos, encode_message, incremental_change,
+    incremental_sync, json_f64, json_obj, parse_code_actions, parse_completion_items,
+    parse_definition_locations, parse_hover_text, parse_publish_diagnostics, read_message,
 };
 
 /// 一种语言对应的 LSP 服务器启动配置。
@@ -175,6 +175,8 @@ enum Incoming {
     },
     Exited {
         family: &'static str,
+        server: &'static str,
+        detail: Option<String>,
     },
 }
 
@@ -189,6 +191,10 @@ struct LspSession {
     pending: HashMap<u64, PendingKind>,
     /// 已同步的文档及其（协议版本，缓冲区版本）。
     opened: HashMap<PathBuf, (i32, BufferVersion)>,
+    /// 服务器接受增量 `didChange`（见 `protocol::incremental_sync`）。
+    incremental: bool,
+    /// 最近一次同步给服务器的文档文本，用于计算下一次增量变更。
+    sent_text: HashMap<PathBuf, String>,
     /// 显式启动服务器的请求及 didOpen 需等到 initialized 之后再发送。
     deferred: Vec<Json>,
 }
@@ -200,11 +206,21 @@ impl LspSession {
         incoming_tx: mpsc::Sender<Incoming>,
         proxy: Option<crate::winc::WindowProxy>,
     ) -> Result<Self, String> {
-        let mut cmd = Command::new(spec.program);
+        let shell = super::tools::shell();
+        let program = shell
+            .find_nowait(spec.program)
+            .ok_or_else(|| t!("tool-program-missing", program = spec.program))?;
+        // 环境已就绪时用用户的登录 shell 环境运行；尚未就绪（应用刚启动）时直接用找到的
+        // 绝对路径启动，不等待登录 shell。
+        let mut cmd = if shell.is_ready() {
+            shell.command(&program)
+        } else {
+            Command::new(&program)
+        };
         cmd.args(spec.args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         if let Some(dir) = root {
             cmd.current_dir(dir);
         }
@@ -217,6 +233,13 @@ impl LspSession {
             .stdout
             .take()
             .ok_or_else(|| "missing stdout".to_owned())?;
+
+        // 持续收集标准错误的尾部，服务器异常退出时在提示里给出原因。
+        let stderr_tail = Arc::new(Mutex::new(String::new()));
+        if let Some(stderr) = child.stderr.take() {
+            let tail = Arc::clone(&stderr_tail);
+            std::thread::spawn(move || read_stderr_tail(stderr, &tail));
+        }
 
         let (tx, rx) = mpsc::channel::<Json>();
         // 写线程：顺序发送 JSON-RPC 帧。
@@ -231,6 +254,8 @@ impl LspSession {
 
         // 读线程：持续解析服务器通知与响应并唤醒主事件循环。
         let family = spec.family;
+        let server = spec.program;
+        let stderr_tail = Arc::clone(&stderr_tail);
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             while let Ok(Some(msg)) = read_message(&mut reader) {
@@ -257,7 +282,16 @@ impl LspSession {
                     }
                 }
             }
-            let _ = incoming_tx.send(Incoming::Exited { family });
+            let detail = {
+                let tail = stderr_tail.lock().unwrap_or_else(PoisonError::into_inner);
+                let text = tail.trim();
+                (!text.is_empty()).then(|| text.to_owned())
+            };
+            let _ = incoming_tx.send(Incoming::Exited {
+                family,
+                server,
+                detail,
+            });
             if let Some(p) = &proxy {
                 let _ = p.send_event(UserEvent::LspEvent);
             }
@@ -272,6 +306,8 @@ impl LspSession {
             next_id: 1,
             pending: HashMap::new(),
             opened: HashMap::new(),
+            incremental: false,
+            sent_text: HashMap::new(),
             deferred: Vec::new(),
         };
         session.send_request("initialize", PendingKind::Initialize, None, root);
@@ -315,11 +351,27 @@ impl LspSession {
         if previous.is_some_and(|(_, sent)| sent == current) {
             return;
         }
-        // 只在确实要发全文时展开 rope，直接把 String 移进 JSON。
+        // 只在确实要发文本时展开 rope，直接把 String 移进 JSON 或保存。
         let text = doc.text().substring(0, doc.text().end_pos());
         let version = previous.map_or(1, |(v, _)| v + 1);
         self.opened.insert(path.to_path_buf(), (version, current));
-        self.send(if previous.is_some() {
+        let was_open = previous.is_some();
+        let keep_text = !self.initialized || self.incremental;
+        if was_open
+            && self.incremental
+            && let Some(old) = self.sent_text.get(path)
+            && let Some(change) = incremental_change(old, &text)
+        {
+            if keep_text {
+                self.sent_text.insert(path.to_path_buf(), text);
+            }
+            self.send(build_did_change_range(path, version, &change));
+            return;
+        }
+        if keep_text {
+            self.sent_text.insert(path.to_path_buf(), text.clone());
+        }
+        self.send(if was_open {
             build_did_change(path, version, text)
         } else {
             build_did_open(path, lsp_lang, version, text)
@@ -341,6 +393,30 @@ impl LspSession {
 impl Drop for LspSession {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+/// 从 `stream` 持续读取并保留最近 4 KiB 文本，供语言服务器异常退出时提示。
+fn read_stderr_tail(mut stream: impl Read, tail: &Mutex<String>) {
+    const LIMIT: usize = 4 * 1024;
+    let mut buffer = [0u8; 1024];
+    loop {
+        match stream.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => {
+                let mut text = tail.lock().unwrap_or_else(PoisonError::into_inner);
+                text.push_str(&String::from_utf8_lossy(&buffer[..n]));
+                if text.len() > LIMIT {
+                    let mut start = text.len() - LIMIT;
+                    while !text.is_char_boundary(start) {
+                        start += 1;
+                    }
+                    text.drain(..start);
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
     }
 }
 
@@ -378,11 +454,38 @@ impl LspManager {
 }
 
 impl App {
+    /// 对已打开的 LSP 会话发送已关闭文档的 `didClose`，并释放这些文档保存的文本。
+    fn close_stale_lsp_documents(&mut self) {
+        if self.lsp.sessions.is_empty() {
+            return;
+        }
+        let open: HashSet<PathBuf> = self
+            .editor
+            .documents
+            .iter()
+            .filter_map(|doc| doc.path.clone())
+            .collect();
+        for session in self.lsp.sessions.values_mut() {
+            let closed: Vec<PathBuf> = session
+                .opened
+                .keys()
+                .filter(|path| !open.contains(*path))
+                .cloned()
+                .collect();
+            for path in closed {
+                session.opened.remove(&path);
+                session.sent_text.remove(&path);
+                session.send(build_did_close(&path));
+            }
+        }
+    }
+
     /// 为当前活动文档启动或复用对应语言服务器，并同步最新内容；未安装时返回 `None`。
     fn ensure_lsp_for_active(
         &mut self,
         spawn_if_missing: bool,
     ) -> Option<(&'static str, PathBuf, usize, usize)> {
+        self.close_stale_lsp_documents();
         let doc = self.editor.active()?;
         if !doc.shows_text() || doc.is_pending() || doc.is_large() {
             return None;
@@ -407,7 +510,10 @@ impl App {
                     self.lsp.sessions.insert(spec.family, session);
                 }
                 Err(_) => {
-                    self.lsp.unavailable.insert(spec.family);
+                    // 用户 shell 的 PATH 尚未取到时找不到可能只是暂时的，不记成永久未安装。
+                    if super::tools::shell().is_ready() {
+                        self.lsp.unavailable.insert(spec.family);
+                    }
                     return None;
                 }
             }
@@ -569,8 +675,12 @@ impl App {
                 Incoming::Diagnostics { path, items } => {
                     self.diagnostics.replace_file(&path, items);
                 }
-                Incoming::Exited { family } => {
-                    self.lsp.sessions.remove(family);
+                Incoming::Exited {
+                    family,
+                    server,
+                    detail,
+                } => {
+                    let was_running = self.lsp.sessions.remove(family).is_some();
                     if self.lsp.latest_completion.is_some_and(|(f, _)| f == family) {
                         self.lsp.latest_completion = None;
                     }
@@ -585,6 +695,19 @@ impl App {
                             "lsp-code-action-failed",
                             error = t!("lsp-request-failed")
                         ));
+                    } else if was_running && let Some(detail) = detail {
+                        let summary: String = detail
+                            .lines()
+                            .map(str::trim)
+                            .filter(|line| !line.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" · ")
+                            .chars()
+                            .take(200)
+                            .collect();
+                        if !summary.is_empty() {
+                            self.flash(t!("lsp-server-exited", server = server, detail = summary));
+                        }
                     }
                 }
                 Incoming::Response { family, id, result } => {
@@ -615,6 +738,10 @@ impl App {
                             };
                             if let Some(session) = self.lsp.sessions.get_mut(family) {
                                 session.save_includes_text = protocol::save_includes_text(response);
+                                session.incremental = incremental_sync(response);
+                                if !session.incremental {
+                                    session.sent_text.clear();
+                                }
                                 session.initialized = true;
                                 session.send(build_notification("initialized", json_obj(vec![])));
                                 for message in session.deferred.drain(..) {

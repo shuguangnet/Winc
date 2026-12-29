@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use winc_backend::fs;
@@ -81,8 +80,14 @@ fn normalize_path(path: &Path) -> PathBuf {
 impl DiagnosticsState {
     /// 替换全部诊断并重建索引与错误/警告计数。
     pub(crate) fn set(&mut self, mut list: Vec<Diagnostic>) {
+        // 每个文件只规范化一次：同一个文件的几十条诊断不必重复调用 canonicalize。
+        let mut normalized: HashMap<PathBuf, PathBuf> = HashMap::new();
         for d in &mut list {
-            d.path = normalize_path(&d.path);
+            let path = normalized
+                .entry(d.path.clone())
+                .or_insert_with(|| normalize_path(&d.path))
+                .clone();
+            d.path = path;
         }
         list.sort_by(|a, b| {
             a.level
@@ -412,15 +417,70 @@ fn places_to_diagnostics(places: &[Place]) -> Vec<Diagnostic> {
         .collect()
 }
 
+/// 把检查命令拆成程序与参数：空白分隔，单引号和双引号内的空白保留，双引号内 `\"` 与
+/// `\\` 是转义；引号本身不进入结果。未闭合的引号延续到行尾。
+fn split_command(command: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut started = false;
+    let mut chars = command.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            c if c.is_whitespace() => {
+                if started {
+                    parts.push(std::mem::take(&mut current));
+                    started = false;
+                }
+            }
+            '\'' => {
+                started = true;
+                for c in chars.by_ref() {
+                    if c == '\'' {
+                        break;
+                    }
+                    current.push(c);
+                }
+            }
+            '"' => {
+                started = true;
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => match chars.next() {
+                            Some(next @ ('"' | '\\')) => current.push(next),
+                            Some(next) => {
+                                current.push('\\');
+                                current.push(next);
+                            }
+                            None => current.push('\\'),
+                        },
+                        _ => current.push(c),
+                    }
+                }
+            }
+            _ => {
+                started = true;
+                current.push(ch);
+            }
+        }
+    }
+    if started {
+        parts.push(current);
+    }
+    parts
+}
+
 /// 运行检查命令并解析 stdout + stderr 中的多语言诊断。
 fn run_check(root: &Path, command: &str, cancel: &Cancel) -> Result<Vec<Diagnostic>, String> {
     const CHECK_TIMEOUT: Duration = Duration::from_secs(120);
-    let mut parts = command.split_whitespace();
-    let Some(program) = parts.next() else {
+    let parts = split_command(command);
+    let Some((program, args)) = parts.split_first() else {
         return Err(t!("editor-check-invalid-command").to_owned());
     };
-    let mut cmd = Command::new(program);
-    cmd.args(parts).current_dir(root).env("NO_COLOR", "1");
+    let shell = super::tools::shell();
+    let mut cmd = super::tools::command(shell, program)
+        .map_err(|error| t!("editor-check-run-failed", command = command, error = error))?;
+    cmd.args(args).current_dir(root);
     let output = shell::run(&mut cmd, Vec::new(), CHECK_TIMEOUT, cancel).map_err(|error| {
         t!(
             "editor-check-run-failed",
@@ -740,5 +800,28 @@ pkg/server.go:25:4: unreachable code
     fn diagnostics_without_a_primary_span_are_skipped() {
         let stdout = r#"{"reason":"compiler-message","message":{"level":"note","message":"help","spans":[]}}"#;
         assert!(parse_diagnostics(stdout, Path::new("")).is_empty());
+    }
+
+    #[test]
+    fn splits_check_commands_respecting_quotes_and_windows_paths() {
+        assert_eq!(
+            split_command("cargo check --message-format=json"),
+            ["cargo", "check", "--message-format=json"]
+        );
+        assert_eq!(
+            split_command(r#"node "C:\Program Files\node\tsc.js" --noEmit -p 'my project'"#),
+            [
+                "node",
+                r#"C:\Program Files\node\tsc.js"#,
+                "--noEmit",
+                "-p",
+                "my project"
+            ]
+        );
+        assert_eq!(
+            split_command(r#"cmd --say "a \"quoted\" word""#),
+            ["cmd", "--say", r#"a "quoted" word"#]
+        );
+        assert!(split_command("   ").is_empty());
     }
 }

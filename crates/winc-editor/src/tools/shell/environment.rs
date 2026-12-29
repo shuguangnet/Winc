@@ -154,8 +154,21 @@ fn account_shell() -> Option<OsString> {
 
 /// 返回回退用的环境：继承来的环境，并在 `PATH` 之后补上存在且尚未包含的常见安装目录。
 ///
-/// 补充的目录为 `/opt/homebrew/bin`、`/usr/local/bin`、`$HOME/.cargo/bin` 和 `$HOME/go/bin`。
+/// 补充的目录见 [`fallback_path`]。
 fn fallback() -> Vars {
+    let mut vars: Vars = std::env::vars_os()
+        .filter(|(name, _)| name != "PATH")
+        .collect();
+    if let Some(path) = fallback_path() {
+        vars.push((OsString::from("PATH"), path));
+    }
+    vars
+}
+
+/// 返回回退用的 `PATH`：继承来的 `PATH`，之后补上存在且尚未包含的常见安装目录。
+///
+/// 补充的目录为 `/opt/homebrew/bin`、`/usr/local/bin`、`$HOME/.cargo/bin` 和 `$HOME/go/bin`。
+pub(super) fn fallback_path() -> Option<OsString> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let extra = [
         Some(PathBuf::from("/opt/homebrew/bin")),
@@ -172,14 +185,7 @@ fn fallback() -> Vars {
             paths.push(dir);
         }
     }
-
-    let mut vars: Vars = std::env::vars_os()
-        .filter(|(name, _)| name != "PATH")
-        .collect();
-    if let Ok(path) = std::env::join_paths(paths) {
-        vars.push((OsString::from("PATH"), path));
-    }
-    vars
+    std::env::join_paths(paths).ok()
 }
 
 #[cfg(test)]

@@ -8,7 +8,6 @@
 //! 3. `~/.config/winc/sql.json`
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use winc_config::Json;
@@ -345,9 +344,10 @@ pub(crate) fn extract_dsn_from_json(text: &str, preferred_conn: Option<&str>) ->
 /// 在后台通过本地数据库 CLI 执行 SQL 并格式化结果。
 pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str, cancel: &Cancel) -> Result<SqlResult, String> {
     let started = Instant::now();
+    let shell = super::tools::shell();
     let (mut cmd, file_hint, label) = match dsn {
         SqlDsn::Sqlite(path) => {
-            let mut c = Command::new("sqlite3");
+            let mut c = super::tools::command(shell, "sqlite3")?;
             c.args(["-csv", "-header", path]);
             let name = Path::new(path)
                 .file_name()
@@ -362,7 +362,7 @@ pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str, cancel: &Cancel) -> Result<Sq
             password,
             database,
         } => {
-            let mut c = Command::new("mysql");
+            let mut c = super::tools::command(shell, "mysql")?;
             c.args(["--batch", "-h", host]);
             if let Some(p) = port {
                 c.args(["-P", p]);
@@ -380,7 +380,7 @@ pub(crate) fn execute_sql(dsn: &SqlDsn, sql: &str, cancel: &Cancel) -> Result<Sq
             (c, "result.tsv", format!("MySQL · {db_label}"))
         }
         SqlDsn::Postgres(url) => {
-            let mut c = Command::new("psql");
+            let mut c = super::tools::command(shell, "psql")?;
             c.args(["--csv", "-v", "ON_ERROR_STOP=1", url]);
             (c, "result.csv", "PostgreSQL".to_owned())
         }
@@ -577,13 +577,7 @@ SELECT id, name FROM users WHERE id = 1;
 
     #[test]
     fn executes_in_memory_sqlite_query_when_cli_available() {
-        if let Err(shell::RunError::Spawn(e)) = shell::run(
-            Command::new("sqlite3").arg("--version"),
-            Vec::new(),
-            Duration::from_secs(5),
-            &Cancel::default(),
-        ) && e.kind() == std::io::ErrorKind::NotFound
-        {
+        if super::tools::shell().find("sqlite3").is_none() {
             return;
         }
         let dsn = SqlDsn::Sqlite(":memory:".into());

@@ -242,6 +242,143 @@ pub(crate) fn build_did_change(path: &Path, version: i32, text: String) -> Json 
     )
 }
 
+/// 一次 `textDocument/didChange` 的增量内容：在旧文本的 `start..end` 范围替换为 `text`。
+///
+/// 坐标为 LSP 的（行，UTF-16 码元列），行从 0 起。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct IncrementalChange {
+    pub start: (usize, usize),
+    pub end: (usize, usize),
+    pub text: String,
+}
+
+/// 按 `change` 构造带 `range` 的 `textDocument/didChange` 增量通知。
+pub(crate) fn build_did_change_range(
+    path: &Path,
+    version: i32,
+    change: &IncrementalChange,
+) -> Json {
+    let position = |(line, character): (usize, usize)| {
+        json_obj(vec![
+            ("line", Json::Number(line as f64)),
+            ("character", Json::Number(character as f64)),
+        ])
+    };
+    build_notification(
+        "textDocument/didChange",
+        json_obj(vec![
+            (
+                "textDocument",
+                json_obj(vec![
+                    ("uri", Json::String(path_to_uri(path))),
+                    ("version", Json::Number(f64::from(version))),
+                ]),
+            ),
+            (
+                "contentChanges",
+                Json::Array(vec![json_obj(vec![
+                    (
+                        "range",
+                        json_obj(vec![
+                            ("start", position(change.start)),
+                            ("end", position(change.end)),
+                        ]),
+                    ),
+                    ("text", Json::String(change.text.clone())),
+                ])]),
+            ),
+        ]),
+    )
+}
+
+/// 构造 `textDocument/didClose` 通知。
+pub(crate) fn build_did_close(path: &Path) -> Json {
+    build_notification(
+        "textDocument/didClose",
+        json_obj(vec![(
+            "textDocument",
+            json_obj(vec![("uri", Json::String(path_to_uri(path)))]),
+        )]),
+    )
+}
+
+/// 语言服务器在 `initialize` 响应中是否要求增量同步（`textDocumentSync` 的 `change` 为 2）。
+///
+/// `textDocumentSync` 可以是数字（1 全文、2 增量），也可以是带 `change` 字段的对象；
+/// 没有声明时按全文处理。
+pub(super) fn incremental_sync(result: &Json) -> bool {
+    let Some(sync) = result
+        .as_object()
+        .and_then(|capabilities| capabilities.get("capabilities"))
+        .and_then(Json::as_object)
+        .and_then(|capabilities| capabilities.get("textDocumentSync"))
+    else {
+        return false;
+    };
+    match sync {
+        Json::Number(kind) => *kind as i64 == 2,
+        Json::Object(fields) => fields
+            .get("change")
+            .and_then(json_f64)
+            .is_some_and(|kind| kind as i64 == 2),
+        _ => false,
+    }
+}
+
+/// 返回 `old` 与 `new` 之间的最小单段替换，坐标按 `old` 计算。
+///
+/// 两者相同时返回 `None`；文本中含 `\r`（CRLF/CR 换行在 UTF-16 坐标里不能按字符精确表达）
+/// 时也返回 `None`，调用方应发送全文。
+pub(crate) fn incremental_change(old: &str, new: &str) -> Option<IncrementalChange> {
+    if old == new || old.contains('\r') || new.contains('\r') {
+        return None;
+    }
+    let old_b = old.as_bytes();
+    let new_b = new.as_bytes();
+    let max_prefix = old_b.len().min(new_b.len());
+    let mut prefix = 0;
+    while prefix < max_prefix && old_b[prefix] == new_b[prefix] {
+        prefix += 1;
+    }
+    while prefix > 0 && (!old.is_char_boundary(prefix) || !new.is_char_boundary(prefix)) {
+        prefix -= 1;
+    }
+    let max_suffix = (old_b.len() - prefix).min(new_b.len() - prefix);
+    let mut suffix = 0;
+    while suffix < max_suffix && old_b[old_b.len() - 1 - suffix] == new_b[new_b.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    while suffix > 0
+        && (!old.is_char_boundary(old_b.len() - suffix)
+            || !new.is_char_boundary(new_b.len() - suffix))
+    {
+        suffix -= 1;
+    }
+    let old_end = old_b.len() - suffix;
+    let new_end = new_b.len() - suffix;
+    Some(IncrementalChange {
+        start: utf16_position(&old[..prefix]),
+        end: utf16_position(&old[..old_end]),
+        text: new[prefix..new_end].to_owned(),
+    })
+}
+
+/// 返回文本 `text` 末尾在 `\n` 换行文本中的（行，UTF-16 码元列）。`text` 不能含 `\r`。
+fn utf16_position(text: &str) -> (usize, usize) {
+    let mut line = 0;
+    let mut column = 0;
+    for ch in text.chars() {
+        if ch == '\n' {
+            line += 1;
+            column = 0;
+        } else {
+            column += ch.len_utf16();
+        }
+    }
+    (line, column)
+}
+
 /// 只有服务器在 initialize 响应中要求时，didSave 才需要附带全文。
 pub(super) fn save_includes_text(result: &Json) -> bool {
     ["capabilities", "textDocumentSync", "save", "includeText"]
@@ -610,6 +747,55 @@ mod tests {
             Some(&Json::Number(1.0))
         );
         assert_eq!(read_message(&mut cursor).unwrap(), None);
+    }
+
+    #[test]
+    fn incremental_changes_cover_insertions_deletions_and_utf16_positions() {
+        let change = incremental_change("let x = 1;\n", "let x = 12;\n").unwrap();
+        assert_eq!((change.start, change.end), ((0, 9), (0, 9)));
+        assert_eq!(change.text, "2");
+
+        let change = incremental_change("a\nb\n", "a\n\nb\n").unwrap();
+        assert_eq!((change.start, change.end), ((1, 0), (1, 0)));
+        assert_eq!(change.text, "\n");
+
+        let change = incremental_change("😀 x", "😀 y").unwrap();
+        assert_eq!((change.start, change.end), ((0, 3), (0, 4)));
+        assert_eq!(change.text, "y");
+
+        let change = incremental_change("hello world", "hello").unwrap();
+        assert_eq!((change.start, change.end), ((0, 5), (0, 11)));
+        assert!(change.text.is_empty());
+
+        assert!(incremental_change("a\r\nb", "a\nb").is_none());
+        assert!(incremental_change("same", "same").is_none());
+    }
+
+    #[test]
+    fn detects_incremental_sync_and_builds_range_and_close_frames() {
+        let full = Json::parse(r#"{"capabilities":{"textDocumentSync":1}}"#).unwrap();
+        let incremental = Json::parse(r#"{"capabilities":{"textDocumentSync":2}}"#).unwrap();
+        let object =
+            Json::parse(r#"{"capabilities":{"textDocumentSync":{"openClose":true,"change":2}}}"#)
+                .unwrap();
+        let none = Json::parse(r#"{"capabilities":{}}"#).unwrap();
+        assert!(!incremental_sync(&full));
+        assert!(incremental_sync(&incremental));
+        assert!(incremental_sync(&object));
+        assert!(!incremental_sync(&none));
+
+        let change = IncrementalChange {
+            start: (1, 2),
+            end: (1, 4),
+            text: "x".into(),
+        };
+        let message = build_did_change_range(Path::new("/tmp/a.rs"), 3, &change).compact();
+        assert!(message.contains("textDocument/didChange"));
+        assert!(message.contains("\"range\""));
+        assert!(message.contains("\"character\":2"));
+        assert!(message.contains("\"version\":3"));
+        let close = build_did_close(Path::new("/tmp/a.rs")).compact();
+        assert!(close.contains("textDocument/didClose"));
     }
 
     #[test]

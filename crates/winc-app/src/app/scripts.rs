@@ -6,7 +6,6 @@
 //! 打开只读输出标签或弹出提示条。
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -42,9 +41,9 @@ impl ScriptMode {
 
     fn label(self) -> &'static str {
         match self {
-            Self::ReplaceSelection => "replace",
-            Self::OutputTab => "output",
-            Self::Notify => "notify",
+            Self::ReplaceSelection => t!("script-mode-replace"),
+            Self::OutputTab => t!("script-mode-output"),
+            Self::Notify => t!("script-mode-notify"),
         }
     }
 }
@@ -341,7 +340,9 @@ pub(crate) fn execute_script(
     ctx: ScriptContext,
     cancel: &Cancel,
 ) -> Result<ScriptResult, String> {
-    let mut cmd = Command::new(&script.command);
+    let shell = super::tools::shell();
+    let mut cmd = super::tools::command(shell, &script.command)
+        .map_err(|error| t!("script-run-failed", name = &script.name, error = error))?;
     cmd.args(&script.args);
     if let Some(ws) = &ctx.workspace {
         // shell::run 会按工作目录路由到远端；本地脚本不能因此在另一台主机上执行。

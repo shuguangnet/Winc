@@ -40,12 +40,14 @@ winc 以 Rust 与自研渲染引擎构建：0.1 秒启动，十万行代码仅�
 
 | 方面 | 能力 |
 | --- | --- |
-| 编辑 | 多光标、查找替换、系统输入法，GB 级文件中流畅滚动，以及实验性的 Vim 模式 |
-| 语法 | 常见编程语言、标记语言、数据和配置格式的高亮，不依赖语言服务器的轻量跳转定义和查找用法 |
+| 编辑 | 多光标、查找替换、系统输入法，GB 级文件中流畅滚动，以及实验性的 Vim 模式；代码补全与片段、TODO/FIXME 扫描、日志追踪、剪贴板历史和 Zen 模式 |
+| 语法 | 常见编程语言、标记语言、数据和配置格式的高亮，不依赖语言服务器的轻量跳转定义和查找用法；可选接入常见语言服务器（`rust-analyzer`、`gopls`、`typescript-language-server`、`pyright-langserver`、`clangd`、`jdtls`）提供悬停、补全、跳转和快速修复；通过项目检查命令显示多语言诊断 |
 | 格式化 | 调用 rustfmt、Prettier、Black、Ruff、gofmt 等外部工具整理整个文件 |
 | 预览 | Markdown（含公式和 Mermaid 图）、图片、SVG、PDF（macOS 和 Windows）、Word 文档（docx）、表格（xlsx、csv），随时切回源代码 |
 | Git | 并排差异（词级高亮）、按块暂存、提交和推送、提交图、逐行追溯 |
 | 项目 | 文件树、快速打开、遵循 `.gitignore` 的项目搜索 |
+| 工具 | `.http` 请求客户端（支持环境变量）、SQL 运行器（SQLite/MySQL/PostgreSQL）、本地脚本插件，以及开发者工具（JWT 解码、YAML/JSON/Properties 互转、MD5/SHA-256、UUID、时间戳、命名风格转换） |
+| Java | Arthas 热部署与阿里云 OSS 上传辅助 |
 | 终端 | 内置终端，支持自动加载项目内的 Python 虚拟环境 |
 | 远程 | 实验性的 SSH 远程：打开 Linux 主机上的目录，在其中编辑、搜索、格式化、使用 Git 和终端；Windows 上可打开 WSL 发行版中的目录 |
 | 界面 | 十六套内置主题，浅色、深色均有；完整的英文和简体中文界面 |

@@ -524,7 +524,7 @@ struct Shared {
 
 impl Default for Formatter {
     fn default() -> Self {
-        Formatter::with(Shell::default())
+        Formatter::with(Shell::shared().clone())
     }
 }
 

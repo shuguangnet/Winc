@@ -45,6 +45,8 @@ fn fixture(name: &str) -> (App, PathBuf, mpsc::Receiver<Json>) {
             next_id: 1,
             pending: HashMap::new(),
             opened: HashMap::new(),
+            incremental: false,
+            sent_text: HashMap::new(),
             deferred: Vec::new(),
         },
     );
@@ -450,4 +452,74 @@ fn passive_sync_skips_unready_sessions_and_save_respects_include_text() {
     app.lsp_notify_save(&path);
     assert!(app.lsp.sessions.is_empty());
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn incremental_sync_sends_a_range_change_after_did_open() {
+    let (mut app, dir, rx) = fixture("incremental");
+    app.lsp.sessions.get_mut("rust").unwrap().incremental = true;
+    let lf = dir.join("calc.rs");
+    fs::write(&lf, "fn main() {\n    let x = 1;\n}\n").unwrap();
+    app.editor.open(&lf);
+    app.lsp_hover();
+    let first: Vec<String> = rx.try_iter().map(|m| m.compact()).collect();
+    assert!(
+        first
+            .iter()
+            .any(|m| m.contains("textDocument/didOpen") && m.contains("calc.rs"))
+    );
+
+    let text = content(app.editor.active().unwrap());
+    let pos = text.find('1').unwrap();
+    app.editor.active_mut().unwrap().selection = Selection::point(pos);
+    app.run(Edit::Paste("2".into()));
+    app.lsp_hover();
+    let second: Vec<String> = rx.try_iter().map(|m| m.compact()).collect();
+    let change = second
+        .iter()
+        .find(|m| m.contains("textDocument/didChange"))
+        .expect("expected an incremental didChange");
+    assert!(change.contains("\"range\""));
+    assert!(change.contains("\"text\":\"2\""));
+    assert!(change.contains("\"version\":2"));
+    assert!(
+        !change.contains("let x = 2;"),
+        "增量同步不应发送全文：{change}"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn closed_documents_receive_did_close_before_the_next_lsp_action() {
+    let (mut app, dir, rx) = fixture("did-close");
+    let other = dir.join("other.rs");
+    fs::write(&other, "fn other() {}\n").unwrap();
+    app.lsp_hover();
+    let _: Vec<String> = rx.try_iter().map(|m| m.compact()).collect();
+    app.editor.close(0).unwrap();
+    app.editor.open(&other);
+    app.lsp_hover();
+    let messages: Vec<String> = rx.try_iter().map(|m| m.compact()).collect();
+    assert!(
+        messages
+            .iter()
+            .any(|m| { m.contains("textDocument/didClose") && m.contains("main.rs") })
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("textDocument/didOpen") && m.contains("other.rs"))
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn stderr_tail_keeps_the_end_of_the_stream() {
+    let mut data = vec![b'a'; 6000];
+    data.extend_from_slice("last error line\n".as_bytes());
+    let tail = Mutex::new(String::new());
+    read_stderr_tail(data.as_slice(), &tail);
+    let text = tail.lock().unwrap();
+    assert!(text.len() <= 4 * 1024, "{}", text.len());
+    assert!(text.ends_with("last error line\n"));
 }

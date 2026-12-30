@@ -117,17 +117,51 @@ impl DiagnosticsState {
     /// 替换单个文件的诊断并增量更新全量列表和错误/警告计数（供 LSP `publishDiagnostics` 使用）。
     pub(crate) fn replace_file(&mut self, path: &Path, mut list: Vec<Diagnostic>) {
         let norm = normalize_path(path);
+        if list.is_empty() && !self.by_file.contains_key(&norm) {
+            return;
+        }
         for d in &mut list {
             d.path = norm.clone();
         }
-        let mut combined: Vec<Diagnostic> = self
-            .items
-            .iter()
-            .filter(|d| d.path != norm)
-            .cloned()
+        if let Some(existing) = self.by_file.get(&norm)
+            && existing.as_slice() == list.as_slice()
+        {
+            return;
+        }
+        if list.is_empty() {
+            self.by_file.remove(&norm);
+        } else {
+            self.by_file.insert(norm, list);
+        }
+        self.rebuild_from_files();
+    }
+
+    fn rebuild_from_files(&mut self) {
+        let mut items: Vec<Diagnostic> = self
+            .by_file
+            .values()
+            .flat_map(|v| v.iter().cloned())
             .collect();
-        combined.extend(list);
-        self.set(combined);
+        items.sort_by(|a, b| {
+            a.level
+                .cmp(&b.level)
+                .then_with(|| a.path.cmp(&b.path))
+                .then_with(|| a.line.cmp(&b.line))
+                .then_with(|| a.col.cmp(&b.col))
+        });
+        let mut errors = 0usize;
+        let mut warnings = 0usize;
+        for d in &items {
+            match d.level {
+                DiagnosticLevel::Error => errors += 1,
+                DiagnosticLevel::Warning => warnings += 1,
+                DiagnosticLevel::Info => {}
+            }
+        }
+        self.items = items;
+        self.errors = errors;
+        self.warnings = warnings;
+        self.cursor = 0;
     }
 
     /// 清空全部诊断（例如关闭或切换目录时）。
@@ -192,8 +226,7 @@ impl App {
             if cancel.is_cancelled() {
                 return;
             }
-            let result =
-                run_check(&root, &command, &cancel).map(|list| diagnostics_to_places(&root, &list));
+            let result = run_check(&root, &command, &cancel);
             let _ = sender.send(Loaded::Diagnostics {
                 root,
                 cancel,
@@ -222,7 +255,7 @@ impl App {
         &mut self,
         root: &Path,
         cancel: &Cancel,
-        result: Result<Vec<Place>, String>,
+        result: Result<Vec<Diagnostic>, String>,
     ) {
         if cancel.is_cancelled() || self.editor.root() != Some(root) {
             return;
@@ -231,7 +264,7 @@ impl App {
         self.diagnostics.running = false;
         self.clear_scan_progress(t!("editor-check-running"));
         match result {
-            Ok(places) => self.diagnostics_arrived(places),
+            Ok(list) => self.apply_diagnostics(root, list),
             Err(error) => {
                 self.diagnostics.check_error = Some(error.clone());
                 self.notify(NoticeKind::Error, error);
@@ -239,16 +272,16 @@ impl App {
         }
     }
 
-    /// 收到检查结果（见 [`Loaded::Diagnostics`]）：更新持久化诊断状态并弹出问题卡片。
-    pub(in crate::app) fn diagnostics_arrived(&mut self, places: Vec<Place>) {
+    /// 应用结构化诊断列表（保留 `end_col`）并弹出问题卡片。
+    pub(in crate::app) fn apply_diagnostics(&mut self, root: &Path, list: Vec<Diagnostic>) {
         self.diagnostics.check_error = None;
-        let list = places_to_diagnostics(&places);
         self.diagnostics.set(list);
-        if places.is_empty() {
+        if self.diagnostics.items.is_empty() {
             self.flash(t!("editor-check-clean"));
             self.request_redraw();
             return;
         }
+        let places = diagnostics_to_places(root, &self.diagnostics.items);
         self.show_places(PlacesKind::Diagnostics, String::new(), places);
         self.request_redraw();
     }
@@ -383,32 +416,6 @@ fn diagnostics_to_places(root: &Path, list: &[Diagnostic]) -> Vec<Place> {
         (rank, place.relative.clone(), place.line)
     });
     places
-}
-
-/// 从 `Place` 列表还原结构化 `Diagnostic` 集合，供编辑器波浪线与状态栏计数使用。
-fn places_to_diagnostics(places: &[Place]) -> Vec<Diagnostic> {
-    places
-        .iter()
-        .map(|place| {
-            let (level, message) = if let Some(rest) = place.preview.strip_prefix("[error] ") {
-                (DiagnosticLevel::Error, rest.to_owned())
-            } else if let Some(rest) = place.preview.strip_prefix("[warning] ") {
-                (DiagnosticLevel::Warning, rest.to_owned())
-            } else if let Some(rest) = place.preview.strip_prefix("[info] ") {
-                (DiagnosticLevel::Info, rest.to_owned())
-            } else {
-                (DiagnosticLevel::Warning, place.preview.clone())
-            };
-            Diagnostic {
-                path: place.path.clone(),
-                line: place.line,
-                col: place.col.unwrap_or(0),
-                end_col: None,
-                level,
-                message,
-            }
-        })
-        .collect()
 }
 
 /// 把检查命令拆成程序与参数：空白分隔，单引号和双引号内的空白保留，双引号内 `\"` 与
@@ -685,12 +692,10 @@ fn parse_colon_line(line: &str, root: &Path) -> Option<Diagnostic> {
     } else if let Some(r) = lower.strip_prefix("warning:") {
         let offset = msg_part.len() - r.len();
         (DiagnosticLevel::Warning, msg_part[offset..].trim())
-    } else if lower.starts_with("e") && msg_part.as_bytes().get(1).is_some_and(u8::is_ascii_digit) {
-        // ruff / flake8 规则编号（例如 `E501 Line too long`）
+    } else if is_lint_rule_code(msg_part, b'E') || is_lint_rule_code(msg_part, b'F') {
+        // ruff / flake8 规则编号（例如 `E501 Line too long`、`F401 ...`）
         (DiagnosticLevel::Error, msg_part)
-    } else if lower.starts_with("f") && msg_part.as_bytes().get(1).is_some_and(u8::is_ascii_digit) {
-        (DiagnosticLevel::Error, msg_part)
-    } else if lower.starts_with("w") && msg_part.as_bytes().get(1).is_some_and(u8::is_ascii_digit) {
+    } else if is_lint_rule_code(msg_part, b'W') {
         (DiagnosticLevel::Warning, msg_part)
     } else if file_part.ends_with(".go") {
         // `go vet`: `main.go:12:5: fmt.Printf format ...`
@@ -707,6 +712,22 @@ fn parse_colon_line(line: &str, root: &Path) -> Option<Diagnostic> {
         level,
         message: clean_msg.to_owned(),
     })
+}
+
+/// 识别 ruff / flake8 风格的大写规则码（例如 `E501`、`F401`、`W291`），避免把 `e2e test` 或 `w3c` 误判为诊断。
+fn is_lint_rule_code(msg: &str, prefix: u8) -> bool {
+    let bytes = msg.as_bytes();
+    if bytes.first() != Some(&prefix) {
+        return false;
+    }
+    let digits = bytes[1..].iter().take_while(|b| b.is_ascii_digit()).count();
+    if digits < 3 {
+        return false;
+    }
+    matches!(
+        bytes.get(1 + digits),
+        None | Some(b' ' | b'\t' | b':' | b'(')
+    )
 }
 
 #[cfg(test)]
@@ -781,5 +802,58 @@ pkg/server.go:25:4: unreachable code
             ["cmd", "--say", r#"a "quoted" word"#]
         );
         assert!(split_command("   ").is_empty());
+    }
+
+    #[test]
+    fn colon_line_avoids_false_positive_rule_codes_and_replace_file_preserves_counts() {
+        let output = "\
+src/app.py:7:1: e2e test failed
+src/app.py:8:1: w3c header mismatch
+src/app.py:9:1: E501 line too long
+src/app.py:10:1: W291 trailing whitespace
+";
+        let list = parse_diagnostics(output, Path::new("/repo"));
+        assert_eq!(list.len(), 2, "{list:?}");
+        assert_eq!(list[0].level, DiagnosticLevel::Error);
+        assert_eq!(list[0].line, 8);
+        assert_eq!(list[1].level, DiagnosticLevel::Warning);
+        assert_eq!(list[1].line, 9);
+
+        let mut state = DiagnosticsState::default();
+        let file = Path::new("/repo/src/app.py");
+        // 对未知文件推送空诊断直接早退
+        state.replace_file(file, Vec::new());
+        assert!(state.items.is_empty());
+        state.replace_file(file, list);
+        assert_eq!((state.errors, state.warnings), (1, 1));
+        state.replace_file(file, Vec::new());
+        assert!(state.items.is_empty());
+        assert_eq!((state.errors, state.warnings), (0, 0));
+    }
+
+    #[test]
+    fn check_arrived_preserves_end_col_from_rustc_diagnostics() {
+        let mut editor = Editor::default();
+        editor
+            .open_folder(Path::new(env!("CARGO_MANIFEST_DIR")))
+            .unwrap();
+        let mut app = App::new(editor, None, Bench::from_env(), Config::default());
+        let root = app.editor.root().unwrap().to_path_buf();
+        let file = root.join("src/lib.rs");
+        let cancel = Cancel::default();
+        app.check_arrived(
+            &root,
+            &cancel,
+            Ok(vec![Diagnostic {
+                path: file,
+                line: 4,
+                col: 2,
+                end_col: Some(9),
+                level: DiagnosticLevel::Error,
+                message: "type mismatch".into(),
+            }]),
+        );
+        assert_eq!(app.diagnostics.items.len(), 1);
+        assert_eq!(app.diagnostics.items[0].end_col, Some(9));
     }
 }

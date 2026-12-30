@@ -852,11 +852,16 @@ pub fn receiver_type(text: &Rope, line: usize, col: usize, name: &str) -> Option
     ))
     .ok()?;
     let mut found = None;
+    // 未在当前行及以前声明的局部变量仅向前查看有限行数，避免在大文件里无界正则扫描全文。
+    let max_forward_line = line.saturating_add(500);
     for (index, slice) in text.lines().enumerate() {
-        if index > line && found.is_some() {
+        if index > line && (found.is_some() || index > max_forward_line) {
             break;
         }
         let content = std::borrow::Cow::<str>::from(slice);
+        if !content.contains(&receiver) {
+            continue;
+        }
         if let Some(caps) = declared.captures(&content) {
             let kind = ["a", "b", "c"]
                 .into_iter()

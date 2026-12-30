@@ -385,11 +385,11 @@ pub(in crate::app) enum Loaded {
         base: String,
         result: Result<Divergence, String>,
     },
-    /// 「检查问题」解析出的诊断列表，浮窗卡片中列出。
+    /// 「检查问题」解析出的结构化诊断列表（保留 `end_col` 供编辑区精确绘制波浪线）。
     Diagnostics {
         root: PathBuf,
         cancel: Cancel,
-        result: Result<Vec<crate::app::editor::definition::Place>, String>,
+        result: Result<Vec<crate::app::editor::diagnostics::Diagnostic>, String>,
     },
     /// 本机或远端工作区、未打开目录时的当前文档的任务注释。
     Todos {

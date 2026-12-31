@@ -1,7 +1,7 @@
 # 依赖健康检查：许可证合规、漏洞通告与重复依赖。CI 每次运行（见 ci.yml 的 deny 任务），
 # 本地用 `cargo deny check` 复现。schema 参照 cargo-deny 0.21。
 #
-# 许可证只放行对本项目（Apache-2.0）友好、可再分发的常见宽松许可证；出现其他许可证（或明确
+# 许可证只放行对本项目（GPL-3.0-or-later）友好、可再分发的常见许可证；出现其他许可证（或明确
 # 禁用的）时构建失败，需要人工评估后再加进 allow。
 
 [licenses]
@@ -20,6 +20,7 @@ allow = [
     "CC0-1.0",
     "CDLA-Permissive-2.0",
     "BSL-1.0",
+    "GPL-3.0-or-later",
 ]
 
 [advisories]

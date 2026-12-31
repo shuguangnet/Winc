@@ -281,6 +281,7 @@ fn local_offset(time: i64) -> i64 {
         // `GetTimeZoneInformation` 只写传入的结构体；返回值是时区的状态（未知、标准或夏令时），
         // 返回 -1（失败）时按标准偏差处理。
         let mut tz: TIME_ZONE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: `GetTimeZoneInformation` 只写传入的结构体。
         let state = unsafe { GetTimeZoneInformation(&mut tz) };
         let mut bias = tz.Bias;
         if state == 2 {

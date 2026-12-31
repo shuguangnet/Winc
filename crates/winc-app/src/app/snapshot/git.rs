@@ -416,6 +416,10 @@ fn git_output(dir: &Path, args: &[&str]) -> String {
 /// 读取文件内容时须保留行尾。
 fn git_bytes(dir: &Path, args: &[&str]) -> Vec<u8> {
     let out = Command::new(git_program())
+        .env("GIT_AUTHOR_NAME", "Winc")
+        .env("GIT_AUTHOR_EMAIL", "winc@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Winc")
+        .env("GIT_COMMITTER_EMAIL", "winc@example.invalid")
         .arg("-C")
         .arg(dir)
         .args(args)

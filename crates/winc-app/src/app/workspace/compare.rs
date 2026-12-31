@@ -494,6 +494,10 @@ fn contents_equal(a: &Path, b: &Path) -> bool {
 
 /// 比较目录 `left` 与 `right`，返回两边合并的差异项（内容相同的不列），相对路径按各自的根
 /// 目录计算；文件数超过 [`FOLDER_DIFF_BUDGET`] 时只比较靠前的一部分并在状态栏说明。
+fn relative_name(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
 pub(crate) fn diff_folders(left: &Path, right: &Path) -> Vec<FolderDiffEntry> {
     const BUDGET: usize = 3000;
     let (mut left_files, mut right_files) = (Vec::new(), Vec::new());
@@ -517,7 +521,7 @@ pub(crate) fn diff_folders(left: &Path, right: &Path) -> Vec<FolderDiffEntry> {
         };
         match order {
             std::cmp::Ordering::Less => {
-                let relative = left_files[a].to_string_lossy().into_owned();
+                let relative = relative_name(&left_files[a]);
                 diffs.push(FolderDiffEntry {
                     left: Some(left.join(&left_files[a])),
                     right: None,
@@ -527,7 +531,7 @@ pub(crate) fn diff_folders(left: &Path, right: &Path) -> Vec<FolderDiffEntry> {
                 a += 1;
             }
             std::cmp::Ordering::Greater => {
-                let relative = right_files[b].to_string_lossy().into_owned();
+                let relative = relative_name(&right_files[b]);
                 diffs.push(FolderDiffEntry {
                     left: None,
                     right: Some(right.join(&right_files[b])),
@@ -537,7 +541,7 @@ pub(crate) fn diff_folders(left: &Path, right: &Path) -> Vec<FolderDiffEntry> {
                 b += 1;
             }
             std::cmp::Ordering::Equal => {
-                let relative = left_files[a].to_string_lossy().into_owned();
+                let relative = relative_name(&left_files[a]);
                 if !contents_equal(&left.join(&left_files[a]), &right.join(&right_files[b])) {
                     diffs.push(FolderDiffEntry {
                         left: Some(left.join(&left_files[a])),

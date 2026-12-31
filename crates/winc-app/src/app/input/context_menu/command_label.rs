@@ -540,5 +540,6 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::DetectLanguage => t!("menu-detect-language"),
         // 块菜单的各项：标题随目标类型而定。
         MenuCommand::MarkdownBlock(op) => op.label(),
+        _ => "",
     }
 }

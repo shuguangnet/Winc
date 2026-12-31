@@ -385,6 +385,7 @@ impl App {
             BranchRow::Head => Some("HEAD".to_owned()),
             BranchRow::Branch { index, .. } => Some(branches.get(*index)?.full_ref()),
             BranchRow::Tag(index) => Some(format!("refs/tags/{}", tags.get(*index)?)),
+            BranchRow::Revision(revision) => Some(revision.clone()),
             _ => None,
         }
     }

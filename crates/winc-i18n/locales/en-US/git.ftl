@@ -362,7 +362,6 @@ git-log-expand-branches = Expand All Branches
 git-log-collapse-branches = Collapse All Branches
 git-compare-title = Compare Two Versions
 git-compare-range-title = Changes of { $count } Selected Commits
-git-log-path-placeholder = Search paths or enter a pattern, e.g. *.rs
 git-log-path-title = Filter by Path
 git-log-path-label = Path
 git-log-path-placeholder = Relative to the repository root, e.g. src/app or *.rs

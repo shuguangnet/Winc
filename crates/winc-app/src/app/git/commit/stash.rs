@@ -30,6 +30,7 @@ pub(crate) const STASH_ROWS: usize = 5;
 /// 储藏一组展开时标题下面的一行。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StashLine {
+    MoreStashes(usize),
     /// 第几条储藏（`GitState::stashes` 的下标）。
     Stash(usize),
     /// 正在查看的储藏里的第几个文件（`PeekView::files` 的下标）。
@@ -89,7 +90,7 @@ impl App {
         let shown = self.shown_stashes();
         let open = self.listed_peek();
         let mut lines = Vec::new();
-        for (i, stash) in self.git.stashes.iter().enumerate() {
+        for (i, stash) in self.git.stashes.iter().take(shown.len()).enumerate() {
             lines.push(StashLine::Stash(i));
             let Some(view) = open.filter(|view| view.oid == stash.oid) else {
                 continue;
@@ -99,6 +100,9 @@ impl App {
             if rest > 0 {
                 lines.push(StashLine::MoreFiles(rest));
             }
+        }
+        if self.git.stashes.len() > shown.len() {
+            lines.push(StashLine::MoreStashes(self.git.stashes.len() - shown.len()));
         }
         lines
     }
@@ -236,7 +240,7 @@ impl App {
     }
 
     /// 储藏一组里第 `at` 个文件的菜单目标：路径、取它用的版本，以及它在储藏里是不是被删掉了。
-    pub(super) fn stash_file_target(&self, at: usize) -> Option<MenuTarget> {
+    pub(in crate::app) fn stash_file_target(&self, at: usize) -> Option<MenuTarget> {
         let view = self.listed_peek()?;
         let (file, _, from) = view.files.get(at)?;
         Some(MenuTarget::StashFile {

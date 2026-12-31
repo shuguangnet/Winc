@@ -994,7 +994,6 @@ impl App {
         if query.is_empty() || rate(&query, "HEAD").is_some() {
             rows.insert(0, BranchRow::Head);
         }
-        rows
         let text = self.overlays.picker.input.text().trim();
         let known = self.git.branches.iter().any(|b| b.name == text)
             || self.git.tags.iter().any(|tag| tag == text);
@@ -1108,7 +1107,7 @@ impl App {
             Some(BranchRow::Tag(index)) => self.run_picker_tag(None, index),
             Some(BranchRow::Branch { index, .. }) => self.pick_branch(index),
             Some(BranchRow::Create(name)) => self.create_branch_from_picker(name, None),
-            Some(BranchRow::Revision(_)) | Some(BranchRow::All) | None => {}
+            _ => {}
         }
     }
 

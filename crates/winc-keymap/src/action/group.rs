@@ -21,6 +21,8 @@ impl Action {
             | GoToRelatedFile
             | OpenLink
             | FindReferences
+            | RenameSymbol
+            | CheckProblems
             | GoBack
             | GoForward
             | JumpHistory

@@ -247,8 +247,6 @@ pub(in crate::view) fn draw_change_popup(app: &mut App, frame: &mut Frame<'_>) {
                 (code_x, baseline),
                 (&layout, text::Gaps::NONE),
                 clip,
-                &mut depth,
-                false,
             );
         }
         if more > 0 {

@@ -37,6 +37,8 @@ pub enum Action {
     GoToRelatedFile,
     OpenLink,
     FindReferences,
+    RenameSymbol,
+    CheckProblems,
     GoBack,
     GoForward,
     /// 显示近期跳转历史浮窗（借鉴 IDEA Recent Locations）。

@@ -367,6 +367,8 @@ pub(crate) fn stash_menu(stashes: &[Stash], busy: bool) -> Vec<MenuEntry> {
         menu.push(MenuEntry::Item(MenuCommand::GitDropAllStashes, !busy));
     }
     menu
+}
+
 /// 储藏一组下面列出的一个文件的菜单：显示它在储藏里的差异、只取它（`deleted` 时是只删它），
 /// 分隔线，复制路径、复制相对路径。
 ///

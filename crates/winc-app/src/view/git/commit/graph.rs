@@ -51,12 +51,12 @@ pub(super) fn draw_graph(
     let Some(area) = parts.graph else {
         return;
     };
-    let p = app.palette;
+    let p = &app.palette;
     let clip = app.layout.sidebar.intersect(area);
     frame.rect_clipped(
         Rect::new(area.x, area.y, area.w, 1.0),
-        p.separator,
         0.0,
+        p.separator,
         clip,
     );
     // 上沿可以按住上下拉，调整图占的高度：分隔线一像素，光标停在附近也算。悬停、拖动时把分隔线
@@ -64,7 +64,7 @@ pub(super) fn draw_graph(
     let pulling =
         app.pointer.hover == Hover::Commit(CommitTarget::GraphDivider) || app.graph_resizing();
     if pulling {
-        frame.rect_clipped(Rect::new(area.x, area.y, area.w, 1.0), p.accent, 0.0, clip);
+        frame.rect_clipped(Rect::new(area.x, area.y, area.w, 1.0), 0.0, p.accent, clip);
     }
     hits.push((
         Rect::new(area.x, area.y, area.w, GRAPH_GRIP),
@@ -82,7 +82,7 @@ pub(super) fn draw_graph(
         p.text_muted,
         clip,
     );
-    let title_right = area.x + 8.0 + frame.measure(FontKind::Ui, size, title);
+    let title_right = area.x + 8.0 + frame.measure(Font::ui(size), title);
     let rows_area = Rect::new(
         area.x,
         head.bottom(),
@@ -96,7 +96,7 @@ pub(super) fn draw_graph(
         // 读取出错时在按钮左边说明，图里留着上一次的内容。
         let room = (buttons_left - COMPARE_PAD - title_right).max(0.0);
         let text = truncate_end(frame, error, size, room);
-        let w = frame.measure(FontKind::Ui, size, &text);
+        let w = frame.measure(Font::ui(size), &text);
         label(
             frame,
             app,
@@ -135,7 +135,7 @@ pub(super) fn draw_graph(
             let band = (app.pointer.hover == Hover::Commit(CommitTarget::GraphRow(i)))
                 .then(|| Rect::new(area.x + 6.0, top + 1.0, area.w - 12.0, GRAPH_ROW - 2.0));
             if let Some(band) = band {
-                frame.rect_clipped(band.intersect(rows_area), p.hover, RADIUS_ROW, clip);
+                frame.rect_clipped(band.intersect(rows_area), RADIUS_ROW, p.hover, clip);
             }
             let mid = top + GRAPH_ROW / 2.0;
             let ink = |color: u8| p.git_lane(color);
@@ -198,13 +198,13 @@ pub(super) fn draw_graph(
                 3.25
             };
             let dot = Rect::new(cx - r, mid - r, 2.0 * r, 2.0 * r);
-            frame.rect_clipped(dot, side.map_or_else(|| ink(row.color), state_ink), r, clip);
+            frame.rect_clipped(dot, r, side.map_or_else(|| ink(row.color), state_ink), clip);
             if head_commit {
                 let hole = r - GRAPH_LINE;
                 frame.rect_clipped(
                     Rect::new(cx - hole, mid - hole, 2.0 * hole, 2.0 * hole),
-                    if band.is_some() { p.hover } else { p.editor_bg },
                     hole,
+                    if band.is_some() { p.hover } else { p.editor_bg },
                     clip,
                 );
             }
@@ -221,7 +221,7 @@ pub(super) fn draw_graph(
             let right = row_rect.right() - 8.0;
             let subject_in = &commit.subject;
             let badge_room = (right - text_x - SUBJECT_MIN - BADGE_GAP).min(BADGE_ROOM);
-            let refs = badges(p, commit, true);
+            let refs = badges(&p, commit, true);
             let drawn = (!refs.is_empty() && badge_room >= BADGE_MIN)
                 .then(|| {
                     let fitted = fit_badges(app, frame, &refs, badge_room);
@@ -232,8 +232,7 @@ pub(super) fn draw_graph(
             let (subject_room, author) = match &drawn {
                 Some((_, width)) => ((right - width - BADGE_GAP - text_x).max(0.0), None),
                 None => {
-                    let author_w = frame
-                        .measure(FontKind::Ui, size, &commit.author)
+                    let author_w = frame.measure(Font::ui(size), &commit.author)
                         .min(AUTHOR_MAX);
                     let author_x = (right - author_w).max(text_x + AUTHOR_GAP);
                     (
@@ -291,7 +290,7 @@ fn draw_graph_files(
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) -> f32 {
     let graph = &app.git.graph;
-    let p = app.palette;
+    let p = &app.palette;
     let size = app.fonts.ui_small;
     let mut y = top;
     for (k, file) in graph.files.iter().enumerate() {
@@ -305,7 +304,7 @@ fn draw_graph_files(
                     rows_area.w - 12.0,
                     GRAPH_ROW - 2.0,
                 );
-                frame.rect_clipped(band.intersect(rows_area), p.hover, RADIUS_ROW, clip);
+                frame.rect_clipped(band.intersect(rows_area), RADIUS_ROW, p.hover, clip);
             }
             // 改名的先写旧名再写新名；路径文字由 app 层算好（相对于打开的目录）。
             let text = app.graph_file_label(k).unwrap_or_default();
@@ -313,8 +312,8 @@ fn draw_graph_files(
             let room = (right - text_x - 6.0).max(0.0);
             let text = truncate_end(frame, &text, size, room);
             let letter = file.change.letter().to_string();
-            let letter_w = frame.measure(FontKind::Ui, size, &letter);
-            let ink = crate::view::workspace::sidebar::git_color(p, file.change);
+            let letter_w = frame.measure(Font::ui(size), &letter);
+            let ink = crate::view::workspace::sidebar::git_color(&p, file.change);
             label(frame, app, size, (text_x, row_rect), &letter, ink, clip);
             label(
                 frame,
@@ -359,7 +358,7 @@ fn draw_tools(
     clip: Rect,
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) -> f32 {
-    let p = app.palette;
+    let p = &app.palette;
     let busy = app.git.branch.running.is_some();
     let remote = !app.git.remotes.is_empty();
     let buttons = [
@@ -377,7 +376,7 @@ fn draw_tools(
         let x = left + i as f32 * (TOOL + TOOL_GAP);
         let rect = Rect::new(x, top, TOOL, TOOL);
         let hovered = enabled && app.pointer.hover == Hover::Commit(target);
-        draw_button(frame, p, rect, clip, hovered, false);
+        draw_button(frame, &p, rect, clip, hovered, false);
         let color = match (enabled, hovered) {
             (false, _) => p.text_dim,
             (true, true) => p.text,
@@ -408,16 +407,16 @@ fn draw_compare(
     right: f32,
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) {
-    let p = app.palette;
+    let p = &app.palette;
     let size = app.fonts.ui_small;
     let compare = app.git.graph.compare.as_ref();
     let (ahead, behind) = compare.map_or((0, 0), |c| c.counts);
     let counts = compare.map(|_| (format!("↑{ahead}"), format!("↓{behind}")));
     let counts_w = counts.as_ref().map_or(0.0, |(up, down)| {
         COMPARE_PAD
-            + frame.measure(FontKind::Ui, size, up)
+            + frame.measure(Font::ui(size), up)
             + COMPARE_PAD
-            + frame.measure(FontKind::Ui, size, down)
+            + frame.measure(Font::ui(size), down)
     });
     // 基准名按剩下的位置截短；剩下不到一个字的宽度时不画控件，位置留给右边的按钮。
     let icon = 12.0 + 4.0;
@@ -430,7 +429,7 @@ fn draw_compare(
         Some(compare) => truncate_end(frame, &compare.base, size, room).into_owned(),
         None => t!("git-graph-compare").to_owned(),
     };
-    let name_w = frame.measure(FontKind::Ui, size, &name);
+    let name_w = frame.measure(Font::ui(size), &name);
     let inner = icon + name_w + counts_w;
     let rect = Rect::new(
         right - COMPARE_PAD - inner - 2.0 * COMPARE_PAD,
@@ -443,7 +442,7 @@ fn draw_compare(
     }
     let hovered = app.pointer.hover == Hover::Commit(CommitTarget::GraphCompare);
     let open = app.overlays.menu_button == Some(MenuButton::GraphCompare);
-    draw_button(frame, p, rect, clip, hovered, open);
+    draw_button(frame, &p, rect, clip, hovered, open);
     let color = if hovered { p.text } else { p.text_muted };
     let center = rect.y + rect.h / 2.0;
     icons::compare(frame, (rect.x + COMPARE_PAD + 6.0, center), color, clip);

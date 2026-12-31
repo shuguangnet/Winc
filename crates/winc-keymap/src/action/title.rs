@@ -23,6 +23,8 @@ impl Action {
             GoToRelatedFile => t!("cmd-go-to-related-file"),
             OpenLink => t!("cmd-open-link"),
             FindReferences => t!("cmd-find-references"),
+            RenameSymbol => t!("cmd-rename-symbol"),
+            CheckProblems => t!("cmd-check-problems"),
             GoBack => t!("cmd-go-back"),
             GoForward => t!("cmd-go-forward"),
             JumpHistory => t!("cmd-jump-history"),

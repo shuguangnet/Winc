@@ -21,6 +21,8 @@ impl Action {
             GoToRelatedFile => "Go to Related File",
             OpenLink => "Open Link",
             FindReferences => "Find All References",
+            RenameSymbol => "Rename Symbol",
+            CheckProblems => "Check for Problems",
             GoBack => "Go Back",
             GoForward => "Go Forward",
             JumpHistory => "Show Jump History",

@@ -651,9 +651,9 @@ pub fn editor_menu(
     if selected {
         menu.push(Item(FindInFiles, true));
     }
-    menu.extend([
     menu.push(Item(RenameSymbol, true));
     menu.push(Item(CheckProblems, true));
+    menu.extend([
         Separator,
         Item(AddBookmark, !bookmarked),
         Item(RemoveBookmark, bookmarked),

@@ -58,7 +58,6 @@ impl App {
         let text = rope.to_string();
         let task = move || {
             record(&path, &text);
-            Ok::<_, std::convert::Infallible>(())
         };
         winc_editor::background::spawn_blocking(task);
     }
@@ -90,6 +89,7 @@ impl App {
                 relative: entry.time,
                 line: 0,
                 col: None,
+                protocol_range: None,
                 preview: String::new(),
                 marks: Vec::new(),
             })

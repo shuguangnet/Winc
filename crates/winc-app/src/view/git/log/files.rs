@@ -67,10 +67,11 @@ pub(super) fn draw_files(
     y += 26.0;
 
     // 「查找文件」把文件全筛掉了：在标题下面写一行，点它清掉键入的文字。
+    let p = &app.palette;
     if rows.is_empty() && !files.is_empty() {
         let row = Rect::new(x, y, width, 24.0);
         if app.pointer.hover == Hover::Log(LogTarget::ClearFileFilter) {
-            frame.rounded(row, p.hover, RADIUS_ROW);
+            frame.rounded(row, RADIUS_ROW, p.hover);
         }
         ui_text_small(
             frame,
@@ -758,7 +759,7 @@ pub(super) fn draw_file_filter(
     parts: &LogParts,
     hits: &mut Vec<(Rect, LogTarget)>,
 ) {
-    let p = app.palette;
+    let p = &app.palette;
     let area = parts.details;
     let row = Rect::new(area.x, area.bottom() - 30.0, area.w, 30.0);
     frame.rect(Rect::new(area.x, row.y, area.w, 1.0), p.separator);

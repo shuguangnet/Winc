@@ -117,6 +117,7 @@ impl QuestionView {
                 placeholder: "",
             }],
             confirm: t!("editor-rename-button"),
+            remember: "",
         }
     }
 
@@ -184,6 +185,7 @@ impl QuestionView {
                 placeholder: t!("git-log-author-placeholder"),
             }],
             confirm: t!("git-log-author-button"),
+            remember: "",
         }
     }
 
@@ -199,6 +201,7 @@ impl QuestionView {
                 placeholder: t!("git-log-since-placeholder"),
             }],
             confirm: t!("git-log-since-button"),
+            remember: "",
         }
     }
 

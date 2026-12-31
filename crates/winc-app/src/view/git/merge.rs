@@ -605,8 +605,6 @@ fn draw_side_pane(
             baseline,
             tab_width,
             text,
-            &mut depth,
-            false,
         );
     }
 

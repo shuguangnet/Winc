@@ -101,7 +101,7 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
     // `BRACKET_BUDGET` 行；大文件及超过 `BRACKET_MAX_BYTES` 的文件不构建全文括号树。
     let vertical_guides = app.config.bracket_pair_guides.unwrap_or_default();
     let colorize_brackets =
-        app.bracket_pair_colorization() && line::supports_bracket_colorization(doc);
+        app.config.bracket_pair_colorization.unwrap_or(true) && line::supports_bracket_colorization(doc);
     let need_brackets = colorize_brackets || vertical_guides != BracketGuides::Off;
     let within_bracket_limit = doc
         .text()

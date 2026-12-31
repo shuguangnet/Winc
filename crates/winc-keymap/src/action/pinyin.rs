@@ -24,6 +24,8 @@ impl Action {
             GoToRelatedFile => "zhuandaoxiangguanwenjian zdxgwj",
             OpenLink => "dakailianjie dklj",
             FindReferences => "chazhaoyinyong czyy",
+            RenameSymbol => "zhongmingmingfuhao zmmfh",
+            CheckProblems => "jianchawenti jcwt",
             GoBack => "houtui ht",
             GoForward => "qianjin qj",
             JumpHistory => "xianshitiaozhuanlishi xstzls",

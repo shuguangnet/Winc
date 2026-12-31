@@ -333,7 +333,6 @@ git-log-expand-branches = 全部展开分支
 git-log-collapse-branches = 全部折叠分支
 git-compare-title = 比较两个版本
 git-compare-range-title = 所选 { $count } 个提交的改动
-git-log-path-placeholder = 搜索路径或输入通配符，例如 *.rs
 git-log-path-title = 按路径筛选
 git-log-path-label = 路径
 git-log-path-placeholder = 相对仓库根目录，例如 src/app 或 *.rs

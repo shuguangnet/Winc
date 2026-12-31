@@ -1073,8 +1073,6 @@ fn draw_body(
             (origin_x, baseline),
             (&row_x, text::Gaps::NONE),
             clip,
-            &mut depth,
-            false,
         );
 
         // 可编辑且版本一致的一侧复用源文档的诊断标记、删除线与悬停命中范围。

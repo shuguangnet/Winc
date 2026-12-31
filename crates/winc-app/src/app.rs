@@ -12,6 +12,7 @@ pub(crate) mod editor;
 mod fields;
 mod focus;
 pub(crate) mod git;
+pub(crate) use git::stash_body;
 pub(crate) mod hits;
 mod hover;
 mod input;

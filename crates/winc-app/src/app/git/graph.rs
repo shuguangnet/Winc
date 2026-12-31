@@ -503,7 +503,7 @@ impl App {
     /// 拖动结束：把提交图的高度记进状态文件，下次启动沿用。
     pub(in crate::app) fn remember_graph_height(&mut self) {
         let height = self.git.graph.height.map(|height| height.round());
-        self.update_state(|state| state.graph_height = height);
+        self.update_state(move |state| state.graph_height = height);
     }
 
     /// 正在拖动提交图的上沿调整高度。
@@ -592,7 +592,7 @@ impl App {
         if !self.commit_shown() {
             return None;
         }
-        let CommitTarget::GraphRow(i) = crate::layout::hit(&self.hits.commit, x, y)? else {
+        let CommitTarget::GraphRow(i) = winc_layout::hit(&self.hits.commit, x, y)? else {
             return None;
         };
         self.focus = Focus::CommitList;
@@ -609,7 +609,7 @@ impl App {
         if !self.commit_shown() {
             return None;
         }
-        let CommitTarget::GraphFile(i) = crate::layout::hit(&self.hits.commit, x, y)? else {
+        let CommitTarget::GraphFile(i) = winc_layout::hit(&self.hits.commit, x, y)? else {
             return None;
         };
         let path = self.git.graph.files.get(i)?.path.clone();

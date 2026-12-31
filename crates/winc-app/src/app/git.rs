@@ -11,6 +11,7 @@ pub(super) mod changes;
 pub(crate) mod clone;
 pub(crate) mod combined;
 pub(super) mod commit;
+pub(crate) use commit::stash_body;
 mod diffs;
 mod discovery;
 pub(super) mod fetch;
@@ -780,11 +781,11 @@ impl App {
         if self.git_repositories_changed(changes, origin) {
             self.git_rediscover_with(rescan || repository);
         }
-        let Some(root) = self.git.root.as_deref() else {
+        let Some(root) = self.git.root.clone() else {
             return;
         };
         let overlaps = |repo: &Path, dir: &Path| repo.starts_with(dir) || dir.starts_with(repo);
-        let mut others = self.git.other_repositories_of(paths, root);
+        let mut others = self.git.other_repositories_of(paths, &root);
         let refresh = if rescan || git {
             self.git.summaries_stale = true;
             if let Some(dir) = origin {
@@ -797,7 +798,7 @@ impl App {
                     && (git_dirs.iter())
                         .all(|dir| self.git.repositories.iter().any(|repo| own(dir, repo)));
                 let shared = git_dirs.iter().any(|dir| {
-                    own(dir, root) || self.git.worktrees.iter().any(|w| own(dir, &w.path))
+                    own(dir, &root) || self.git.worktrees.iter().any(|w| own(dir, &w.path))
                 });
                 let summaries = (self.git.summaries.lock()).unwrap_or_else(PoisonError::into_inner);
                 let worktrees =
@@ -836,7 +837,7 @@ impl App {
                         || touched(repo)
                 };
                 for repo in &self.git.repositories {
-                    if repo != root
+                    if repo != &root
                         && in_origin(repo)
                         && (!known || touched(repo))
                         && !others.contains(repo)
@@ -844,7 +845,7 @@ impl App {
                         others.push(repo.clone());
                     }
                 }
-                in_origin(root) && (!known || git_dir_of(root).is_none() || touched(root))
+                in_origin(&root) && (!known || git_dir_of(&root).is_none() || touched(&root))
             } else {
                 self.git.others_wanted = true;
                 true
@@ -860,7 +861,7 @@ impl App {
             && !git
             && paths
                 .iter()
-                .any(|p| p.starts_with(root) && !self.git.is_ignored(p))
+                .any(|p| p.starts_with(&root) && !self.git.is_ignored(p))
         {
             self.schedule_git_refresh();
         }
@@ -882,7 +883,7 @@ impl App {
         // 多仓库：其他仓库里的改动（在终端里切换分支、提交）不触发当前仓库的刷新，但各自的
         // 摘要与文件树着色要跟着更新。
         if paths.iter().any(|p| {
-            !p.starts_with(root) && self.git.repositories.iter().any(|repo| p.starts_with(repo))
+            !p.starts_with(&root) && self.git.repositories.iter().any(|repo| p.starts_with(repo))
         }) {
             self.git_read_summaries();
         }

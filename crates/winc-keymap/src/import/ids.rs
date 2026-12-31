@@ -56,6 +56,16 @@ const IDS: &[(Action, &[&str], &[&str])] = &[
             "references-view.findReferences",
         ],
     ),
+    (
+        RenameSymbol,
+        &["RenameElement", "RenameFile"],
+        &["editor.action.rename"],
+    ),
+    (
+        CheckProblems,
+        &["ProblemsView.Show", "ShowProblems"],
+        &["workbench.actions.view.problems"],
+    ),
     (GoBack, &["Back"], &["workbench.action.navigateBack"]),
     (
         GoForward,

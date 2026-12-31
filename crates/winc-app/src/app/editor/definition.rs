@@ -215,23 +215,23 @@ pub struct DefinitionSearch {
     /// 不是成员访问或接收者的类型定义在当前文件中时为 `None`。
     ///
     /// 结果中有以该类型命名的文件时只取这些文件，否则一并列出当前文件中的定义。
-    receiver: Option<(String, Option<Place>)>,
+    pub(in crate::app) receiver: Option<(String, Option<Place>)>,
     /// 搜索的根目录和条件（由 `start_place_search` 填入）；在项目里找不到定义时用它们再到依赖
     /// 目录里找一遍。
-    scope: Option<(PathBuf, Query)>,
+    pub(in crate::app) scope: Option<(PathBuf, Query)>,
     /// 找到定义后是否在旁边窗格打开。
-    beside: bool,
+    pub(in crate::app) beside: bool,
     /// 是否已经在依赖目录里找过（见 [`App::search_dependencies`]）。
-    in_dependencies: bool,
+    pub(in crate::app) in_dependencies: bool,
     /// 在依赖目录里找到这一刻还没找完时，提示正在查找；提示过以后为 `None`。
-    hint_due: Option<Instant>,
+    pub(in crate::app) hint_due: Option<Instant>,
     /// 是否提示过正在依赖目录中查找：找完时收起这条提示。
-    hinted: bool,
+    pub(in crate::app) hinted: bool,
     /// 发起查找时的文档、版本和选区（由 `start_place_search` 填入）。
     ///
     /// 搜索结束时用户已经换了标签或挪了光标，就不再弹浮窗、提示或跳转：
     /// 把结果放到其他位置只会打断用户。
-    origin: Option<NavigationPoint>,
+    pub(in crate::app) origin: Option<NavigationPoint>,
 }
 
 impl App {
@@ -490,6 +490,7 @@ impl App {
             name,
             filter: Arc::new(filter),
             filtering: None,
+            language: winc_editor::file_language(&from),
             from,
             at_caret,
             usages_of: None,
@@ -584,6 +585,7 @@ impl App {
             name,
             filter: Arc::new(filter),
             filtering: None,
+            language: doc.highlighter.language(),
             from: doc.path.clone().unwrap_or_default(),
             at_caret: true,
             usages_of: Some(line),

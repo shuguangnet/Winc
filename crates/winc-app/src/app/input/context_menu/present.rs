@@ -1261,7 +1261,7 @@ impl App {
             MenuTarget::LogColumns => self.log_columns_menu(),
             MenuTarget::LogDate => Self::log_date_menu(),
             // 目录菜单不经过这里（`App::open_crumb_menu`）。
-            MenuTarget::Folder => return,
+            MenuTarget::Folder | MenuTarget::StashList => return,
             MenuTarget::Location(path, worktree) => self.location_row_menu(path, *worktree),
             MenuTarget::BranchOps(index) => crate::app::git::branch::branch_ops(
                 *index,
@@ -1429,7 +1429,7 @@ impl App {
             MenuTarget::LogCommit(_) | MenuTarget::HistoryCommit(_) => {
                 (self.git.branches.to_vec(), Vec::new())
             }
-            MenuTarget::GraphCompare => (self.git.branches.clone(), Vec::new()),
+            MenuTarget::GraphCompare => (self.git.branches.to_vec(), Vec::new()),
             MenuTarget::StashRow(_) | MenuTarget::StashList => {
                 (Vec::new(), self.git.stashes.clone())
             }

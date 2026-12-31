@@ -66,7 +66,7 @@ const LOG_SINCE_DAYS: [u32; 4] = [1, 7, 30, 365];
 /// 作者菜单最多列出几位作者（位）。
 ///
 /// 超出时由日志筛选选择器搜索；上限只为限制大仓库中一次提供的候选数，取自调参。
-const AUTHOR_MENU_MAX: usize = 200;
+pub(super) const AUTHOR_MENU_MAX: usize = 200;
 
 /// 「最近 `days` 天」在日期菜单和标题栏里的写法。
 pub(crate) fn since_label(days: u32) -> String {

@@ -377,12 +377,6 @@ pub(in crate::app) enum Loaded {
         /// 改动的文件对照的版本（见 [`Details::base`]）。
         base: Option<String>,
     },
-    /// 提交视图底部提交图的一批提交（[`super::graph`]）。
-    Graph {
-        /// 发出请求时提交图的版本号；不一致时结果已过时。
-        generation: u64,
-        result: Result<Vec<Commit>, String>,
-    },
     /// 提交图与基准的对比（[`super::graph`]）。
     GraphCompare {
         /// 发出请求时的对比版本号；不一致时结果已过时。
@@ -645,10 +639,6 @@ pub(crate) struct LogState {
     pub rail_max: f32,
     /// 分支面板里正在展开、收起的组或目录。
     pub(crate) branch_fold: Option<PanelFold>,
-    /// 分支面板顶部的搜索框：按名字筛选面板里的各行（与分支选择器的搜索相同）。
-    ///
-    /// 所有日志标签共用，与面板的滚动位置相同。
-    pub(crate) branch_filter: TextField,
     /// 详情里「查找文件」的搜索框：按路径筛选选中提交改动的文件（与 `Git History` 的
     /// `Find file` 相同）。留空时列出全部文件。
     pub(crate) file_filter: TextField,
@@ -820,7 +810,6 @@ impl Default for LogState {
             rail_scroll: 0.0,
             rail_max: 0.0,
             branch_fold: None,
-            branch_filter: TextField::default(),
             file_filter: TextField::default(),
             find_files: false,
             branches_motion: None,

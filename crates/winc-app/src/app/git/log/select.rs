@@ -1,6 +1,7 @@
 //! 日志筛选的多选草稿。搜索与勾选只修改草稿，确认后一次更新查询。
 
 use super::*;
+use super::filter::AUTHOR_MENU_MAX;
 use crate::app::input::palette::{needle, rate};
 
 /// Git 很快返回时直接展开完整列表，超过这段时间就先显示搜索框和读取提示。

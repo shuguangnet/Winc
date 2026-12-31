@@ -8,11 +8,12 @@
 use std::path::Path;
 
 use winc_editor::usages::Filter;
-use winc_editor::{Query, replace_in_document, replace_in_file};
+use winc_editor::{Query, replace_in_document};
 use winc_i18n::t;
 
 use crate::app::editor::definition::DefinitionSearch;
 use crate::app::git::form::FormKind;
+use winc_layout::DialogPart;
 
 use super::*;
 
@@ -33,7 +34,7 @@ impl App {
         self.show_form_dialog(
             FormKind::RenameSymbol { name: old },
             input,
-            crate::layout::DialogPart::Branch,
+            DialogPart::Branch,
         );
     }
 
@@ -97,6 +98,11 @@ impl App {
             ..Query::default()
         };
         let (mut total, mut files, mut opened, mut failed) = (0usize, 0usize, 0usize, 0usize);
+        let mut disk_results = search.engine.sessions().replace_in_files(
+            &search.engine.results.iter().filter(|file| !file.matches.is_empty() && !file.lossy && self.document_at(&file.path).is_none()).map(|file| winc_editor::ReplaceTarget::new(file.path.clone(), file.matches.clone())).collect::<Vec<_>>(),
+            &query,
+            &new_name,
+        ).into_iter();
         for file in &search.engine.results {
             if file.matches.is_empty() {
                 continue;
@@ -111,7 +117,7 @@ impl App {
                     failed += 1;
                     0
                 }
-                None => match replace_in_file(&file.path, &query, &new_name, &file.matches) {
+                None => match disk_results.next().unwrap_or(Err("missing replacement result".to_owned())) {
                     Ok(n) => {
                         if n > 0 {
                             files += 1;

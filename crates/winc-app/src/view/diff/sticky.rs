@@ -192,8 +192,7 @@ fn draw_side(
             }
             let mut depth = 0;
             draw_glyphs(
-                app, frame, &chars, &tokens, origin_x, baseline, tab_width, pane.text, &mut depth,
-                false,
+                app, frame, &chars, &tokens, origin_x, baseline, tab_width, pane.text,
             );
         },
     );

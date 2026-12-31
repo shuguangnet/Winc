@@ -184,7 +184,7 @@ impl FormKind {
             FormKind::CompareRevision { commit } => Some(QuestionView::compare_revision(commit)),
             FormKind::AddRepository => Some(QuestionView::add_repository()),
             FormKind::RenameGroup(_) => Some(QuestionView::rename_group()),
-            FormKind::LogPath => Some(QuestionView::log_path()),
+            FormKind::LogPath => Some(QuestionView::log_author()),
             FormKind::LogAuthor => Some(QuestionView::log_author()),
             FormKind::LogSince => Some(QuestionView::log_since()),
             FormKind::Worktree
@@ -716,6 +716,7 @@ impl App {
                 let text = dialog.name.text().trim();
                 FormPlan {
                     problem: None,
+                    problem_in: None,
                     confirm: match &dialog.kind {
                         FormKind::LogAuthor => t!("git-log-author-button"),
                         FormKind::LogSince => t!("git-log-since-button"),
@@ -1033,7 +1034,13 @@ impl App {
                 FormKind::LogPath => {
                     let path = text.trim_start_matches("./").trim_matches('/').to_owned();
                     if !path.is_empty() {
-                        self.toggle_log_path(path);
+                        self.change_log_query(|query| {
+                            if let Some(index) = query.paths.iter().position(|existing| existing == &path) {
+                                query.paths.remove(index);
+                            } else {
+                                query.paths.push(path.clone());
+                            }
+                        });
                     }
                 }
                 // 输入的作者加到筛选里，已经有了就不重复加。
@@ -1086,6 +1093,7 @@ impl App {
             | FormKind::LogPath
             | FormKind::LogAuthor
             | FormKind::LogSince => {}
+            FormKind::Transfer(form) => {
                 let remote = dialog.base.clone().unwrap_or_else(|| form.remote.clone());
                 let target = dialog.name.text().trim().to_owned();
                 match form.direction {
@@ -1101,6 +1109,7 @@ impl App {
                 }
             }
             FormKind::Rebase(_) => self.submit_rebase(),
+            FormKind::Clone(_) => {},
             FormKind::Remote { editing } => self.submit_remote(editing),
             FormKind::Tag { at } => {
                 let name = dialog.name.text().to_owned();

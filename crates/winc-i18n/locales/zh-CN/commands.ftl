@@ -3,62 +3,108 @@
 cmd-show-commands = 显示所有命令
 cmd-quick-open = 转到文件…
 cmd-go-to-symbol = 转到文件中的符号…
-cmd-go-to-workspace-symbol = 转到工作区中的符号…
 cmd-go-to-line = 转到行…
 cmd-go-to-definition = 转到定义
+cmd-go-to-definition-beside = 在侧边打开定义
+cmd-go-to-implementation = 转到实现
+cmd-go-to-supertypes = 转到父级类型
+cmd-go-to-declaration = 转到声明
+cmd-switch-header-source = 切换头文件/源文件
+cmd-go-to-related-file = 转到相关文件
+cmd-go-to-type-definition = 转到类型定义
+cmd-open-link = 打开链接
 cmd-find-references = 查找引用
-cmd-rename-symbol = 重命名符号
-cmd-trigger-suggest = 触发代码补全
-cmd-check-problems = 检查问题
-cmd-next-problem = 转到下一个问题
-cmd-previous-problem = 转到上一个问题
-cmd-list-todos = 列出 TODO / FIXME 任务
-cmd-cancel-external-tasks = 取消全部外部任务（检查、脚本、HTTP、SQL）
 cmd-go-back = 后退
 cmd-go-forward = 前进
+cmd-jump-history = 显示跳转历史
 cmd-settings = 设置
+cmd-export-settings = 导出设置…
+cmd-open-config = 打开全局配置文件
+cmd-open-project-config = 打开项目配置文件
+cmd-import-settings = 导入设置…
 cmd-release-notes = 更新日志
+cmd-recent-notices = 最近的提示
 cmd-keyboard-shortcuts = 快捷键
 cmd-record-keys = 录制按键
 cmd-new-file = 新建文件
+cmd-new-file-in-current-folder = 在当前目录下新建文件
+cmd-new-file-in-root = 在根目录新建文件
 cmd-new-window = 新建窗口
+cmd-reload-from-disk = 从磁盘重新加载
 cmd-open-file = 打开…
 cmd-open-folder = 打开目录…
-cmd-add-folder = 添加目录到窗口…
+cmd-add-folder = 添加目录到项目…
+cmd-save-project-as = 将项目另存为…
+cmd-open-project = 打开项目…
+cmd-change-project-icon = 更改项目图标…
+cmd-reset-project-icon = 重置项目图标
 cmd-remote-connect = 远程：连接到 SSH 主机…
 cmd-remote-disconnect = 远程：断开连接
-cmd-open-recent = 打开最近的目录…
+cmd-remote-forward-port = 远程：转发端口…
+cmd-open-recent = 打开最近的项目…
+cmd-open-recent-file = 打开最近的文件…
 cmd-open-wsl-folder = 打开 WSL 目录
 cmd-save = 保存
+cmd-save-without-formatting = 保存但不格式化
 cmd-save-as = 另存为…
+cmd-save-all = 全部保存
 cmd-close-tab = 关闭标签页
 cmd-close-other-tabs = 关闭其他标签页
 cmd-close-all-tabs = 关闭所有标签页
-cmd-toggle-pin-tab = 固定 / 取消固定标签页
+cmd-toggle-pin-tab = 切换固定标签页
 cmd-reopen-closed = 重新打开关闭的标签页
 cmd-split-right = 向右拆分
 cmd-split-down = 向下拆分
 cmd-move-to-split-right = 移到右侧新窗格
 cmd-move-to-split-down = 移到下方新窗格
+cmd-move-to-new-window = 移到新窗口
+cmd-copy-to-new-window = 复制到新窗口
+cmd-move-to-other-window = 移到其他窗口…
 cmd-unsplit = 合并全部窗格
 cmd-next-pane = 下一个窗格
 cmd-previous-pane = 上一个窗格
+cmd-toggle-expanded-pane = 切换展开当前窗格
 cmd-split-terminal = 拆分终端
+cmd-split-terminal-right = 向右拆分终端
+cmd-split-terminal-down = 向下拆分终端
+cmd-move-terminal-to-group = 终端：移到新分栏
+cmd-move-terminal-to-other-dock = 终端：移到另一侧面板
+cmd-move-terminal-to-editor = 终端：移到编辑区
+cmd-new-editor-terminal = 终端：在编辑区新建
+cmd-new-ssh-terminal = 在 SSH 主机上新建终端…
+cmd-move-terminal-to-panel = 终端：移到面板
 cmd-next-terminal-pane = 终端中的下一个窗格
 cmd-previous-terminal-pane = 终端中的上一个窗格
 cmd-next-tab = 下一个标签页
 cmd-previous-tab = 上一个标签页
+cmd-tab-1 = 转到第 1 个标签页
+cmd-tab-2 = 转到第 2 个标签页
+cmd-tab-3 = 转到第 3 个标签页
+cmd-tab-4 = 转到第 4 个标签页
+cmd-tab-5 = 转到第 5 个标签页
+cmd-tab-6 = 转到第 6 个标签页
+cmd-tab-7 = 转到第 7 个标签页
+cmd-tab-8 = 转到第 8 个标签页
+cmd-tab-9 = 转到第 9 个标签页
+cmd-tab-last = 转到最后一个标签页
+cmd-switch-tab = 按最近使用切换标签页
+cmd-switch-tab-back = 按最近使用反向切换标签页
 cmd-close-folder = 关闭目录
 cmd-close-window = 关闭窗口
 cmd-copy-path = 复制路径
 cmd-copy-relative-path = 复制相对路径
+cmd-copy-file-name = 复制文件名
 cmd-copy-reference = 复制代码引用
+cmd-copy-git-web-link = 复制仓库网页链接
+cmd-open-git-web-link = 在远程仓库中打开
 cmd-copy-absolute-reference = 复制代码引用（绝对路径）
 cmd-copy-active-path = 复制当前文件的路径
 cmd-copy-key-path = 复制键路径
 cmd-reveal-active-file-in-finder = 在访达中显示当前文件
 cmd-reveal-active-file-in-folder = 在目录中显示当前文件
+cmd-reveal-active-file-in-tree = 在文件树中定位当前文件
 cmd-open-in-terminal = 在外部终端中打开
+cmd-restart = 重新启动
 cmd-quit = 退出
 cmd-undo = 撤销
 cmd-redo = 重做
@@ -67,22 +113,68 @@ cmd-copy = 复制
 cmd-paste = 粘贴
 cmd-select-all = 全选
 cmd-toggle-comment = 切换行注释
+cmd-toggle-block-comment = 切换块注释
 cmd-markdown-bold = Markdown：切换粗体
 cmd-markdown-italic = Markdown：切换斜体
 cmd-markdown-code = Markdown：切换行内代码
 cmd-markdown-strikethrough = Markdown：切换删除线
 cmd-markdown-highlight = Markdown：切换高亮
+cmd-markdown-heading-1 = Markdown：一级标题
+cmd-markdown-heading-2 = Markdown：二级标题
+cmd-markdown-heading-3 = Markdown：三级标题
+cmd-markdown-heading-4 = Markdown：四级标题
+cmd-markdown-heading-5 = Markdown：五级标题
+cmd-markdown-heading-6 = Markdown：六级标题
+cmd-markdown-paragraph = Markdown：正文
+cmd-markdown-quote = Markdown：切换引用
+cmd-markdown-ordered-list = Markdown：切换有序列表
+cmd-markdown-bullet-list = Markdown：切换无序列表
+cmd-markdown-toggle-task = Markdown：切换任务勾选框
+cmd-markdown-code-block = Markdown：代码块
+cmd-markdown-math-block = Markdown：公式块
+cmd-markdown-table = Markdown：插入表格
+cmd-markdown-link = Markdown：插入链接
+cmd-markdown-image = Markdown：插入图片
+cmd-markdown-focus-mode = Markdown：切换专注模式
+cmd-latex-focus-mode = LaTeX：切换专注模式
+cmd-markdown-typewriter-mode = Markdown：切换打字机模式
+cmd-markdown-paste-plain = Markdown：粘贴为纯文本
 cmd-delete-line = 删除行
 cmd-delete-all-left = 删除到行首
+cmd-cursor-left = 光标左移
+cmd-cursor-right = 光标右移
+cmd-cursor-up = 光标上移
+cmd-cursor-down = 光标下移
+cmd-cursor-home = 光标移到行首
+cmd-cursor-end = 光标移到行尾
+cmd-cursor-line-start = 光标移到整行开头
+cmd-cursor-line-end = 光标移到整行末尾
+cmd-cursor-paragraph-up = 光标移到上一段落
+cmd-cursor-paragraph-down = 光标移到下一段落
+cmd-select-paragraph-up = 选择到上一段落
+cmd-select-paragraph-down = 选择到下一段落
+cmd-delete-left = 删除前一个字符
+cmd-delete-right = 删除后一个字符
+cmd-delete-all-right = 删除到行尾
+cmd-cut-to-line-end = 剪切到行尾
+cmd-transpose-letters = 交换前后的字符
+cmd-insert-line-break = 插入换行，光标不动
+cmd-insert-line-below = 在下方插入行
+cmd-insert-line-above = 在上方插入行
+cmd-scroll-to-center = 光标所在行滚到中间
+cmd-scroll-line-up = 向上滚动一行
+cmd-scroll-line-down = 向下滚动一行
 cmd-indent-lines = 增加缩进
 cmd-outdent-lines = 减少缩进
 cmd-move-lines-up = 向上移动行
 cmd-move-lines-down = 向下移动行
 cmd-copy-lines-up = 向上复制行
 cmd-copy-lines-down = 向下复制行
+cmd-duplicate-line-or-selection = 重复行或所选内容
 cmd-join-lines = 合并行
 cmd-expand-selection = 扩大选区
 cmd-shrink-selection = 缩小选区
+cmd-select-line = 选取整行
 cmd-add-cursor-above = 在上方添加光标
 cmd-add-cursor-below = 在下方添加光标
 cmd-add-next-occurrence = 将选择添加到下一个匹配项
@@ -99,48 +191,17 @@ cmd-column-select-right = 列选择：向右
 cmd-jump-to-bracket = 转到括号
 cmd-transform-to-uppercase = 转换为大写
 cmd-transform-to-lowercase = 转换为小写
+cmd-transform-toggle-case = 切换大小写
 cmd-transform-to-titlecase = 转换为词首字母大写
-cmd-format-json = JSON：格式化
-cmd-minify-json = JSON：压缩
-cmd-escape-json = JSON：转义字符串
-cmd-unescape-json = JSON：反转义字符串
-cmd-base64-encode = Base64：编码
-cmd-base64-decode = Base64：解码
-cmd-url-encode = URL：编码
-cmd-url-decode = URL：解码
-cmd-convert-timestamp = 时间戳与日期时间互转
-cmd-deduplicate-lines = 去除重复行
-cmd-decode-jwt = 解码 JWT 令牌
-cmd-yaml-to-json = YAML 转为 JSON
-cmd-json-to-yaml = JSON 转为 YAML
-cmd-properties-to-yaml = Properties 转为 YAML
-cmd-yaml-to-properties = YAML 转为 Properties
-cmd-insert-uuid = 插入 UUID v4
-cmd-insert-timestamp = 插入当前 Unix 时间戳
-cmd-hash-md5 = 计算 MD5 摘要
-cmd-hash-sha256 = 计算 SHA-256 摘要
-cmd-to-camel-case = 转为 camelCase 驼峰命名
-cmd-to-snake-case = 转为 snake_case 下划线命名
-cmd-to-pascal-case = 转为 PascalCase 大驼峰命名
-cmd-to-kebab-case = 转为 kebab-case 短横线命名
-cmd-compare-with-clipboard = 与剪贴板内容对比
-cmd-clipboard-history = 剪贴板历史…
-cmd-copy-as-markdown = 复制为 Markdown 代码块
-cmd-copy-ai-context = 复制 AI 上下文（代码与诊断）
-cmd-run-http-request = HTTP：发送请求
-cmd-copy-http-as-curl = HTTP：复制为 cURL
-cmd-import-curl-to-http = HTTP：从 cURL 导入请求
-cmd-select-http-env = HTTP：切换环境
-cmd-run-sql-query = SQL：执行查询
-cmd-lsp-hover = LSP：显示悬停文档
-cmd-lsp-quick-fix = LSP：快速修复 (Code Action)
-cmd-lsp-restart = LSP：启动 / 重启语言服务器
-cmd-run-user-script = 脚本插件：运行本地脚本
-cmd-reload-user-scripts = 脚本插件：重新加载脚本目录
-cmd-open-scripts-folder = 脚本插件：打开脚本目录与说明
 cmd-sort-lines-ascending = 按升序排列行
 cmd-sort-lines-descending = 按降序排列行
+cmd-remove-duplicate-lines = 删除重复行
+cmd-remove-blank-lines = 删除空行
 cmd-trim-trailing-whitespace = 裁剪尾随空格
+cmd-unescape-unicode = Unicode 转义转为字符
+cmd-escape-unicode = 字符转为 Unicode 转义
+cmd-pretty-print-json = 美化 JSON
+cmd-minify-json = 压缩 JSON
 cmd-indent-using-spaces = 使用空格缩进
 cmd-indent-using-tabs = 使用制表符缩进
 cmd-convert-indentation-to-spaces = 将缩进转换为空格
@@ -170,6 +231,9 @@ cmd-clear-bookmarks = 清除所有书签
 cmd-format = 格式化文档
 cmd-format-selection = 格式化所选内容
 cmd-fix = 修复问题
+cmd-compare-with-clipboard = 与剪贴板比较
+cmd-compare-with-saved = 与已保存的版本比较
+cmd-compare-open-tabs = 比较已打开的标签
 cmd-find = 查找
 cmd-replace = 替换
 cmd-find-next = 查找下一个
@@ -184,8 +248,8 @@ cmd-toggle-word = 全字匹配
 cmd-toggle-regex = 使用正则表达式
 cmd-filter-lines = 只显示匹配的行
 cmd-find-in-files = 在文件中查找
-cmd-open-search-in-editor = 在编辑器中打开搜索结果
 cmd-replace-in-files = 在文件中替换
+cmd-open-search-dialog = 在文件中查找（对话框）
 cmd-replace-all-in-files = 在文件中全部替换
 cmd-next-result = 下一个搜索结果
 cmd-previous-result = 上一个搜索结果
@@ -195,16 +259,25 @@ cmd-delete-file-permanently = 永久删除
 cmd-open-selected = 打开
 cmd-preview-selected = 打开（焦点保留在文件树）
 cmd-find-in-folder = 在目录中查找…
+cmd-collapse-all-folders = 折叠所有目录
+cmd-toggle-hidden-files = 显示或隐藏隐藏文件
 cmd-toggle-sidebar = 显示或隐藏侧栏
 cmd-focus-sidebar = 聚焦到侧栏
-cmd-show-files = 显示文件
-cmd-show-outline = 显示大纲
+cmd-show-files = 显示或隐藏文件
+cmd-show-open-editors = 显示或隐藏已打开
+cmd-show-outline = 显示或隐藏大纲
+cmd-toggle-problems = 显示或隐藏问题面板
+cmd-open-in-browser = 在浏览器中打开
 cmd-increase-font-size = 放大字号
 cmd-decrease-font-size = 缩小字号
 cmd-reset-font-size = 还原字号
 cmd-zoom-in = 放大界面
 cmd-zoom-out = 缩小界面
 cmd-reset-zoom = 还原界面缩放
+cmd-toggle-full-screen = 切换全屏
+cmd-toggle-always-on-top = 切换窗口置顶
+window-always-on-top-on = 窗口已置顶
+window-always-on-top-off = 已取消窗口置顶
 cmd-theme-auto = 主题：跟随系统
 cmd-theme-light = 主题：浅色
 cmd-theme-dark = 主题：深色
@@ -214,53 +287,89 @@ cmd-toggle-word-wrap = 切换自动换行
 cmd-toggle-minimap = 切换缩略图
 cmd-toggle-line-numbers = 显示或隐藏行号
 cmd-toggle-status-bar = 显示或隐藏状态栏
-cmd-toggle-zen-mode = 切换禅模式（专注模式）
-cmd-toggle-log-tail = 切换日志追踪模式（Tail -f）
 cmd-toggle-whitespace = 切换显示空白符
+cmd-lsp-start = 启动语言服务器
+cmd-lsp-stop = 停止语言服务器
+cmd-lsp-restart = 重新启动语言服务器
+cmd-lsp-next-problem = 下一处问题
+cmd-lsp-previous-problem = 上一处问题
+cmd-lsp-hover = 显示语言服务器说明
+cmd-lsp-complete = 触发语言服务器补全
+cmd-lsp-code-actions = 显示代码操作
+cmd-lsp-rename = 重命名符号
 cmd-next-difference = 下一处更改
 cmd-previous-difference = 上一处更改
+cmd-diff-copy-to-left = 复制到左侧
+cmd-diff-copy-to-right = 复制到右侧
 cmd-next-diff-file = 下一个文件
 cmd-previous-diff-file = 上一个文件
 cmd-toggle-diff-layout = 切换差异单栏视图
 cmd-git-show-changes = Git：显示差异
+cmd-diff-open-source = 差异：转到源文件
+cmd-git-show-all-changes = Git：显示未提交的更改
+cmd-git-toggle-combined-diff = Git：切换合并差异视图
 cmd-changes-show-diff = Git：显示选中文件的差异
 cmd-changes-open-source = Git：打开选中的文件
 cmd-changes-rollback = Git：回滚选中的文件
 cmd-git-show-log = Git：显示日志
 cmd-git-go-to-revision = Git：转到提交号、分支或标签…
+cmd-git-reword-commit = Git：编辑提交说明…
+cmd-git-go-to-child-commit = Git：转到子提交
+cmd-git-go-to-parent-commit = Git：转到父提交
+cmd-git-refresh-log = Git：刷新日志
 cmd-git-show-output = Git：显示输出
+cmd-git-generate-commit-message = Git：生成提交信息
 cmd-git-clone = Git：克隆仓库…
 cmd-git-init = Git：初始化仓库
 cmd-git-switch-repository = Git：切换仓库
+cmd-git-add-repository = Git：添加仓库…
 cmd-git-switch-worktree = Git：切换工作树…
 cmd-git-new-worktree = Git：新建工作树…
 cmd-git-switch-branch = Git：切换分支…
 cmd-git-new-branch = Git：新建分支…
+cmd-git-merge-branch = Git：合并分支…
 cmd-git-fetch = Git：获取
 cmd-git-pull = Git：拉取
 cmd-git-pull-rebase = Git：拉取并变基
+cmd-git-pull-from = Git：拉取自…
 cmd-git-push = Git：推送
+cmd-git-push-to = Git：推送到…
 cmd-git-sync = Git：同步
 cmd-git-stash = Git：储藏更改…
 cmd-git-stage-all = Git：暂存全部更改
 cmd-git-unstage-all = Git：取消暂存全部更改
 cmd-git-stage-file = Git：暂存当前文件
-cmd-git-stage-hunk = Git：暂存光标处的更改
-cmd-git-unstage-hunk = Git：取消暂存光标处的更改
 cmd-git-file-history = Git：显示当前文件的历史
+cmd-git-compare-with-branch = Git：与分支比较…
+cmd-git-compare-with-previous = Git：与上一版本比较
 cmd-git-selection-history = Git：显示所选代码的历史
-cmd-git-copy-permalink = Git：复制永久链接
-cmd-toggle-inline-blame = Git：切换行内 Blame 提示
 cmd-git-blame = Git：逐行追溯
 cmd-show-commit = Git：提交…
+cmd-git-focus-changes = Git：聚焦改动列表
 cmd-git-revert-change = Git：回滚光标处的更改
 cmd-toggle-terminal = 聚焦或隐藏终端
 cmd-toggle-terminal-panel = 终端：显示或隐藏面板
+cmd-toggle-other-terminal-panel = 终端：展开或收起另一侧面板
 cmd-enable-terminal = 终端：启用内置终端
 cmd-run-configuration = 运行当前配置
+cmd-run-current-file = 运行当前文件
+cmd-select-python-interpreter = 选择 Python 解释器
 cmd-stop-configuration = 停止当前配置
 cmd-edit-run-configurations = 编辑运行配置
+cmd-start-debugging = 开始或继续调试
+cmd-stop-debugging = 停止调试
+cmd-restart-debugging = 重新开始调试
+cmd-pause-debugging = 暂停调试
+cmd-step-over = 单步跳过
+cmd-step-into = 单步进入
+cmd-step-out = 单步跳出
+cmd-toggle-breakpoint = 切换断点
+cmd-show-debug-panel = 显示调试面板
+cmd-send-http-request = 发送请求
 cmd-clear-terminal = 终端：清除
+cmd-terminal-recent-dirs = 终端：转到最近使用的目录
+cmd-terminal-copy = 终端：复制
+cmd-terminal-paste = 终端：粘贴
 cmd-new-terminal = 新建终端
 cmd-close-terminal = 终端：关闭标签页
 cmd-next-terminal = 终端：下一个标签页
@@ -290,21 +399,28 @@ cmd-scroll-terminal-bottom = 终端：滚动到底部
 cmd-rename-terminal = 终端：重命名
 cmd-previous-command = 终端：上一条命令
 cmd-next-command = 终端：下一条命令
-cmd-terminal-history = 终端：历史命令
 cmd-fold-output = 终端：折叠命令的输出
 cmd-unfold-output = 终端：展开命令的输出
 cmd-next-error = 终端：下一处错误
 cmd-previous-error = 终端：上一处错误
 cmd-send-to-terminal = 终端：运行选中的代码
-cmd-send-context-to-terminal = 终端：发送 AI 上下文（代码与诊断）
 cmd-toggle-read-only-all = 切换全部只读
 cmd-toggle-read-only = 切换只读
 cmd-toggle-preview = 切换预览
+cmd-show-preview-source = 仅显示源代码
+cmd-show-preview-split = 分栏显示源代码与预览
+cmd-show-preview-only = 仅显示预览
+cmd-preview-with = 选择预览方式…
+cmd-preview-reveal = 在预览中显示
+cmd-preview-source = 转到源代码
+cmd-preview-builtin = Winc 内置预览
 
 ## 执行命令时的提示
 
 cmd-no-selected-file = 未选中文件
 cmd-no-file-for-tab = 当前标签页未关联文件
+cmd-no-local-file-to-reveal = 没有可在文件管理器中显示的本地文件
+cmd-reveal-select-one-file = 请选择一个要在文件管理器中显示的条目
 cmd-no-selection = 未选中任何内容
 cmd-chord-unassigned = { $keys } 未分配任何命令
 cmd-chord-pending = 已按下 { $key }，请按第二个键…
@@ -317,10 +433,27 @@ cmd-cli-usage =
 
       winc                  恢复上次打开的目录
       winc .                打开当前目录
-      winc 文件:行[:列]     打开文件并转到指定行
+      winc 文件:行[:列]     打开文件并转到指定行，也可写范围（文件:10-20）
+      winc 文件 行 [列]     跳到指定行和列，数字与已有文件或目录同名时按路径打开
+      winc 新文件           打开尚不存在的文件，保存时创建
       winc ssh://主机/目录 [ssh://主机/文件:行[:列]]
                             打开远端主机上的目录和其中的文件（需要启用远程模块）
       winc -                读取标准输入（例如 cargo build 2>&1 | winc -）
+      winc plugin new [--code] 插件标识 [-o 目录]
+                            创建含示例命令、插件栏按钮和翻译的插件目录（默认以标识命名）。加上 --code 则创建代码插件：页面由 Python 脚本绘制，含标签栏按钮、选项和键盘动作
+      winc plugin check [目录]
+                            检查插件目录（默认为当前目录）并列出问题
+      winc plugin pack [目录] [-o 文件.zip]
+                            检查插件目录并打包为 Winc 可以安装的压缩包（默认为「标识-版本.zip」）
+      winc plugin import-vscode 扩展目录 [-o 目录]
+                            将 VS Code 扩展的代码片段、语言和配色主题转换为新的插件目录（默认为「发布者.名称-winc」）
+      -g, --goto 文件:行[:列]
+                            与直接写「文件:行[:列]」相同，供以此写法调用编辑器的工具使用
+      -d, --diff 文件1 文件2
+                            并排比较两个文件，可多次给出（例如 git difftool：winc -w -d "$LOCAL" "$REMOTE"）
+      -m, --merge 当前 对方 共同祖先 结果
+                            三路合并，在结果文件中解决冲突（例如 git mergetool：winc -w -m "$LOCAL" "$REMOTE" "$BASE" "$MERGED"）
+      -a, --add             将目录添加到当前窗口的项目中（例如 winc -a .）
       -w, --wait            文件的标签页全部关闭后再退出（例如 git config core.editor "winc -w"）
       -n, --new-instance    不复用正在运行的 Winc，启动新进程（例如在 Winc 的终端中运行开发版本）
       -h, --help            显示帮助
@@ -331,17 +464,64 @@ cmd-cli-bad-ssh = 无法打开「{ $link }」：应为 ssh://[用户@]主机[:�
 cmd-cli-ssh-mixed = ssh:// 参数必须指向同一台主机，且不能与本机路径一起使用
 cmd-cli-ssh-one-off = --wait 和 - 不能用于 ssh:// 参数
 cmd-cli-ssh-folders = ssh:// 参数中只能有一个目录，其余应为其中的文件
+cmd-cli-add-needs-folder = --add 需要指定目录
+cmd-cli-add-conflicting-option = --wait、--diff、--merge 和 - 不能与 --add 一起使用
+cmd-cli-add-not-folder = 「{ $path }」不是已有的本机目录，--add 只能添加目录
 cmd-cli-wait-needs-file = --wait 需要指定文件
+cmd-cli-diff-needs-files = --diff 需要指定两个文件
+cmd-cli-diff-not-file = 「{ $path }」不存在或不是文件，--diff 只能比较已有的文件
+cmd-cli-merge-needs-files = --merge 需要依次指定当前、对方、共同祖先和结果四个文件
+cmd-cli-merge-not-file = 「{ $path }」不存在或不是文件，--merge 只能合并已有的文件
 cmd-cli-wsl-needs-name = --wsl 需要指定发行版名称
 cmd-cli-wait-needs-openable-file = --wait 需要至少一个可打开的文件
 cmd-cli-wait-folder = 「{ $path }」是目录，--wait 只能打开文件
 cmd-cli-open-failed = 无法打开「{ $path }」：{ $error }
+cmd-cli-no-such-folder = 目录不存在
 cmd-cli-event-loop-failed = 无法创建事件循环：{ $error }
+cmd-cli-plugin-needs-command = winc plugin 需要指定命令：new、check、pack 或 import-vscode
+cmd-cli-plugin-unknown-command = 无法识别的插件命令「{ $command }」，应为 new、check、pack 或 import-vscode
+cmd-cli-plugin-extra-argument = 多余的参数「{ $arg }」，只能指定一个插件目录
+cmd-cli-plugin-output-needs-file = -o 需要指定文件名
+cmd-cli-plugin-not-folder = 不是目录
+cmd-cli-plugin-unreadable = 无法读取插件目录「{ $path }」：{ $error }
+cmd-cli-plugin-error = 错误
+cmd-cli-plugin-warning = 警告
+cmd-cli-plugin-summary = { $errors } 个错误，{ $warnings } 个警告
+cmd-cli-plugin-pack-stopped = 插件存在错误，未打包
+cmd-cli-plugin-pack-several = 此目录包含多个插件，请分别打包每个插件目录
+cmd-cli-plugin-checking = 检查 { $path }
+cmd-cli-plugin-entry-uncertain = main.command 中的选项使 Winc 无法确定脚本入口。如果插件需要「{ $file }」，请在 main.files 中列出该文件。
+cmd-cli-plugin-entry-file = 「{ $file }」必须是插件目录内的普通文件。请在 main.command 中写明脚本路径，在 main.files 中列出依赖文件。
+cmd-cli-plugin-pack-unpackable = 无法打包「{ $file }」：以点号开头的文件、符号链接和插件目录之外的文件不会打包
+cmd-cli-plugin-pack-case = 「{ $file }」与「{ $other }」仅大小写不同，安装时会被拒绝
+cmd-cli-plugin-pack-too-large = 插件过大，无法打包为压缩包
+cmd-cli-plugin-overview-not-file = 不是普通文件
+cmd-cli-plugin-overview-too-large = 超过 64 KiB
+cmd-cli-plugin-overview-not-utf8 = 不是有效的 UTF-8 文本
+cmd-cli-plugin-write-failed = 无法写入「{ $path }」：{ $error }
+cmd-cli-plugin-packed = 已将 { $count } 个文件打包到 { $path }
+cmd-cli-plugin-new-needs-id = new 需要指定插件标识，例如 acme.tools
+cmd-cli-plugin-new-invalid-id = 插件标识「{ $id }」无效：只能使用小写字母、数字、「.」「-」和「_」，不能以「.」结尾，也不能以 con、aux、com1 等 Windows 设备名开头
+cmd-cli-plugin-new-extra-argument = 多余的参数「{ $arg }」，new 只接受一个插件标识
+cmd-cli-plugin-new-created = 已创建 { $path }。在 Winc 中选择「设置 → 插件 → 添加插件 → 加载开发插件」以加载它。
+cmd-cli-plugin-import-needs-folder = import-vscode 需要指定 VS Code 扩展目录
+cmd-cli-plugin-import-unreadable = 无法读取扩展目录「{ $path }」：{ $error }
+cmd-cli-plugin-import-no-manifest = package.json 不是 JSON 对象
+cmd-cli-plugin-import-outside = 不是扩展目录中的文件
+cmd-cli-plugin-import-too-large = 超过 { $limit } MiB
+cmd-cli-plugin-import-occupied = 输出目录「{ $path }」不为空
+cmd-cli-plugin-import-file-skipped = 已跳过 { $file }：{ $error }
+cmd-cli-plugin-import-snippet-syntax = 已跳过 { $file } 中的代码片段「{ $name }」：使用了 Winc 不支持的片段语法
+cmd-cli-plugin-import-snippet-fields = 已跳过 { $file } 中的代码片段「{ $name }」：前缀或正文缺失或无效
+cmd-cli-plugin-import-language = 已跳过 { $file }：语言「{ $language }」既不是内置语言，也不是扩展定义的语言
+cmd-cli-plugin-import-extension = 已跳过语言「{ $language }」的扩展名「{ $extension }」：Winc 只匹配单段扩展名
+cmd-cli-plugin-import-not-converted = 未转换：{ $items }
+cmd-cli-plugin-import-converted = 已写入 { $path }：{ $snippets } 个代码片段、{ $languages } 个语言条目、{ $themes } 个主题
 
 ## 「快捷键」页：命令的生效范围和分组
 
 cmd-when-editor = 编辑区
-cmd-when-markdown = Markdown 预览
+cmd-when-markdown = Markdown 编辑
 cmd-when-editor-or-find = 编辑区、查找栏
 cmd-when-replace-input = 替换框
 cmd-when-panel = 搜索视图
@@ -357,11 +537,133 @@ cmd-group-edit = 编辑
 cmd-group-find = 查找
 cmd-group-tree = 文件树
 cmd-group-view = 视图
-cmd-arthas-configure-oss = Arthas：配置阿里云 OSS 地址…
-cmd-arthas-hot-swap-erda = Arthas：生成 Erda 一键热部署命令（上传 OSS）
-cmd-arthas-hot-swap-session = Arthas：生成会话热部署命令（上传 OSS）
-cmd-arthas-decompile = Arthas：复制反编译命令 (jad)
-cmd-arthas-decompile-method = Arthas：复制当前方法反编译命令 (jad)
+cmd-group-plugins = 插件
+
+cmd-clear-recent = 清空最近列表
+
+cmd-insert-snippet = 插入代码片段…
+cmd-new-plugin = 插件：新建插件…
+cmd-new-code-plugin = 插件：新建代码插件…
+cmd-edit-snippets = 编辑代码片段
+cmd-edit-project-snippets = 编辑项目代码片段
+completion-kind-snippet = 代码片段
+
+## Fork local additions (merged)
+
 cmd-arthas-classloader = Arthas：复制类加载器排查命令 (sc -d)
-cmd-arthas-watch = Arthas：复制方法观测命令 (watch)
+
+cmd-arthas-configure-oss = Arthas：配置阿里云 OSS 地址…
+
+cmd-arthas-decompile = Arthas：复制反编译命令 (jad)
+
+cmd-arthas-decompile-method = Arthas：复制当前方法反编译命令 (jad)
+
+cmd-arthas-hot-swap-erda = Arthas：生成 Erda 一键热部署命令（上传 OSS）
+
+cmd-arthas-hot-swap-session = Arthas：生成会话热部署命令（上传 OSS）
+
 cmd-arthas-trace = Arthas：复制方法调用追踪命令 (trace)
+
+cmd-arthas-watch = Arthas：复制方法观测命令 (watch)
+
+cmd-base64-decode = Base64：解码
+
+cmd-base64-encode = Base64：编码
+
+cmd-cancel-external-tasks = 取消全部外部任务（检查、脚本、HTTP、SQL）
+
+cmd-check-problems = 检查问题
+
+cmd-clipboard-history = 剪贴板历史…
+
+cmd-convert-timestamp = 时间戳与日期时间互转
+
+cmd-copy-ai-context = 复制 AI 上下文（代码与诊断）
+
+cmd-copy-as-markdown = 复制为 Markdown 代码块
+
+cmd-copy-http-as-curl = HTTP：复制为 cURL
+
+cmd-decode-jwt = 解码 JWT 令牌
+
+cmd-deduplicate-lines = 去除重复行
+
+cmd-escape-json = JSON：转义字符串
+
+cmd-format-json = JSON：格式化
+
+cmd-git-copy-permalink = Git：复制永久链接
+
+cmd-git-stage-hunk = Git：暂存光标处的更改
+
+cmd-git-unstage-hunk = Git：取消暂存光标处的更改
+
+cmd-go-to-workspace-symbol = 转到工作区中的符号…
+
+cmd-hash-md5 = 计算 MD5 摘要
+
+cmd-hash-sha256 = 计算 SHA-256 摘要
+
+cmd-import-curl-to-http = HTTP：从 cURL 导入请求
+
+cmd-insert-timestamp = 插入当前 Unix 时间戳
+
+cmd-insert-uuid = 插入 UUID v4
+
+cmd-json-to-yaml = JSON 转为 YAML
+
+cmd-list-todos = 列出 TODO / FIXME 任务
+
+cmd-lsp-quick-fix = LSP：快速修复 (Code Action)
+
+cmd-next-problem = 转到下一个问题
+
+cmd-open-scripts-folder = 脚本插件：打开脚本目录与说明
+
+cmd-open-search-in-editor = 在编辑器中打开搜索结果
+
+cmd-previous-problem = 转到上一个问题
+
+cmd-properties-to-yaml = Properties 转为 YAML
+
+cmd-reload-user-scripts = 脚本插件：重新加载脚本目录
+
+cmd-rename-symbol = 重命名符号
+
+cmd-run-http-request = HTTP：发送请求
+
+cmd-run-sql-query = SQL：执行查询
+
+cmd-run-user-script = 脚本插件：运行本地脚本
+
+cmd-select-http-env = HTTP：切换环境
+
+cmd-send-context-to-terminal = 终端：发送 AI 上下文（代码与诊断）
+
+cmd-terminal-history = 终端：历史命令
+
+cmd-to-camel-case = 转为 camelCase 驼峰命名
+
+cmd-to-kebab-case = 转为 kebab-case 短横线命名
+
+cmd-to-pascal-case = 转为 PascalCase 大驼峰命名
+
+cmd-to-snake-case = 转为 snake_case 下划线命名
+
+cmd-toggle-inline-blame = Git：切换行内 Blame 提示
+
+cmd-toggle-log-tail = 切换日志追踪模式（Tail -f）
+
+cmd-toggle-zen-mode = 切换禅模式（专注模式）
+
+cmd-trigger-suggest = 触发代码补全
+
+cmd-unescape-json = JSON：反转义字符串
+
+cmd-url-decode = URL：解码
+
+cmd-url-encode = URL：编码
+
+cmd-yaml-to-json = YAML 转为 JSON
+
+cmd-yaml-to-properties = YAML 转为 Properties

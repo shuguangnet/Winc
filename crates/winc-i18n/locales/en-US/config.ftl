@@ -46,7 +46,6 @@ config-bracket-guides-invalid = { $name } must be false, true, or "active"; igno
 config-cursor-style-invalid = { $name } must be line, block, or underline; ignored
 config-right-click-invalid = { $name } must be menu or copyOrPaste; ignored
 config-smooth-caret-invalid = { $name } must be off, snappy, or gliding; ignored
-config-check-command-invalid = { $name } cannot be empty; ignored
 config-open-worktree-invalid = { $name } must be ask, newWindow, or currentWindow; ignored
 config-pull-invalid = { $name } must be config, merge, or rebase; ignored
 config-forge-invalid = { $name } can only be github, gitlab, bitbucket, gitea or forgejo; ignored
@@ -337,3 +336,19 @@ config-lsp-command-item = Each entry in { $name } must be a command string or ob
 config-lsp-edit-conflict = “{ $field }” changed on disk, so this edit was discarded. Check config.json before editing it again.
 config-project-user-only = Set { $key } in your user config.json. Projects cannot set server commands, arguments or environment variables
 config-move-options = Move server options
+
+## Fork local additions (merged)
+
+config-check-command-invalid = { $name } cannot be empty; ignored
+
+config-invalid-json = The configuration file isn’t valid JSON; using default settings
+
+config-label-arthas-url-expire = OSS signed URL lifetime (seconds)
+
+config-project-invalid-json = Not a valid JSON object; ignored
+
+config-root-not-object = The top level of the configuration file should be an object; using default settings
+
+config-run-invalid-entry = Entry { $index } is invalid and was ignored: name and command must be non-empty strings, args an array of strings, and env an object of strings
+
+config-run-invalid-json = Invalid file format: expected a JSON object with a configurations array; ignored

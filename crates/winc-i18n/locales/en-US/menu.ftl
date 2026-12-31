@@ -198,8 +198,6 @@ menu-git-commit-dir = Commit Directory…
 menu-git-commit-selected = Commit Selected…
 menu-git-roll-back = Roll Back
 menu-git-stash-files = Stash…
-menu-git-stash-take-file = Take Just This File
-menu-git-stash-take-deletion = Remove Just This File
 menu-git-ignore = Add to .gitignore
 menu-git-exclude = Add to .git/info/exclude
 menu-git-ignore-file = This File
@@ -209,8 +207,6 @@ menu-git-ignore-folder = Containing Folder
 menu-git-roll-back-change = Roll Back This Change
 menu-git-file-history = Show File History
 menu-git-blame = Blame
-menu-editor-history = Local History…
-menu-compare-folders = Compare Folders
 menu-git-stash = Stash Changes…
 menu-log-checkout = Check Out Commit
 menu-log-new-worktree = Check Out This Commit in New Worktree
@@ -241,17 +237,10 @@ menu-log-compare-with-local = Compare with Local
 menu-log-restore-file = Restore This Version
 menu-log-copy-message = Copy Commit Message
 menu-log-compare-worktree = Compare with Working Tree
-menu-graph-show-in-log = Show in Log
-menu-graph-open-files = Show Changed Files
-menu-graph-hide-files = Hide Changed Files
 menu-log-compare-revision = Compare with Revision…
 menu-log-go-to = Go to Hash, Branch or Tag…
 menu-log-show-in-log = Show in Log
 menu-log-all-dates = All Dates
-menu-log-all-paths = All Paths
-menu-log-other-path = Other Path…
-menu-log-other-author = Other Author…
-menu-log-other-date = Other Date…
 menu-log-last-day = Last 24 Hours
 menu-log-last-days = Last { $count } Days
 menu-log-last-year = Last Year
@@ -341,3 +330,63 @@ menu-md-block-callout-tip = Tip
 menu-md-block-callout-important = Important
 menu-md-block-callout-warning = Warning
 menu-md-block-callout-caution = Caution
+
+## Fork local additions (merged)
+
+menu-arthas = Arthas Hot Swap & Diagnostics (Erda)
+
+menu-commit-roll-back = Roll Back Checked Files
+
+menu-compare-folders = Compare Folders
+
+menu-compare-with-selected = Compare with Selected
+
+menu-editor-history = Local History…
+
+menu-form-base-current-branch = { $branch } (Current Branch)
+
+menu-form-base-current-commit = Current Commit
+
+menu-git-local-branches = Local Branches
+
+menu-git-remote-branches = Remote Branches
+
+menu-git-stage-hunk = Stage This Change
+
+menu-git-stash-take-deletion = Remove Just This File
+
+menu-git-stash-take-file = Take Just This File
+
+menu-git-unstage-hunk = Unstage This Change
+
+menu-graph-hide-files = Hide Changed Files
+
+menu-graph-open-files = Show Changed Files
+
+menu-graph-show-in-log = Show in Log
+
+menu-log-all-authors = All Authors
+
+menu-log-all-branches = All Branches
+
+menu-log-all-paths = All Paths
+
+menu-log-compare-selected = Compare against Selected Commit
+
+menu-log-compare-selected-with = Compare against { $commit }
+
+menu-log-merge = Merge with This Commit
+
+menu-log-other-author = Other Author…
+
+menu-log-other-date = Other Date…
+
+menu-log-other-path = Other Path…
+
+menu-log-rebase = Rebase onto This Commit
+
+menu-log-select-for-compare = Select for Comparison
+
+menu-select-for-compare = Select for Compare
+
+menu-terminal-history = Command History…

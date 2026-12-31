@@ -4,11 +4,26 @@ editor-preview-failed = Couldn’t show the preview: { $reason }
 editor-show-source = Show Source
 editor-no-comment = { $language } has no comment syntax
 editor-reading = Reading “{ $name }”…
+editor-reading-progress = Reading “{ $name }”… { $percent }%
+editor-reading-prefix = Start of file · Read-only preview · Loading { $percent }%
+editor-reading-prefix-editable = Edit the start of the file now · Save after loading · { $percent }%
+editor-reading-draft-recovered = Couldn’t apply your edits to the full file. Your draft is in an untitled tab.
+editor-reading-draft-limit = Wait for indexing to finish before using this action.
 editor-reading-failed = Couldn’t load “{ $name }”
 editor-open-in-browser = View in Browser
-editor-open-anyway = Open Anyway
-editor-open-with-default-app = Open with Default App
+editor-open-anyway = Open as Text
 editor-retry = Retry
+editor-page-starting = Starting { $name }…
+editor-page-control-play = Play
+editor-page-control-pause = Pause
+editor-page-control-repeat = Repeat
+editor-page-play = Play Animation
+editor-page-pause = Pause Animation
+editor-page-previous-frame = Previous Frame
+editor-page-next-frame = Next Frame
+editor-page-restart = Restart
+editor-page-show-log = Show Output
+editor-page-gone = The plugin for this page is no longer available.
 editor-welcome-open = Open File or Folder
 editor-welcome-open-file = Open File
 editor-welcome-open-folder = Open Folder
@@ -27,16 +42,21 @@ editor-no-other-match = No other matches
 editor-no-match = No matches
 editor-too-many-matches = Too many matches; selected only the first { $count }
 editor-too-many-cursors = Too many cursors; kept only { $count }
-editor-find-large-filter = The file is too large to show only matching lines
 editor-replace-none = No matches to replace
 editor-replaced = Replaced { $count ->
         [one] { $count } occurrence
        *[other] { $count } occurrences
     }
-editor-find-large-multiline = Multiline search isn’t supported in large files
+editor-find-large-multiline = Multiline regex search isn’t supported in large files
 editor-replace-all-pending = Search isn’t finished yet; try Replace All again shortly
-editor-replace-all-too-many = More than 10,000 matches; can’t replace all
+editor-replace-all-too-many = More than 1,000,000 matches; can’t replace all
 editor-replace-all-gave-up = The regular expression backtracked too much on some lines, so the results are incomplete; can’t replace all
+editor-replace-all-incomplete = Couldn’t verify all matches. Search again before replacing.
+editor-replace-all-changed = The document or search settings changed. Nothing was replaced.
+editor-replace-all-running = Preparing replacements. Close the Find bar to cancel.
+editor-replace-all-cancelled = Replace All cancelled
+editor-replace-all-confirm-size = This replacement will insert about { $size } of text in total. Continue?
+editor-replace-all-confirm-required = Large replacements require confirmation. The original text and undo history use additional memory. If memory is limited, cancel and narrow the search.
 editor-replace-too-long = The matched text is too long to replace
 editor-large-no-multi-cursor = The file is too large for multi-cursor search
 
@@ -44,10 +64,11 @@ editor-large-no-multi-cursor = The file is too large for multi-cursor search
 
 editor-word-wrap-on-large = File too large to wrap
 editor-word-wrap-on-pending = Word wrap on (large file mode)
-editor-word-wrap-on-table = Column-aligned tables can’t be wrapped
+editor-word-wrap-on-table = Column-aligned tables can’t be wrapped; turn off “Align CSV and TSV Columns” to wrap them
 editor-word-wrap-on = Word wrap on
 editor-word-wrap-off = Word wrap off
 editor-fold-large = The file is too large to fold
+editor-bracket-guides-large = The file is too large to show bracket pair guides
 editor-large-whole-file = The file is too large for this operation on the whole file
 
 ## Bookmarks, symbols, definitions, and usages.
@@ -55,6 +76,15 @@ editor-large-whole-file = The file is too large for this operation on the whole 
 editor-bookmark-added = Bookmark added
 editor-bookmark-removed = Bookmark removed
 editor-bookmark-none = No bookmarks in this file
+editor-bookmark-none-workspace = No bookmarks in this workspace
+editor-bookmark-filter = Filter bookmarks by path or text
+editor-bookmark-no-match = No matching bookmarks
+editor-bookmark-clear-all = Clear All
+editor-bookmark-clear-confirm = Clear all bookmarks?
+editor-bookmark-clear-detail = { $count ->
+        [one] This removes the only bookmark in the list, even if hidden by the filter.
+       *[other] This removes all { $count } bookmarks in the list, including those hidden by the filter.
+    }
 editor-bookmark-cleared = Cleared { $count ->
         [one] { $count } bookmark
        *[other] { $count } bookmarks
@@ -68,9 +98,35 @@ editor-symbol-variable = Variable
 editor-symbol-heading = Heading
 editor-symbol-section = Section
 editor-definition-no-name = No name to look up at the cursor
+editor-no-link = No link at the cursor
+editor-call-hierarchy = Call Hierarchy
+editor-call-incoming = Callers
+editor-call-outgoing = Callees
+editor-call-loading = Loading…
+editor-call-none = No callable symbol at the cursor
+editor-call-failed = Could not load the call hierarchy
+editor-call-expired = Out of date, run again
+editor-call-retry = Expand to retry
+editor-call-recursive = Recursive
+editor-call-no-callers = No callers
+editor-call-no-callees = No callees
+editor-references-waiting = Finding references… · Esc Cancel
+editor-references-timeout = Finding references timed out
+editor-references-disconnected = Language server disconnected
+editor-references-failed = Could not find references
 editor-usages-not-found = No other usages of “{ $name }” found
+editor-header-source-not-found = No matching header or source file found
+editor-related-file-not-found = No related file in this folder
 editor-definition-at-caret = The cursor is already at the definition of “{ $name }”
 editor-definition-not-found = No definition of “{ $name }” found
+editor-implementation-not-found = No implementation of “{ $name }” found
+editor-supertypes-not-found = No supertype of “{ $name }” found
+editor-declaration-not-found = No declaration of “{ $name }” found
+editor-type-definition-not-found = No type definition of “{ $name }” found
+editor-implementation-unavailable = The language server can’t find implementations
+editor-supertypes-unavailable = The language server can’t find supertypes
+editor-declaration-unavailable = The language server can’t find declarations
+editor-type-definition-unavailable = The language server can’t find type definitions
 editor-open-folder-first = Open a folder first
 editor-places-definitions-count = { $count ->
         [one] { $count } definition
@@ -80,123 +136,50 @@ editor-places-usages-count = { $count ->
         [one] { $count } usage
        *[other] { $count } usages
     }
+editor-places-implementations-count = { $count ->
+        [one] { $count } implementation
+       *[other] { $count } implementations
+    }
+editor-places-supertypes-count = { $count ->
+        [one] { $count } supertype
+       *[other] { $count } supertypes
+    }
+editor-places-declarations-count = { $count ->
+        [one] { $count } declaration
+       *[other] { $count } declarations
+    }
+editor-places-type-definitions-count = { $count ->
+        [one] { $count } type definition
+       *[other] { $count } type definitions
+    }
 editor-places-bookmarks-count = { $count ->
         [one] { $count } bookmark
        *[other] { $count } bookmarks
     }
+editor-places-location-count = { $count ->
+        [one] { $count } location
+       *[other] { $count } locations
+    }
+editor-places-search-count = { $count ->
+        [one] { $count } result
+       *[other] { $count } results
+    }
 editor-places-no-match = No matching locations
 editor-places-usages-suffix = { " " }usages
 editor-places-definitions-suffix = { " " }definitions
+editor-places-implementations-suffix = { " " }implementations
+editor-places-supertypes-suffix = { " " }supertypes
+editor-places-declarations-suffix = { " " }declarations
+editor-places-type-definitions-suffix = { " " }type definitions
+editor-places-definitions = Definitions
+editor-places-implementations = Implementations
+editor-places-supertypes = Supertypes
+editor-places-declarations = Declarations
+editor-places-type-definitions = Type Definitions
+editor-places-usages = Usages
 editor-places-bookmarks = Bookmarks
-editor-places-history = Local History
-editor-rename-title = Rename Symbol
-editor-rename-label = Rename “{ $name }” to:
-editor-rename-new-label = New name
-editor-rename-button = Rename
-editor-rename-invalid = “{ $name }” is not a valid identifier in this language
-editor-rename-done = Renamed “{ $old }” to “{ $new }”: { $count } occurrences in { $files } files
-editor-rename-failed = { $count } files failed to update
-editor-places-folderdiff = Folder Comparison
-editor-places-folderdiff-count = { $count ->
-        [one] { $count } difference
-       *[other] { $count } differences
-    }
-editor-places-diagnostics = Problems
-editor-places-diagnostics-count = { $count ->
-        [one] { $count } problem
-       *[other] { $count } problems
-    }
-editor-places-todos = Tasks (TODO / FIXME)
-editor-places-todos-count = { $count ->
-        [one] { $count } task
-       *[other] { $count } tasks
-    }
-editor-todos-running = Scanning for TODO / FIXME comments…
-editor-todos-failed = TODO scan incomplete. Could not read “{ $path }”: { $error }
-editor-todos-limited = TODO scan limit reached. Results may be incomplete.
-editor-todos-too-large = Cannot scan for TODO comments in a document larger than 512 KiB
-editor-todos-empty = No TODO / FIXME comments found
-editor-log-tail-on = Log Tail enabled (auto-follow bottom & highlight ERROR/WARN)
-editor-log-tail-off = Log Tail disabled
-editor-check-running = Checking, hang on…
-editor-check-clean = No problems found
-editor-check-invalid-command = No check command is configured
-editor-check-failed = Check command “{ $command }” failed: { $error }
-editor-check-run-failed = The check command “{ $command }” failed to run: { $error }
-tool-program-missing = Program “{ $program }” not found in PATH
-editor-places-history-count = { $count ->
-        [one] { $count } save point
-       *[other] { $count } save points
-    }
-editor-history-none = No local history for this file yet
-editor-history-side = Snapshot of { $time }
-editor-history-tab-title = Local History “{ $name }”
-editor-history-read-failed = Failed to read the history entry: { $error }
-transform-invalid-json = Invalid JSON text
-transform-invalid-base64 = Invalid Base64 string
-transform-invalid-utf8 = Decoded bytes are not valid UTF-8
-transform-invalid-url = Invalid URL encoding
-transform-invalid-timestamp = Unrecognized timestamp or date (use Unix s/ms or YYYY-MM-DD HH:MM:SS)
-http-running = An HTTP request is already running…
-http-no-request = No HTTP request found at cursor (e.g. GET https://...)
-http-sending = Sending { $method } { $url }…
-http-run-failed = HTTP request failed: { $error }
-editor-copied-markdown = Copied as Markdown code block
-editor-copied-ai-context = Copied AI context
-editor-sent-ai-context = Sent code and diagnostics context to terminal
-clipboard-history-empty = Clipboard history is empty
-clipboard-history-placeholder = Filter clipboard history and press Enter to paste…
-zen-mode-on = Entered Zen Mode (press ⌘K Z to exit)
-zen-mode-off = Exited Zen Mode
-http-env-switched = Switched HTTP environment to “{ $env }”
-http-copied-curl = Copied request as cURL command
-http-imported-curl = Imported cURL as HTTP request
-http-invalid-curl = No valid cURL command found
-http-env-none = No http-client.env.json environments found
-http-env-placeholder = Select HTTP environment (from http-client.env.json)
-http-env-vars-count = { $count } variables
-devtools-invalid-jwt = No valid JWT token found (expected header.payload.signature)
-devtools-invalid-yaml = Content is not valid YAML
-devtools-invalid-properties = No valid Properties key-value pairs found
-devtools-copied-value = Copied to clipboard: { $value }
-devtools-hash-copied = Copied { $algo }: { $hash }
-sql-running = A SQL query is already running…
-sql-no-query = No executable SQL statement found at cursor
-sql-no-dsn = No SQL connection found (add -- @dsn sqlite://... or configure .winc/sql.json)
-sql-invalid-dsn = Invalid SQL DSN: { $dsn }
-sql-executing = Running SQL query…
-sql-run-failed = SQL query failed: { $error }
-sql-done = SQL query finished: { $rows } rows ({ $ms } ms)
-lsp-unsupported = No built-in LSP server configured for this language
-lsp-not-installed = Language server “{ $server }” not found in PATH
-lsp-started = Started language server “{ $server }”
-lsp-restarted-idle = Stopped running LSP servers
-lsp-ready = LSP server “{ $server }” is ready
-lsp-hover-empty = No hover documentation at cursor
-lsp-definition-empty = LSP found no definition at cursor
-lsp-code-action-empty = No code actions available here
-lsp-code-action-placeholder = Select LSP Quick Fix (Code Action)
-lsp-code-action-applied = Applied code action: { $title }
-lsp-code-action-failed = Couldn’t apply code action: { $error }
-lsp-request-failed = Language server request failed
-lsp-server-exited = Language server “{ $server }” exited unexpectedly: { $detail }
-lsp-edit-stale = The file or document version changed; request the fix again
-lsp-edit-invalid = Invalid or unsupported workspace edit
-lsp-edit-limit = Too many files or too much data to open for this fix
-lsp-edit-unchanged = The code action made no changes
-script-none-found = No user scripts found (run “Scripts: Open Scripts Folder & Guide” to set up)
-script-picker-placeholder = Select a user script plugin to run
-script-reloaded = Reloaded user scripts: { $count } found
-script-folder-opened = Opened scripts folder: { $path }
-script-running = A user script is already running…
-script-starting = Running script “{ $name }”…
-script-done = Script “{ $name }” finished
-script-output-kept = Could not safely update the original document. Opened the output of “{ $name }” in a read-only tab.
-script-local-only = Local scripts cannot run in a remote workspace
-script-run-failed = Script “{ $name }” failed: { $error }
-script-mode-replace = replace
-script-mode-output = output
-script-mode-notify = notify
+editor-places-jump-history = Jump History
+editor-jump-history-none = No jump history
 
 ## Diff view.
 
@@ -229,35 +212,65 @@ editor-encoding-windows-1258 = Vietnamese (Windows 1258)
 editor-encoding-windows-874 = Thai (Windows 874)
 editor-encoding-lossy = Non-UTF-8
 editor-encoding-binary = Binary
+editor-encoding-unicode-escapes = Unicode Escapes (\uXXXX)
+editor-encoding-unicode-escapes-short = Unicode Escapes
 editor-encoding-unencodable = “{ $char }” can’t be saved in { $encoding }; use “Save with Encoding” to save as UTF-8
 
 ## Reading and writing files.
 
 editor-file-no-path = The file has no path yet
 editor-original-changed = The file on disk was changed by another program after it was opened
+editor-remote-save-unconfirmed = Couldn’t confirm whether “{ $name }” was saved remotely. Your local edits are intact. Auto save is paused until you check the remote file. { $error }
+editor-remote-save-mirror = “{ $name }” was saved remotely, but the local copy couldn’t be refreshed. Your local edits are intact. Auto save is paused until you check the remote file. { $error }
 editor-large-identity = The file has multiple hard links or belongs to another user, and saving a large file replaces it, which would break the links or change the owner
 editor-large-handed-save = Large files can’t be saved as administrator
+editor-remote-path-unavailable = Could not expand $PATH on the remote host
 editor-moved-while-saving = The file was moved while it was being saved
 editor-large-cannot-compare = The file is too large to compare
-editor-large-utf8-only = The file is too large; it can only be opened as UTF-8
-editor-file-is-binary = This is a binary file
+editor-compare-no-text = This tab has no text to compare
+editor-compare-no-other-tab = No other text tab is available to compare
+editor-compare-invalid-tabs = Select two text tabs to compare
+editor-compare-clipboard-empty = The clipboard has no text
+editor-compare-changed = The files changed after they were compared. The comparison was refreshed.
+editor-compare-copy-edited = The file was edited after the copy. Undo it in the file’s tab.
+editor-compare-clipboard-too-large = The clipboard text is too large to compare
+editor-compare-clipboard-identical = “{ $name }” matches the clipboard
+editor-compare-clipboard-identical-selection = The selection matches the clipboard
+editor-compare-clipboard-title = Clipboard ↔ { $name }
+editor-compare-saved-untitled = “{ $name }” hasn’t been saved yet
+editor-compare-saved-failed = Couldn’t read “{ $name }”: { $error }
+editor-compare-saved-identical = “{ $name }” matches the saved version
+editor-compare-saved-title = Saved Version ↔ { $name }
+editor-compare-side-clipboard = Clipboard
+editor-compare-side-saved = Saved Version
+editor-compare-side-line = { $name }, line { $line }
+editor-compare-side-lines = { $name }, lines { $first }–{ $last }
+editor-large-no-unicode-escapes = The file is too large for Unicode escapes
+editor-remote-copy-no-cache = Can’t find a local cache folder; large remote files are copied there before they open
 editor-file-read-only = The file is read-only
 editor-temp-file-failed = Couldn’t create a temporary file
 editor-large-original-truncated = Reading the original file failed or it was truncated; the content is incomplete
 editor-paste-cannot-copy = Can’t copy this item
 editor-paste-into-itself = Can’t copy an item into itself
+editor-download-skipped-special = not a regular file
+editor-download-skipped-link-missing = symbolic link target not found
+editor-download-skipped-link-folder = symbolic link to a folder
+editor-download-skipped-link-loop = symbolic link loop
 editor-open-binary = This file is binary and can’t be opened
 editor-open-too-large = The file is too large ({ $size } MB); the limit is { $limit } GB
 editor-unreadable-not-found = The file doesn’t exist
+editor-new-file = New file, written to disk when saved
 editor-unreadable-permission = No permission to read the file
 editor-unreadable-failed = Reading failed ({ $error })
 editor-unsupported-image = Image
 editor-unsupported-workbook = Workbook
+editor-unsupported-sqlite = SQLite database
 editor-unsupported-docx = Word document
+editor-unsupported-pptx = PowerPoint presentation
 editor-unsupported-epub = EPUB book
 editor-unsupported-pdf = PDF document
 editor-unsupported-binary = Binary file or unsupported text encoding ({ $size }); can’t show a preview
-editor-unsupported-too-large = The file is too large ({ $size } GB, limit { $limit } GB) to show a preview
+editor-unsupported-too-large = This file ({ $size } GiB) exceeds the { $limit } GiB text limit. You can browse its bytes on demand.
 editor-unsupported-unreadable = { $reason }; can’t show a preview
 editor-size-bytes = { $count ->
         [one] { $count } byte
@@ -267,6 +280,7 @@ editor-size-bytes = { $count ->
 ## External programs.
 
 editor-process-timeout = Timed out
+editor-latex-stalled = The compile produced no output for { $minutes } minutes and was stopped
 editor-process-too-large = Too much output
 editor-process-cancelled = Cancelled
 editor-process-no-stdout = Couldn’t get standard output
@@ -289,6 +303,7 @@ editor-vim-register-empty = Register { $name } is empty
 editor-vim-register-read-only = Register { $name } can’t be written
 editor-vim-not-found = Pattern not found
 editor-vim-bad-pattern = Unsupported item at character { $column } of the pattern
+editor-vim-no-symbols = The language server hasn’t provided functions or types for this file yet
 editor-vim-no-search = No previous search
 editor-vim-no-mark = Mark { $name } is not set
 editor-vim-bad-command = Not an editor command
@@ -298,9 +313,26 @@ editor-vim-no-substitute = No previous substitute
 editor-vim-no-command = No previous command line
 editor-vim-interrupted = Stopped: too many steps or too much time
 editor-vim-unknown-option = Unknown option { $name }
-editor-vim-substituted = { $count } substitutions
-editor-vim-substituted-lines = { $count } substitutions on { $lines } lines
-editor-vim-matched = { $count } matches on { $lines } lines
+editor-vim-substituted = { $count ->
+    [one] { $count } substitution
+   *[other] { $count } substitutions
+}
+editor-vim-substituted-lines =
+    { $count ->
+        [one] { $count } substitution
+       *[other] { $count } substitutions
+    } on { $lines ->
+        [one] { $lines } line
+       *[other] { $lines } lines
+    }
+editor-vim-matched =
+    { $count ->
+        [one] { $count } match
+       *[other] { $count } matches
+    } on { $lines ->
+        [one] { $lines } line
+       *[other] { $lines } lines
+    }
 editor-vim-more-lines = { $count } more lines
 editor-vim-fewer-lines = { $count } fewer lines
 editor-vim-no-buffer = No such document
@@ -324,6 +356,15 @@ editor-vim-help-supported = supported
 editor-vim-help-unsupported = unsupported
 editor-vim-help-ex = Command-line commands (the bracketed part is optional)
 editor-vim-help-options = Options for :set (abbreviation in parentheses)
+editor-vim-help-lists = Lists and read-only views (file tree, search results, outline, commit list, Git log, read-only previews)
+editor-vim-help-list-move = Move up and down
+editor-vim-help-list-ends = Move to the first or last row
+editor-vim-help-list-page = Page down or up
+editor-vim-help-list-fold = Collapse or expand (lists only)
+editor-vim-help-list-open = Open (lists only)
+editor-vim-help-list-focus = Move focus between the sidebar, editor and terminal
+editor-vim-help-tree = File tree
+editor-vim-key-notice = { $key } was handled by Vim, so { $action } didn’t run
 
 ## Copy and paste.
 
@@ -344,8 +385,295 @@ editor-paste-copy-failed = Couldn’t copy “{ $name }”: { $error }
 editor-paste-failed = Couldn’t paste “{ $name }”: { $error }
 editor-paste-image-save-first = Save this file first; the image will be saved in its folder
 editor-paste-image-markdown-only = Images can only be pasted into Markdown files or the file tree
-editor-paste-image-save-failed = Couldn’t save the image: { $error }
+editor-paste-image-save-failed = Couldn’t save the image to “{ $folder }”: { $error }
+editor-paste-image-no-project-root = Couldn’t resolve { "${ProjectRoot}" }: the current file is not inside an open project folder
+editor-paste-link-skipped = The document changed before the paste finished; the files were saved, but no links were inserted
 editor-paste-clipboard-empty = The clipboard is empty
 editor-paste-clipboard-unavailable = Couldn’t write to the system clipboard
+editor-copied-image = Copied image
+editor-copy-image-failed = Couldn’t copy the image: { $error }
 editor-paste-copy-name = { $stem } copy{ $ext }
 editor-paste-copy-name-numbered = { $stem } copy { $number }{ $ext }
+
+editor-show-hex = Open as Hex
+editor-browse-hex = Browse Hex (Read-Only)
+hex-session-changed = The remote connection was lost or replaced. Reopen the file to continue.
+hex-version-unknown = Reading paused because the remote file’s modification time is unavailable
+editor-search-marketplace = Search for Plugins
+editor-encoding-hex = Hexadecimal
+hex-offset = Offset
+hex-page-open = Browse UTF-8 Pages
+hex-page-label = Paged UTF-8
+hex-page-previous = Previous
+hex-page-next = Next
+hex-page-range = Read-only UTF-8 · Bytes { $start }–{ $end } / { $size }
+hex-page-loading = Loading page…
+hex-page-selected = Current page selected. Copy includes only this page.
+hex-page-invalid = This page contains invalid UTF-8 or null bytes. Switch to hex to view it.
+hex-status-offset = Offset { $offset }
+hex-status-selected = Offset { $offset } · { $count } bytes selected
+hex-copy-too-large = The selection is larger than { $limit }, so it wasn't copied
+hex-copy-failed = Couldn’t read the selected bytes: { $error }
+hex-goto-title = Go to Offset
+hex-goto-placeholder = 0x4E, 78, or 0x10+8
+hex-goto-total = { $size } in total
+editor-readonly-hex = This view is read-only
+editor-definition-in-dependencies = “{ $name }” isn’t defined in the project; searching dependencies…
+
+## HTTP request files.
+
+editor-http-sending = Sending request…
+editor-http-cancel = Cancel Request
+editor-http-cancelled = Request canceled
+editor-http-received = Received { $status } in { $millis } ms
+editor-http-failed = Couldn’t send the request: { $error }
+editor-http-no-request = No request at the cursor
+editor-http-undefined-variable = Couldn’t send the request: the variable “{ $name }” isn’t defined
+editor-http-response-title = Response: { $request }
+editor-http-binary-body = { $size ->
+    [one] (Binary content, { $size } byte)
+   *[other] (Binary content, { $size } bytes)
+}
+editor-http-body-truncated = { $size ->
+    [one] (Showing the first { $shown } of { $size } byte)
+   *[other] (Showing the first { $shown } of { $size } bytes)
+}
+editor-http-curl-missing = curl wasn’t found
+editor-http-too-large = The response is too large
+
+## Pretty-printing and minifying JSON.
+
+editor-json-not-found = No JSON found
+editor-json-confirm-size = This will produce about { $size } of JSON text. Continue?
+editor-json-output-too-large = The formatted JSON exceeds the maximum text length on this platform. Select a smaller range and try again.
+editor-json-confirm-detail = The formatted text and undo history may use substantial memory. If memory is limited, cancel and select a smaller range.
+editor-json-confirm-changed = The document, selection, or formatting settings changed. JSON formatting was cancelled.
+editor-json-invalid = Couldn’t { $action ->
+        [compact] minify
+       *[pretty] pretty-print
+    } JSON: invalid syntax at line { $line }, column { $column }
+editor-json-incomplete = Couldn’t { $action ->
+        [compact] minify
+       *[pretty] pretty-print
+    } JSON: the content ends before the JSON is complete
+editor-json-too-deep = Couldn’t { $action ->
+        [compact] minify
+       *[pretty] pretty-print
+    } JSON: nesting is deeper than { $depth } levels
+editor-readonly-preview-locked = Editing in the preview is locked
+editor-lock-preview = Lock Editing
+editor-unlock-preview = Enable Editing
+
+## Fork local additions (merged)
+
+clipboard-history-empty = Clipboard history is empty
+
+clipboard-history-placeholder = Filter clipboard history and press Enter to paste…
+
+devtools-copied-value = Copied to clipboard: { $value }
+
+devtools-hash-copied = Copied { $algo }: { $hash }
+
+devtools-invalid-jwt = No valid JWT token found (expected header.payload.signature)
+
+devtools-invalid-properties = No valid Properties key-value pairs found
+
+devtools-invalid-yaml = Content is not valid YAML
+
+editor-check-clean = No problems found
+
+editor-check-failed = Check command “{ $command }” failed: { $error }
+
+editor-check-invalid-command = No check command is configured
+
+editor-check-run-failed = The check command “{ $command }” failed to run: { $error }
+
+editor-check-running = Checking, hang on…
+
+editor-copied-ai-context = Copied AI context
+
+editor-copied-markdown = Copied as Markdown code block
+
+editor-file-is-binary = This is a binary file
+
+editor-find-large-filter = The file is too large to show only matching lines
+
+editor-history-none = No local history for this file yet
+
+editor-history-read-failed = Failed to read the history entry: { $error }
+
+editor-history-side = Snapshot of { $time }
+
+editor-history-tab-title = Local History “{ $name }”
+
+editor-large-utf8-only = The file is too large; it can only be opened as UTF-8
+
+editor-log-tail-off = Log Tail disabled
+
+editor-log-tail-on = Log Tail enabled (auto-follow bottom & highlight ERROR/WARN)
+
+editor-open-with-default-app = Open with Default App
+
+editor-places-diagnostics = Problems
+
+editor-places-diagnostics-count = { $count ->
+        [one] { $count } problem
+       *[other] { $count } problems
+    }
+
+editor-places-folderdiff = Folder Comparison
+
+editor-places-folderdiff-count = { $count ->
+        [one] { $count } difference
+       *[other] { $count } differences
+    }
+
+editor-places-history = Local History
+
+editor-places-history-count = { $count ->
+        [one] { $count } save point
+       *[other] { $count } save points
+    }
+
+editor-places-todos = Tasks (TODO / FIXME)
+
+editor-places-todos-count = { $count ->
+        [one] { $count } task
+       *[other] { $count } tasks
+    }
+
+editor-rename-button = Rename
+
+editor-rename-done = Renamed “{ $old }” to “{ $new }”: { $count } occurrences in { $files } files
+
+editor-rename-failed = { $count } files failed to update
+
+editor-rename-invalid = “{ $name }” is not a valid identifier in this language
+
+editor-rename-label = Rename “{ $name }” to:
+
+editor-rename-new-label = New name
+
+editor-rename-title = Rename Symbol
+
+editor-sent-ai-context = Sent code and diagnostics context to terminal
+
+editor-todos-empty = No TODO / FIXME comments found
+
+editor-todos-failed = TODO scan incomplete. Could not read “{ $path }”: { $error }
+
+editor-todos-limited = TODO scan limit reached. Results may be incomplete.
+
+editor-todos-running = Scanning for TODO / FIXME comments…
+
+editor-todos-too-large = Cannot scan for TODO comments in a document larger than 512 KiB
+
+http-copied-curl = Copied request as cURL command
+
+http-env-none = No http-client.env.json environments found
+
+http-env-placeholder = Select HTTP environment (from http-client.env.json)
+
+http-env-switched = Switched HTTP environment to “{ $env }”
+
+http-env-vars-count = { $count } variables
+
+http-imported-curl = Imported cURL as HTTP request
+
+http-invalid-curl = No valid cURL command found
+
+http-no-request = No HTTP request found at cursor (e.g. GET https://...)
+
+http-run-failed = HTTP request failed: { $error }
+
+http-running = An HTTP request is already running…
+
+http-sending = Sending { $method } { $url }…
+
+lsp-code-action-applied = Applied code action: { $title }
+
+lsp-code-action-empty = No code actions available here
+
+lsp-code-action-failed = Couldn’t apply code action: { $error }
+
+lsp-code-action-placeholder = Select LSP Quick Fix (Code Action)
+
+lsp-definition-empty = LSP found no definition at cursor
+
+lsp-edit-invalid = Invalid or unsupported workspace edit
+
+lsp-edit-limit = Too many files or too much data to open for this fix
+
+lsp-edit-stale = The file or document version changed; request the fix again
+
+lsp-edit-unchanged = The code action made no changes
+
+lsp-hover-empty = No hover documentation at cursor
+
+lsp-not-installed = Language server “{ $server }” not found in PATH
+
+lsp-request-failed = Language server request failed
+
+lsp-restarted-idle = Stopped running LSP servers
+
+lsp-server-exited = Language server “{ $server }” exited unexpectedly: { $detail }
+
+lsp-started = Started language server “{ $server }”
+
+lsp-unsupported = No built-in LSP server configured for this language
+
+script-done = Script “{ $name }” finished
+
+script-folder-opened = Opened scripts folder: { $path }
+
+script-local-only = Local scripts cannot run in a remote workspace
+
+script-mode-notify = notify
+
+script-mode-output = output
+
+script-mode-replace = replace
+
+script-none-found = No user scripts found (run “Scripts: Open Scripts Folder & Guide” to set up)
+
+script-output-kept = Could not safely update the original document. Opened the output of “{ $name }” in a read-only tab.
+
+script-picker-placeholder = Select a user script plugin to run
+
+script-reloaded = Reloaded user scripts: { $count } found
+
+script-run-failed = Script “{ $name }” failed: { $error }
+
+script-running = A user script is already running…
+
+script-starting = Running script “{ $name }”…
+
+sql-done = SQL query finished: { $rows } rows ({ $ms } ms)
+
+sql-executing = Running SQL query…
+
+sql-invalid-dsn = Invalid SQL DSN: { $dsn }
+
+sql-no-dsn = No SQL connection found (add -- @dsn sqlite://... or configure .winc/sql.json)
+
+sql-no-query = No executable SQL statement found at cursor
+
+sql-run-failed = SQL query failed: { $error }
+
+sql-running = A SQL query is already running…
+
+tool-program-missing = Program “{ $program }” not found in PATH
+
+transform-invalid-base64 = Invalid Base64 string
+
+transform-invalid-json = Invalid JSON text
+
+transform-invalid-timestamp = Unrecognized timestamp or date (use Unix s/ms or YYYY-MM-DD HH:MM:SS)
+
+transform-invalid-url = Invalid URL encoding
+
+transform-invalid-utf8 = Decoded bytes are not valid UTF-8
+
+zen-mode-off = Exited Zen Mode
+
+zen-mode-on = Entered Zen Mode (press ⌘K Z to exit)

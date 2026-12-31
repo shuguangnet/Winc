@@ -1597,3 +1597,39 @@ settings-stepper-number = Enter a number
 settings-stepper-integer = Enter a whole number
 settings-stepper-precision = Use up to two decimal places
 settings-stepper-range = Enter a value in the range { $range }
+
+## Fork local additions (merged)
+
+settings-arthas-auto-compile = Auto-compile before upload
+
+settings-arthas-auto-compile-desc = Run incremental Maven or Gradle compile when .class files are missing or stale
+
+settings-arthas-boot-url = arthas-boot.jar URL
+
+settings-arthas-boot-url-default = Default official URL
+
+settings-arthas-boot-url-desc = Download URL when arthas-boot.jar isn’t preinstalled in Erda pods
+
+settings-arthas-configure = Configure…
+
+settings-arthas-oss = Aliyun OSS & Credentials
+
+settings-arthas-oss-desc = Configure Aliyun OSS URL, AccessKey (stored in OS keychain), and Erda download endpoint
+
+settings-arthas-use-redefine = Use redefine for hot swap
+
+settings-arthas-use-redefine-desc = When off, generates rollback-safe retransform commands by default
+
+settings-section-arthas = Arthas Hot Swap (Java / Erda)
+
+settings-system-proxy = Use System Proxy
+
+settings-system-proxy-desc = Use the system proxy for updates, Git, remote images and other network requests when no proxy environment variable is set
+
+settings-theme-name-vscode-dark-modern = VS Code Dark Modern
+
+settings-theme-name-vscode-dark-plus = VS Code Dark+
+
+settings-theme-name-vscode-light-modern = VS Code Light Modern
+
+settings-version-copied = Copied version { $version }

@@ -13,7 +13,6 @@ pub(super) mod conflict;
 pub(super) mod cursors;
 pub(crate) mod definition;
 pub(super) mod diagnostics;
-pub(super) mod todos;
 pub(super) mod editing;
 pub(super) mod find;
 pub(super) mod find_field;
@@ -32,6 +31,7 @@ pub(super) mod scrollbar;
 pub(super) mod snippet;
 pub(super) mod sticky;
 pub(super) mod symbols;
+pub(super) mod todos;
 
 /// 编辑区跨帧复用的缓存和待采用的计算结果。
 pub(crate) struct EditorCaches {

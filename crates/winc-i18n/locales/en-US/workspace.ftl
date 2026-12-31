@@ -770,8 +770,120 @@ workspace-picker-snippets = { $count ->
 workspace-picker-snippets-placeholder = Search snippets
 workspace-picker-no-matching-snippets = No matching snippets
 
-workspace-folderdiff-left = Only on the left
-workspace-folderdiff-right = Only on the right
+## Fork local additions (merged)
+
+arthas-busy = An Arthas compile & upload task is already running
+
+arthas-class-not-found = No .class files for { $class } found in { $dir }; compile the project first
+
+arthas-command-copied = Copied command: { $command }
+
+arthas-copied-erda = Uploaded { $class } ({ $count } .class) and copied Erda hot swap command
+
+arthas-copied-session = Uploaded { $class } ({ $count } .class) and copied Arthas session command
+
+arthas-failed = Arthas hot swap failed: { $error }
+
+arthas-no-build-root = Couldn’t find pom.xml or build.gradle in parent directories
+
+arthas-no-class = Couldn’t identify a Java class declaration in the current file
+
+arthas-no-method = Place the cursor inside a Java method first
+
+arthas-not-java = The active tab isn’t a Java source file
+
+arthas-oss-configure-first = Configure Aliyun OSS first; hot swap will continue automatically after saving
+
+arthas-oss-dialog-ak = AccessKey ID
+
+arthas-oss-dialog-ak-placeholder = LTAI5t...
+
+arthas-oss-dialog-download = Erda Download
+
+arthas-oss-dialog-download-placeholder = Optional internal endpoint, e.g. oss-cn-hangzhou-internal.aliyuncs.com
+
+arthas-oss-dialog-hint = Secret is stored in your OS keychain; optional Erda download host supports internal OSS endpoints
+
+arthas-oss-dialog-invalid-url = Enter a valid OSS URL such as https://bucket.oss-cn-hangzhou.aliyuncs.com/arthas
+
+arthas-oss-dialog-missing-ak = Enter your AccessKey ID
+
+arthas-oss-dialog-missing-sk = Enter your AccessKey Secret
+
+arthas-oss-dialog-sk = AccessKey Secret
+
+arthas-oss-dialog-sk-placeholder = Enter AccessKey Secret (stored in OS keychain)
+
+arthas-oss-dialog-title = Configure Arthas Aliyun OSS
+
+arthas-oss-dialog-url = OSS URL
+
+arthas-oss-dialog-url-placeholder = https://bucket.oss-cn-hangzhou.aliyuncs.com/arthas
+
+arthas-oss-dialog-use-redefine = Use redefine mode (unchecked defaults to rollback-safe retransform)
+
+arthas-oss-saved = Saved Arthas OSS settings
+
+arthas-oss-secret-save-failed = Couldn’t save AccessKey Secret to the system keychain
+
+arthas-remote-unsupported = Hot swap compile & upload isn’t supported for remote SSH files yet
+
+arthas-unsaved-file = Save the current Java file before generating hot swap commands
+
+arthas-uploading = Compiling and uploading { $class } to OSS…
+
+workspace-add-folder-remote = Adding folders isn’t supported for remote folders yet
+
+workspace-compare-clipboard-empty = Clipboard is empty
+
+workspace-compare-clipboard-label = Clipboard
+
+workspace-compare-selected-base = Selected “{ $name }” for compare
+
 workspace-folderdiff-changed = Different contents
+
+workspace-folderdiff-left = Only on the left
+
 workspace-folderdiff-nested = The folders are nested inside each other
+
+workspace-folderdiff-right = Only on the right
+
 workspace-folders-identical = The two folders have identical contents
+
+workspace-notice-resolve-conflicts = Resolve Conflicts
+
+workspace-picker-remote-pin-here = Pin This Folder
+
+workspace-picker-remote-pinned = Pinned
+
+workspace-picker-remote-unpin-here = Unpin This Folder
+
+workspace-remote-dialog-invalid-user = Invalid username
+
+workspace-remote-dialog-save-config = Save to ~/.ssh/config
+
+workspace-remote-dialog-user = User
+
+workspace-remote-dialog-user-placeholder = Optional; default local user or ssh config
+
+workspace-remote-saved-config = Saved { $host } to ~/.ssh/config
+
+workspace-search-editor-title-empty = Search Results
+
+workspace-tag-hint = From { $commit } · { common-key-enter } Create
+
+workspace-tag-placeholder = Tag name
+
+workspace-tag-title = New Tag
+
+workspace-tip-commit-history = Recent commit messages
+
+workspace-tip-commit-push = Commit and push
+
+workspace-tip-stage-change = Stage this change
+
+workspace-tip-stage-line = Stage this line
+
+workspace-tip-unstage-change = Unstage this change
+
+workspace-tip-unstage-line = Unstage this line

@@ -141,3 +141,27 @@ terminal-run-file-unsupported = 无法在终端中运行「{ $name }」：不支
 terminal-run-menu-running = 运行中 · { $command }
 terminal-split-group = { $count } 个终端
 terminal-git-editor-new-only = 已打开的终端仍使用原来的 git 编辑器
+
+## Fork local additions (merged)
+
+terminal-hide-panel = 隐藏终端面板
+
+terminal-history-current-dir = 当前目录
+
+terminal-history-empty = 暂无终端历史命令
+
+terminal-history-hint = Enter 填入 · Ctrl+Enter 运行
+
+terminal-history-hint-mac = ↩ 填入 · ⌘↩ 运行
+
+terminal-history-no-match = 没有匹配的历史命令
+
+terminal-history-placeholder = 搜索终端历史命令…
+
+terminal-notice-view = 查看终端
+
+terminal-run-config-problem = 运行配置（.winc/run.json）：{ $problem }
+
+terminal-run-remote = 远端主机上的目录没有运行配置
+
+terminal-show-panel = 显示终端面板

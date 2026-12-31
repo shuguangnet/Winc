@@ -1567,3 +1567,39 @@ settings-stepper-number = 请输入有效的数值
 settings-stepper-integer = 请输入整数
 settings-stepper-precision = 最多保留两位小数
 settings-stepper-range = 请输入 { $range } 范围内的数值
+
+## Fork local additions (merged)
+
+settings-arthas-auto-compile = 上传前自动增量编译
+
+settings-arthas-auto-compile-desc = 目标 .class 缺失或源码更新时自动运行 Maven / Gradle 增量编译
+
+settings-arthas-boot-url = arthas-boot.jar 地址
+
+settings-arthas-boot-url-default = 默认官方地址
+
+settings-arthas-boot-url-desc = Erda 容器未预装 Arthas 时的下载地址，内网隔离环境可填内网 OSS 链接
+
+settings-arthas-configure = 配置…
+
+settings-arthas-oss = 阿里云 OSS 地址与凭据
+
+settings-arthas-oss-desc = 配置热部署上传的阿里云 OSS 地址、AccessKey（存入钥匙串）与 Erda 内网下载域名
+
+settings-arthas-use-redefine = 热部署使用 redefine 模式
+
+settings-arthas-use-redefine-desc = 关闭时默认生成可查看状态与回滚的 retransform 命令
+
+settings-section-arthas = Arthas 热部署（Java / Erda）
+
+settings-system-proxy = 使用系统代理
+
+settings-system-proxy-desc = 没有设置代理环境变量时，检查更新、Git、网络图片等联网操作使用系统代理
+
+settings-theme-name-vscode-dark-modern = VS Code 深色现代
+
+settings-theme-name-vscode-dark-plus = VS Code Dark+
+
+settings-theme-name-vscode-light-modern = VS Code 浅色现代
+
+settings-version-copied = 已复制版本号 { $version }

@@ -30,8 +30,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::time::Duration;
 
 use environment::Vars;
 
@@ -81,8 +81,7 @@ impl Shell {
     /// 格式化、git、LSP、诊断、SQL 和本地脚本共用同一个实例，登录 shell 只运行一次。
     /// 第一次调用时才开始取得环境；应用启动后应在后台调用 [`Shell::resolve`]。
     pub fn shared() -> &'static Shell {
-        static SHARED: std::sync::LazyLock<Shell> =
-            std::sync::LazyLock::new(Shell::default);
+        static SHARED: std::sync::LazyLock<Shell> = std::sync::LazyLock::new(Shell::default);
         &SHARED
     }
 

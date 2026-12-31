@@ -215,3 +215,11 @@ preview-tool-strike = Strikethrough
 preview-tool-code = Inline Code
 preview-tool-highlight = Highlight
 preview-tool-link = Link
+
+## Fork local additions (merged)
+
+preview-browser-open = Open in Browser
+
+preview-markdown-code-copied = Copied code
+
+preview-pdf-unsupported = PDF preview isn’t supported on this system

@@ -166,3 +166,27 @@ terminal-split-group = { $count ->
    *[other] { $count } terminals
 }
 terminal-git-editor-new-only = Open terminals keep their previous git editor
+
+## Fork local additions (merged)
+
+terminal-hide-panel = Hide terminal panel
+
+terminal-history-current-dir = This folder
+
+terminal-history-empty = No terminal command history yet
+
+terminal-history-hint = Enter Insert · Ctrl+Enter Run
+
+terminal-history-hint-mac = ↩ Insert · ⌘↩ Run
+
+terminal-history-no-match = No matching commands
+
+terminal-history-placeholder = Search terminal command history…
+
+terminal-notice-view = View Terminal
+
+terminal-run-config-problem = Run configurations (.winc/run.json): { $problem }
+
+terminal-run-remote = Folders on a remote host have no run configurations
+
+terminal-show-panel = Show terminal panel

@@ -62,8 +62,6 @@ pub(crate) struct DiagnosticsState {
     pub(in crate::app) todo_cancel: Option<Cancel>,
     /// 全部诊断（错误在前，同级按路径与行号排序）。
     pub items: Vec<Diagnostic>,
-    /// 按规范路径索引的各文件诊断，供编辑区绘制波浪线 O(1) 查询。
-    pub by_file: HashMap<PathBuf, Vec<Diagnostic>>,
     /// 错误总数。
     pub errors: usize,
     /// 警告总数。
@@ -98,67 +96,14 @@ impl DiagnosticsState {
         });
         let mut errors = 0usize;
         let mut warnings = 0usize;
-        let mut by_file: HashMap<PathBuf, Vec<Diagnostic>> = HashMap::new();
         for d in &list {
             match d.level {
                 DiagnosticLevel::Error => errors += 1,
                 DiagnosticLevel::Warning => warnings += 1,
                 DiagnosticLevel::Info => {}
             }
-            by_file.entry(d.path.clone()).or_default().push(d.clone());
         }
         self.items = list;
-        self.by_file = by_file;
-        self.errors = errors;
-        self.warnings = warnings;
-        self.cursor = 0;
-    }
-
-    /// 替换单个文件的诊断并增量更新全量列表和错误/警告计数（供 LSP `publishDiagnostics` 使用）。
-    pub(crate) fn replace_file(&mut self, path: &Path, mut list: Vec<Diagnostic>) {
-        let norm = normalize_path(path);
-        if list.is_empty() && !self.by_file.contains_key(&norm) {
-            return;
-        }
-        for d in &mut list {
-            d.path = norm.clone();
-        }
-        if let Some(existing) = self.by_file.get(&norm)
-            && existing.as_slice() == list.as_slice()
-        {
-            return;
-        }
-        if list.is_empty() {
-            self.by_file.remove(&norm);
-        } else {
-            self.by_file.insert(norm, list);
-        }
-        self.rebuild_from_files();
-    }
-
-    fn rebuild_from_files(&mut self) {
-        let mut items: Vec<Diagnostic> = self
-            .by_file
-            .values()
-            .flat_map(|v| v.iter().cloned())
-            .collect();
-        items.sort_by(|a, b| {
-            a.level
-                .cmp(&b.level)
-                .then_with(|| a.path.cmp(&b.path))
-                .then_with(|| a.line.cmp(&b.line))
-                .then_with(|| a.col.cmp(&b.col))
-        });
-        let mut errors = 0usize;
-        let mut warnings = 0usize;
-        for d in &items {
-            match d.level {
-                DiagnosticLevel::Error => errors += 1,
-                DiagnosticLevel::Warning => warnings += 1,
-                DiagnosticLevel::Info => {}
-            }
-        }
-        self.items = items;
         self.errors = errors;
         self.warnings = warnings;
         self.cursor = 0;
@@ -286,22 +231,6 @@ impl App {
         self.request_redraw();
     }
 
-    /// 点击状态栏诊断计数：已有诊断时打开问题列表，否则触发一次检查。
-    pub(in crate::app) fn open_problems(&mut self) {
-        if self.diagnostics.items.is_empty() {
-            self.run_checks();
-            return;
-        }
-        let root = self
-            .editor
-            .root()
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
-        let places = diagnostics_to_places(&root, &self.diagnostics.items);
-        self.show_places(PlacesKind::Diagnostics, String::new(), places);
-        self.request_redraw();
-    }
-
     /// 跳转到下一个（`forward == true`）或上一个问题（`F8` / `⇧F8`），并在光标处弹出诊断说明气泡。
     pub(in crate::app) fn step_problem(&mut self, forward: bool) {
         let total = self.diagnostics.items.len();
@@ -369,20 +298,6 @@ impl App {
             app.jump_to(line, col, 0);
             app.hint_at_name(msg);
         });
-    }
-
-    /// 返回路径 `path` 对应的所有诊断切片（供编辑区绘制波浪线与悬停提示）。
-    pub(crate) fn diagnostics_for(&self, path: &Path) -> &[Diagnostic] {
-        if let Some(list) = self.diagnostics.by_file.get(path) {
-            return list;
-        }
-        if let Some(root) = self.editor.root()
-            && let Ok(rel) = path.strip_prefix(root)
-            && let Some(list) = self.diagnostics.by_file.get(rel)
-        {
-            return list;
-        }
-        &[]
     }
 }
 
@@ -820,13 +735,11 @@ src/app.py:10:1: W291 trailing whitespace
         assert_eq!(list[1].line, 9);
 
         let mut state = DiagnosticsState::default();
-        let file = Path::new("/repo/src/app.py");
-        // 对未知文件推送空诊断直接早退
-        state.replace_file(file, Vec::new());
+        state.set(Vec::new());
         assert!(state.items.is_empty());
-        state.replace_file(file, list);
+        state.set(list);
         assert_eq!((state.errors, state.warnings), (1, 1));
-        state.replace_file(file, Vec::new());
+        state.set(Vec::new());
         assert!(state.items.is_empty());
         assert_eq!((state.errors, state.warnings), (0, 0));
     }
@@ -837,7 +750,7 @@ src/app.py:10:1: W291 trailing whitespace
         editor
             .open_folder(Path::new(env!("CARGO_MANIFEST_DIR")))
             .unwrap();
-        let mut app = App::new(editor, None, Bench::from_env(), Config::default());
+        let mut app = App::for_test(editor, Config::default());
         let root = app.editor.root().unwrap().to_path_buf();
         let file = root.join("src/lib.rs");
         let cancel = Cancel::default();

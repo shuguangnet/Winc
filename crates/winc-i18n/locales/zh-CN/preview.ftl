@@ -208,3 +208,11 @@ preview-tool-strike = 删除线
 preview-tool-code = 行内代码
 preview-tool-highlight = 高亮
 preview-tool-link = 链接
+
+## Fork local additions (merged)
+
+preview-browser-open = 在浏览器中打开
+
+preview-markdown-code-copied = 已复制代码
+
+preview-pdf-unsupported = 当前系统不支持预览 PDF

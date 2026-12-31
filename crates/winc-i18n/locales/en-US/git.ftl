@@ -71,20 +71,6 @@ git-history-card-files = { $count ->
 git-history-card-added = +{ $count }
 git-history-card-removed = −{ $count }
 git-history-card-failed = Couldn’t read the changed files
-git-graph-title = Commits
-git-graph-fetch-tip = Fetch remote updates without merging them
-git-graph-pull-tip = Pull commits from “{ $upstream }”
-git-graph-push-tip = Push the commits “{ $upstream }” is missing
-git-graph-no-upstream = This branch has no upstream yet. Pushing publishes it
-git-graph-compare-tip = Against “{ $base }”: { $ahead } ahead, { $behind } behind; ahead commits are green, behind are blue. Click to change the base
-git-graph-compare-same = Against “{ $base }”: both sides match. Click to change the base
-git-graph-compare-auto = Automatic (upstream { $upstream })
-git-graph-compare = Compare
-git-graph-compare-none = Choose a base to compare with
-git-graph-no-remote = This repository has no remote
-git-graph-compare-auto-none = Automatic (no upstream branch)
-git-graph-compare-log = Compare the Changed Files in the Log
-git-graph-files-loading = Loading the changed files…
 git-stash-group = Stashes
 git-peek-more-files = { $count ->
     [one] { $count } more file
@@ -110,12 +96,6 @@ git-stash-drop-confirm = Drop stash “{ $name }”?
 git-stash-gone = This stash no longer exists
 git-stash-drop-confirm-detail = The changes in this stash can’t be recovered after it’s dropped.
 git-stash-drop-confirm-button = Drop
-git-stash-take-file-confirm = Take “{ $name }” out of this stash?
-git-stash-take-file-confirm-detail = The file in the working tree is replaced by the stashed version, so uncommitted changes to it are lost. The stash itself stays as it is.
-git-stash-take-file-confirm-button = Take
-git-stash-take-deletion-confirm = This stash deleted “{ $name }”. Remove the file as well?
-git-stash-take-deletion-confirm-detail = The file is removed from the working tree and the removal is staged, so uncommitted changes to it are lost. The stash itself stays as it is.
-git-stash-take-deletion-confirm-button = Remove
 
 ## Background Git operations: what is running, and messages when it finishes
 
@@ -131,7 +111,6 @@ git-op-exclude = adding “{ $pattern }” to .git/info/exclude
 git-ignore-tracked-folder = This folder contains tracked files and can’t be ignored as a whole
 git-op-stash-apply = applying stash “{ $name }”
 git-op-stash-pop = popping stash “{ $name }”
-git-op-stash-take-file = taking “{ $name }” out of the stash
 git-op-continue-merge = continuing the merge
 git-op-continue-rebase = continuing the rebase
 git-op-continue-cherry-pick = continuing the cherry-pick
@@ -362,18 +341,7 @@ git-log-expand-branches = Expand All Branches
 git-log-collapse-branches = Collapse All Branches
 git-compare-title = Compare Two Versions
 git-compare-range-title = Changes of { $count } Selected Commits
-git-log-path-title = Filter by Path
-git-log-path-label = Path
-git-log-path-placeholder = Relative to the repository root, e.g. src/app or *.rs
-git-log-path-button = Filter
-git-log-author-title = Filter by Author
-git-log-author-label = Author
-git-log-author-placeholder = Part of a name or an email address, e.g. 张伟 or @example.com
-git-log-author-button = Filter
-git-log-since-title = Filter by Date
-git-log-since-label = Since
-git-log-since-placeholder = 2024-01-01, 3 weeks ago, last monday
-git-log-since-button = Filter
+git-log-path-placeholder = Search paths or enter a pattern, e.g. *.rs
 git-log-filter-date = Date
 git-log-filter-path = Path
 git-log-filter-branches = { $count } branches
@@ -401,11 +369,6 @@ git-compare-forked = Since the fork at { $commit }
 git-compare-branches-unchanged = No changes since the fork
 git-compare-swap = Swap Sides
 git-compare-no-fork = No fork point between the two branches was found
-git-compare-bad-base = Cannot compare with “{ $base }”
-git-log-hint-select-file = Select File
-git-log-hint-open-diff = Open Diff
-git-log-hint-return = Back
-git-log-hint-file-list = File List
 git-log-hint-exit-compare = Exit Compare
 git-log-hint-exit-multi = Exit Multi-Select
 
@@ -841,8 +804,7 @@ git-log-select-hint = to toggle
 git-log-select-clear = Clear
 git-log-select-apply = Apply
 git-log-select-empty = No matches
-git-log-branch-picker-placeholder = Search branches, tags or type a revision such as HEAD~3
-git-log-branch-revision-row = Filter by “{ $name }”
+git-log-branch-picker-placeholder = Search branches by name
 git-log-filter-author = Author
 git-log-filter-file = File { $path }
 git-log-clear-filter = Clear Filter
@@ -1091,9 +1053,6 @@ git-log-files-changed = { $count ->
     [one] { $count } file changed
    *[other] { $count } files changed
 }
-git-log-files-changed-of = { $shown } of { $total } files
-git-log-files-no-match = No matching files
-git-log-find-file = Find file
 git-log-file-binary = Binary
 
 ## Blame
@@ -1221,3 +1180,249 @@ git-op-mark-resolved-many = { $count ->
     [one] Mark { $count } file as resolved
    *[other] Mark { $count } files as resolved
 }
+
+## Fork local additions (merged)
+
+git-change-staged = Staged the change
+
+git-change-unstaged = Unstaged the change
+
+git-compare-bad-base = Cannot compare with “{ $base }”
+
+git-conflict-banner-only = { $count ->
+    [one] 1 file has conflicts · Click to resolve
+   *[other] { $count } files have conflicts · Click to resolve
+}
+
+git-conflict-banner-resolved = Conflicts resolved · Click to open
+
+git-conflict-banner-tip = Open the conflicted file and jump to the first conflict to edit manually
+
+git-conflict-detected-notice = { $count ->
+    [one] 1 file has conflicts. Opened at the conflict marker so you can edit and resolve it
+   *[other] { $count } files have conflicts. Opened the first file at the conflict marker so you can edit and resolve it
+}
+
+git-diff-submodule = “{ $name }” is a submodule; no diff is shown
+
+git-graph-compare = Compare
+
+git-graph-compare-auto = Automatic (upstream { $upstream })
+
+git-graph-compare-auto-none = Automatic (no upstream branch)
+
+git-graph-compare-auto-short = Auto
+
+git-graph-compare-log = Compare the Changed Files in the Log
+
+git-graph-compare-none = Choose a base to compare with
+
+git-graph-compare-same = Against “{ $base }”: both sides match. Click to change the base
+
+git-graph-compare-tip = Against “{ $base }”: { $ahead } ahead, { $behind } behind; ahead commits are green, behind are blue. Click to change the base
+
+git-graph-fetch-tip = Fetch remote updates without merging them
+
+git-graph-files-loading = Loading the changed files…
+
+git-graph-focus-head-tip = Focus on HEAD commit
+
+git-graph-no-remote = This repository has no remote
+
+git-graph-no-upstream = This branch has no upstream yet. Pushing publishes it
+
+git-graph-open-history-tip = Open Full Git History
+
+git-graph-pull-tip = Pull commits from “{ $upstream }”
+
+git-graph-push-tip = Push the commits “{ $upstream }” is missing
+
+git-graph-title = Commits
+
+git-ignore-done = Added to .gitignore: { $pattern }
+
+git-ignore-failed = Couldn’t write .gitignore: { $error }
+
+git-inline-blame-off = Inline Git Blame disabled
+
+git-inline-blame-on = Inline Git Blame enabled
+
+git-log-author-button = Filter
+
+git-log-author-label = Author
+
+git-log-author-placeholder = Part of a name or an email address, e.g. 张伟 or @example.com
+
+git-log-author-title = Filter by Author
+
+git-log-branch-filter = Filter branches
+
+git-log-branch-revision-row = Filter by “{ $name }”
+
+git-log-clear-button = Clear
+
+git-log-close-details = Close the detail view
+
+git-log-compare-base-badge = Compare Base
+
+git-log-copy-commit-text = Copy commit text
+
+git-log-file-btn-history = History
+
+git-log-file-btn-previous = Previous
+
+git-log-file-btn-previous-tip = Compare file with previous commit
+
+git-log-file-btn-view = View
+
+git-log-file-btn-workspace = Workspace
+
+git-log-file-view-at-commit = View File Content
+
+git-log-files-changed-of = { $shown } of { $total } files
+
+git-log-files-fold-all-tip = Collapse or Expand All Folders
+
+git-log-files-no-match = No matching files
+
+git-log-filter-by-author = Filter by author
+
+git-log-find-file = Find file
+
+git-log-hint-click = Click
+
+git-log-hint-cmd-click = { $key }-Click
+
+git-log-hint-compare = Compare
+
+git-log-hint-double-click = Double-Click
+
+git-log-hint-file-list = File List
+
+git-log-hint-go-back = Back
+
+git-log-hint-open-diff = Open Diff
+
+git-log-hint-return = Back
+
+git-log-hint-select-file = Select File
+
+git-log-hint-view-commit = View Single Commit
+
+git-log-layout-toggle-side = Switch to Side-by-Side View
+
+git-log-layout-toggle-stack = Switch to Top-Bottom Split View
+
+git-log-on-date = on { $date }
+
+git-log-path-button = Filter
+
+git-log-path-label = Path
+
+git-log-path-title = Filter by Path
+
+git-log-ref-checkout-tip = Checkout branch “{ $name }”
+
+git-log-ref-remove-branch-tip = Remove branch “{ $name }”
+
+git-log-ref-remove-remote-confirm = Remove remote branch “{ $name }”?
+
+git-log-ref-remove-remote-confirm-detail = This deletes the branch on the remote repository.
+
+git-log-ref-remove-remote-tip = Remove remote branch “{ $name }”
+
+git-log-ref-remove-tag-tip = Remove tag “{ $name }”
+
+git-log-refresh-button = Refresh
+
+git-log-reset-soft-confirm = Soft reset “{ $branch }” to { $commit }?
+
+git-log-reset-soft-confirm-button = Soft Reset
+
+git-log-reset-soft-confirm-detail = All affected files will be kept in your local workspace and staging area.
+
+git-log-row-branch = +Branch
+
+git-log-row-branch-tip = Create a new branch from here
+
+git-log-row-copy-hash = Copy hash to clipboard
+
+git-log-row-hard = Hard
+
+git-log-row-hard-tip = Hard reset to this commit
+
+git-log-row-more = More
+
+git-log-row-more-tip = Cherry pick, Compare, etc
+
+git-log-row-soft = Soft
+
+git-log-row-soft-tip = Soft reset to this commit
+
+git-log-row-tag = +Tag
+
+git-log-row-tag-tip = Create a new tag
+
+git-log-search-button = Search
+
+git-log-selected-for-compare = Selected { $commit } for comparison
+
+git-log-since-button = Filter
+
+git-log-since-label = Since
+
+git-log-since-placeholder = 2024-01-01, 3 weeks ago, last monday
+
+git-log-since-title = Filter by Date
+
+git-op-stash-take-file = taking “{ $name }” out of the stash
+
+git-permalink-copied = Copied Git permalink
+
+git-permalink-no-remote = No origin remote URL configured for this repository
+
+git-permalink-not-in-repo = Current file is not in a Git repository
+
+git-pull-rebase-button = Pull --rebase
+
+git-pull-rebase-button-short = Pull --rebase
+
+git-pull-rebase-tip = Run git pull --rebase to replay local commits onto upstream
+
+git-pull-rebase-tip-conflict = Resolve or abort the current conflict first
+
+git-pull-rebase-tip-no-remote = Add a remote repository before pulling
+
+git-pull-rebase-tip-upstream = Pull with rebase from { $upstream } (git pull --rebase)
+
+git-push-confirm-publish = Publish to { $remote }?
+
+git-push-confirm-publish-detail = “{ $branch }” will be pushed to { $target } and set as its upstream.
+
+git-push-confirm-push = Push to { $upstream }?
+
+git-push-confirm-push-detail = { $count ->
+    [one] 1 commit will be pushed to { $target }.
+   *[other] { $count } commits will be pushed to { $target }.
+}
+
+git-rollback-nothing-checked = Select the files to roll back first
+
+git-stash-more-files = { $count ->
+    [one] { $count } more file
+   *[other] { $count } more files
+}
+
+git-stash-no-files = This stash has no changes to show
+
+git-stash-take-deletion-confirm = This stash deleted “{ $name }”. Remove the file as well?
+
+git-stash-take-deletion-confirm-button = Remove
+
+git-stash-take-deletion-confirm-detail = The file is removed from the working tree and the removal is staged, so uncommitted changes to it are lost. The stash itself stays as it is.
+
+git-stash-take-file-confirm = Take “{ $name }” out of this stash?
+
+git-stash-take-file-confirm-button = Take
+
+git-stash-take-file-confirm-detail = The file in the working tree is replaced by the stashed version, so uncommitted changes to it are lost. The stash itself stays as it is.

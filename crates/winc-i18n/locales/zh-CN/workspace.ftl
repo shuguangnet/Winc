@@ -649,8 +649,120 @@ workspace-picker-snippets = { $count } 个代码片段
 workspace-picker-snippets-placeholder = 搜索代码片段
 workspace-picker-no-matching-snippets = 没有匹配的代码片段
 
-workspace-folderdiff-left = 仅左侧
-workspace-folderdiff-right = 仅右侧
+## Fork local additions (merged)
+
+arthas-busy = 正在执行 Arthas 编译上传，请稍候
+
+arthas-class-not-found = 未在 { $dir } 中找到 { $class } 对应的 .class 文件，请先编译项目
+
+arthas-command-copied = 已复制命令：{ $command }
+
+arthas-copied-erda = 已上传 { $class }（{ $count } 个 .class）并复制 Erda 一键热部署命令
+
+arthas-copied-session = 已上传 { $class }（{ $count } 个 .class）并复制 Arthas 会话热部署命令
+
+arthas-failed = Arthas 热部署失败：{ $error }
+
+arthas-no-build-root = 未在当前文件上级目录找到 pom.xml 或 build.gradle
+
+arthas-no-class = 未在当前 Java 文件中识别到类声明
+
+arthas-no-method = 请先将光标移至 Java 方法体内再生成该方法命令
+
+arthas-not-java = 当前活动标签不是 Java 源码文件
+
+arthas-oss-configure-first = 请先配置阿里云 OSS 地址与凭据，保存后将自动生成热部署命令
+
+arthas-oss-dialog-ak = AccessKey ID
+
+arthas-oss-dialog-ak-placeholder = LTAI5t...
+
+arthas-oss-dialog-download = Erda 下载域名
+
+arthas-oss-dialog-download-placeholder = 可选：内网域名如 oss-cn-hangzhou-internal.aliyuncs.com
+
+arthas-oss-dialog-hint = Secret 保存于系统凭据库，不写入配置文件；Erda 下载域名可填内网 OSS 地址
+
+arthas-oss-dialog-invalid-url = 请填写完整 OSS 地址，如 https://bucket.oss-cn-hangzhou.aliyuncs.com/arthas
+
+arthas-oss-dialog-missing-ak = 请填写 AccessKey ID
+
+arthas-oss-dialog-missing-sk = 请填写 AccessKey Secret
+
+arthas-oss-dialog-sk = AccessKey Secret
+
+arthas-oss-dialog-sk-placeholder = 输入 AccessKey Secret（安全存入系统钥匙串）
+
+arthas-oss-dialog-title = 配置 Arthas 阿里云 OSS
+
+arthas-oss-dialog-url = OSS 地址
+
+arthas-oss-dialog-url-placeholder = https://bucket.oss-cn-hangzhou.aliyuncs.com/arthas
+
+arthas-oss-dialog-use-redefine = 使用 redefine 模式（不勾选则默认使用可回滚的 retransform）
+
+arthas-oss-saved = 已保存 Arthas OSS 配置
+
+arthas-oss-secret-save-failed = 无法将 AccessKey Secret 保存到系统凭据库
+
+arthas-remote-unsupported = 暂不支持对远端 SSH 主机上的 Java 文件直接编译上传
+
+arthas-unsaved-file = 请先将当前 Java 文件保存到磁盘
+
+arthas-uploading = 正在编译并上传 { $class } 到 OSS…
+
+workspace-add-folder-remote = 远端目录暂不支持添加目录
+
+workspace-compare-clipboard-empty = 剪贴板为空，无法比较
+
+workspace-compare-clipboard-label = 剪贴板
+
+workspace-compare-selected-base = 已选择「{ $name }」作为比较基准
+
 workspace-folderdiff-changed = 内容不同
+
+workspace-folderdiff-left = 仅左侧
+
 workspace-folderdiff-nested = 两个目录相互嵌套，无法比较
+
+workspace-folderdiff-right = 仅右侧
+
 workspace-folders-identical = 两个目录的内容一致
+
+workspace-notice-resolve-conflicts = 查看冲突
+
+workspace-picker-remote-pin-here = 置顶此目录
+
+workspace-picker-remote-pinned = 已置顶
+
+workspace-picker-remote-unpin-here = 取消置顶此目录
+
+workspace-remote-dialog-invalid-user = 用户名无效
+
+workspace-remote-dialog-save-config = 保存到 ~/.ssh/config
+
+workspace-remote-dialog-user = 用户名
+
+workspace-remote-dialog-user-placeholder = 可选，留空时使用本机用户或 ssh 配置
+
+workspace-remote-saved-config = 已将 { $host } 保存到 ~/.ssh/config
+
+workspace-search-editor-title-empty = 搜索结果
+
+workspace-tag-hint = 基于 { $commit } · { common-key-enter } 创建
+
+workspace-tag-placeholder = 标签名称
+
+workspace-tag-title = 新建标签
+
+workspace-tip-commit-history = 最近的提交信息
+
+workspace-tip-commit-push = 提交并推送
+
+workspace-tip-stage-change = 暂存此更改
+
+workspace-tip-stage-line = 暂存此行
+
+workspace-tip-unstage-change = 取消暂存此更改
+
+workspace-tip-unstage-line = 取消暂存此行

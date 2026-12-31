@@ -188,8 +188,6 @@ menu-git-commit-dir = 提交目录…
 menu-git-commit-selected = 提交所选项…
 menu-git-roll-back = 回滚
 menu-git-stash-files = 储藏…
-menu-git-stash-take-file = 只取这个文件
-menu-git-stash-take-deletion = 只删这个文件
 menu-git-ignore = 加入 .gitignore
 menu-git-exclude = 加入 .git/info/exclude
 menu-git-ignore-file = 此文件
@@ -199,8 +197,6 @@ menu-git-ignore-folder = 所在的目录
 menu-git-roll-back-change = 回滚此处更改
 menu-git-file-history = 显示文件历史
 menu-git-blame = 逐行追溯
-menu-editor-history = 本地历史…
-menu-compare-folders = 比较目录
 menu-git-stash = 储藏更改…
 menu-log-checkout = 签出提交
 menu-log-new-worktree = 在新工作树中签出此提交
@@ -231,17 +227,10 @@ menu-log-compare-with-local = 与本地版本比较
 menu-log-restore-file = 恢复此版本
 menu-log-copy-message = 复制提交说明
 menu-log-compare-worktree = 与本地工作区比较
-menu-graph-show-in-log = 在日志中查看
-menu-graph-open-files = 展开改动的文件
-menu-graph-hide-files = 收起文件列表
 menu-log-compare-revision = 与指定版本比较…
 menu-log-go-to = 转到提交号、分支或标签…
 menu-log-show-in-log = 在日志中显示
 menu-log-all-dates = 全部日期
-menu-log-all-paths = 全部路径
-menu-log-other-path = 其他路径…
-menu-log-other-author = 其他作者…
-menu-log-other-date = 其他时间…
 menu-log-last-day = 最近 24 小时
 menu-log-last-days = 最近 { $count } 天
 menu-log-last-year = 最近一年
@@ -331,3 +320,63 @@ menu-md-block-callout-tip = 技巧
 menu-md-block-callout-important = 重要
 menu-md-block-callout-warning = 警告
 menu-md-block-callout-caution = 注意
+
+## Fork local additions (merged)
+
+menu-arthas = Arthas 热部署与诊断 (Erda)
+
+menu-commit-roll-back = 回滚勾选的文件
+
+menu-compare-folders = 比较目录
+
+menu-compare-with-selected = 与已选项目进行比较
+
+menu-editor-history = 本地历史…
+
+menu-form-base-current-branch = { $branch }（当前分支）
+
+menu-form-base-current-commit = 当前提交
+
+menu-git-local-branches = 本地分支
+
+menu-git-remote-branches = 远程分支
+
+menu-git-stage-hunk = 暂存此处更改
+
+menu-git-stash-take-deletion = 只删这个文件
+
+menu-git-stash-take-file = 只取这个文件
+
+menu-git-unstage-hunk = 取消暂存此处更改
+
+menu-graph-hide-files = 收起文件列表
+
+menu-graph-open-files = 展开改动的文件
+
+menu-graph-show-in-log = 在日志中查看
+
+menu-log-all-authors = 全部作者
+
+menu-log-all-branches = 全部分支
+
+menu-log-all-paths = 全部路径
+
+menu-log-compare-selected = 与已选提交比较
+
+menu-log-compare-selected-with = 与 { $commit } 比较
+
+menu-log-merge = 合并此提交到当前分支
+
+menu-log-other-author = 其他作者…
+
+menu-log-other-date = 其他时间…
+
+menu-log-other-path = 其他路径…
+
+menu-log-rebase = 将当前分支变基到此提交
+
+menu-log-select-for-compare = 选择用于比较
+
+menu-select-for-compare = 选择以进行比较
+
+menu-terminal-history = 历史命令…

@@ -68,20 +68,6 @@ git-history-card-files = { $count } 个文件
 git-history-card-added = +{ $count }
 git-history-card-removed = −{ $count }
 git-history-card-failed = 无法读取更改的文件
-git-graph-title = 提交图
-git-graph-fetch-tip = 获取远程更新（不合并到本地分支）
-git-graph-pull-tip = 拉取「{ $upstream }」的提交
-git-graph-push-tip = 推送「{ $upstream }」缺少的提交
-git-graph-no-upstream = 还没有上游分支：推送一次就发布分支
-git-graph-compare-tip = 与「{ $base }」对比：领先 { $ahead } 个、落后 { $behind } 个提交；绿色是本地独有的、蓝色是线上独有的；点击更换基准
-git-graph-compare-same = 与「{ $base }」对比：两边一致；点击更换基准
-git-graph-compare-auto = 自动（上游 { $upstream }）
-git-graph-compare = 对比
-git-graph-compare-none = 选择对比的基准
-git-graph-no-remote = 没有远程仓库
-git-graph-compare-auto-none = 自动（没有上游分支）
-git-graph-compare-log = 在日志中比较改动的文件
-git-graph-files-loading = 正在读取改动的文件…
 git-stash-group = 储藏
 git-peek-more-files = 还有 { $count } 个文件
 git-stash-more = 另有 { $count } 个储藏…
@@ -97,12 +83,6 @@ git-stash-drop-confirm = 要删除储藏「{ $name }」吗？
 git-stash-gone = 此储藏已不存在
 git-stash-drop-confirm-detail = 删除后，此储藏中的更改将无法恢复。
 git-stash-drop-confirm-button = 删除
-git-stash-take-file-confirm = 要取出储藏里的「{ $name }」吗？
-git-stash-take-file-confirm-detail = 工作区里的这个文件会被储藏里的版本覆盖，它尚未提交的改动会丢失。储藏本身不变。
-git-stash-take-file-confirm-button = 取出
-git-stash-take-deletion-confirm = 储藏里删掉了「{ $name }」，要一并删掉工作区里的它吗？
-git-stash-take-deletion-confirm-detail = 工作区里的这个文件会被删掉，删除进入暂存区；它尚未提交的改动会丢失。储藏本身不变。
-git-stash-take-deletion-confirm-button = 删除
 
 ## 后台的 Git 操作：做的是什么，以及做完后的提示
 
@@ -118,7 +98,6 @@ git-op-exclude = 将「{ $pattern }」加入 .git/info/exclude
 git-ignore-tracked-folder = 此目录包含已跟踪的文件，不能整体忽略
 git-op-stash-apply = 应用储藏「{ $name }」
 git-op-stash-pop = 应用并删除储藏「{ $name }」
-git-op-stash-take-file = 取出储藏里的「{ $name }」
 git-op-continue-merge = 继续合并
 git-op-continue-rebase = 继续变基
 git-op-continue-cherry-pick = 继续拣选
@@ -333,18 +312,7 @@ git-log-expand-branches = 全部展开分支
 git-log-collapse-branches = 全部折叠分支
 git-compare-title = 比较两个版本
 git-compare-range-title = 所选 { $count } 个提交的改动
-git-log-path-title = 按路径筛选
-git-log-path-label = 路径
-git-log-path-placeholder = 相对仓库根目录，例如 src/app 或 *.rs
-git-log-path-button = 筛选
-git-log-author-title = 按作者筛选
-git-log-author-label = 作者
-git-log-author-placeholder = 名字或邮箱的一部分，例如 张伟 或 @example.com
-git-log-author-button = 筛选
-git-log-since-title = 按时间筛选
-git-log-since-label = 起始时间
-git-log-since-placeholder = 2024-01-01、3 weeks ago、last monday
-git-log-since-button = 筛选
+git-log-path-placeholder = 搜索路径或输入通配符，例如 *.rs
 git-log-filter-date = 日期
 git-log-filter-path = 路径
 git-log-filter-branches = { $count } 个分支
@@ -372,11 +340,6 @@ git-compare-forked = 自 { $commit } 分叉以来
 git-compare-branches-unchanged = 分叉以来没有改动
 git-compare-swap = 交换两方
 git-compare-no-fork = 找不到两个分支的分叉点
-git-compare-bad-base = 不能与「{ $base }」比较
-git-log-hint-select-file = 选择文件
-git-log-hint-open-diff = 打开差异
-git-log-hint-return = 返回
-git-log-hint-file-list = 文件列表
 git-log-hint-exit-compare = 退出比较
 git-log-hint-exit-multi = 退出多选
 
@@ -675,8 +638,7 @@ git-log-select-hint = 切换选择
 git-log-select-clear = 清除
 git-log-select-apply = 应用
 git-log-select-empty = 无匹配项
-git-log-branch-picker-placeholder = 搜索分支、标签，或输入提交号、HEAD~3 这类修订
-git-log-branch-revision-row = 按“{ $name }”筛选
+git-log-branch-picker-placeholder = 搜索分支名
 git-log-filter-author = 作者
 git-log-filter-file = 文件 { $path }
 git-log-clear-filter = 清除筛选
@@ -871,9 +833,6 @@ git-commit-unstage-group = 取消暂存全部更改
 git-commit-open-deleted = 文件已删除，无法打开
 git-commit-blocker-conflicts = { $count } 个文件仍有未解决的冲突
 git-log-files-changed = 更改了 { $count } 个文件
-git-log-files-changed-of = { $total } 个文件中的 { $shown } 个
-git-log-files-no-match = 没有匹配的文件
-git-log-find-file = 查找文件
 git-log-file-binary = 二进制
 
 ## 逐行追溯
@@ -977,3 +936,237 @@ git-conflict-resolve-detail-rebase = 变基期间，「当前」为变基目标�
 git-op-accept-current = 采用当前版本（{ $count } 个文件）
 git-op-accept-incoming = 采用传入版本（{ $count } 个文件）
 git-op-mark-resolved-many = 标记 { $count } 个文件为已解决
+
+## Fork local additions (merged)
+
+git-change-staged = 已暂存更改
+
+git-change-unstaged = 已取消暂存更改
+
+git-compare-bad-base = 不能与「{ $base }」比较
+
+git-conflict-banner-only = { $count } 个文件有冲突 · 点击定位
+
+git-conflict-banner-resolved = 冲突已解决 · 点击打开
+
+git-conflict-banner-tip = 点击打开冲突文件并定位到冲突点，可手动修改代码解决
+
+git-conflict-detected-notice = 发生合并冲突（{ $count } 个文件），已定位到冲突点，可手动修改代码解决
+
+git-diff-submodule = 「{ $name }」是子模块，不显示差异
+
+git-graph-compare = 对比
+
+git-graph-compare-auto = 自动（上游 { $upstream }）
+
+git-graph-compare-auto-none = 自动（没有上游分支）
+
+git-graph-compare-auto-short = 自动
+
+git-graph-compare-log = 在日志中比较改动的文件
+
+git-graph-compare-none = 选择对比的基准
+
+git-graph-compare-same = 与「{ $base }」对比：两边一致；点击更换基准
+
+git-graph-compare-tip = 与「{ $base }」对比：领先 { $ahead } 个、落后 { $behind } 个提交；绿色是本地独有的、蓝色是线上独有的；点击更换基准
+
+git-graph-fetch-tip = 获取远程更新（不合并到本地分支）
+
+git-graph-files-loading = 正在读取改动的文件…
+
+git-graph-focus-head-tip = 定位到当前提交 (HEAD)
+
+git-graph-no-remote = 没有远程仓库
+
+git-graph-no-upstream = 还没有上游分支：推送一次就发布分支
+
+git-graph-open-history-tip = 打开完整提交历史
+
+git-graph-pull-tip = 拉取「{ $upstream }」的提交
+
+git-graph-push-tip = 推送「{ $upstream }」缺少的提交
+
+git-graph-title = 提交图
+
+git-ignore-done = 已加入 .gitignore：{ $pattern }
+
+git-ignore-failed = 无法写入 .gitignore：{ $error }
+
+git-inline-blame-off = 已关闭行内 Git Blame 提示
+
+git-inline-blame-on = 已开启行内 Git Blame 提示
+
+git-log-author-button = 筛选
+
+git-log-author-label = 作者
+
+git-log-author-placeholder = 名字或邮箱的一部分，例如 张伟 或 @example.com
+
+git-log-author-title = 按作者筛选
+
+git-log-branch-filter = 筛选分支
+
+git-log-branch-revision-row = 按“{ $name }”筛选
+
+git-log-clear-button = 清除
+
+git-log-close-details = 关闭详情视图
+
+git-log-compare-base-badge = 对比基准
+
+git-log-copy-commit-text = 复制提交信息
+
+git-log-file-btn-history = 历史
+
+git-log-file-btn-previous = 上个版本
+
+git-log-file-btn-previous-tip = 与上一个提交中的版本比较
+
+git-log-file-btn-view = 查看
+
+git-log-file-btn-workspace = 工作区
+
+git-log-file-view-at-commit = 查看此提交中的文件
+
+git-log-files-changed-of = { $total } 个文件中的 { $shown } 个
+
+git-log-files-fold-all-tip = 折叠或展开全部目录
+
+git-log-files-no-match = 没有匹配的文件
+
+git-log-filter-by-author = 按此作者筛选
+
+git-log-find-file = 查找文件
+
+git-log-hint-click = 单击
+
+git-log-hint-cmd-click = { $key } 单击
+
+git-log-hint-compare = 比较
+
+git-log-hint-double-click = 双击
+
+git-log-hint-file-list = 文件列表
+
+git-log-hint-go-back = 后退
+
+git-log-hint-open-diff = 打开差异
+
+git-log-hint-return = 返回
+
+git-log-hint-select-file = 选择文件
+
+git-log-hint-view-commit = 查看单个提交
+
+git-log-layout-toggle-side = 切换为左右分栏视图
+
+git-log-layout-toggle-stack = 切换为上下分栏视图
+
+git-log-on-date = 于 { $date }
+
+git-log-path-button = 筛选
+
+git-log-path-label = 路径
+
+git-log-path-title = 按路径筛选
+
+git-log-ref-checkout-tip = 签出分支「{ $name }」
+
+git-log-ref-remove-branch-tip = 删除分支「{ $name }」
+
+git-log-ref-remove-remote-confirm = 要删除远程分支「{ $name }」吗？
+
+git-log-ref-remove-remote-confirm-detail = 将从远程仓库删除此分支，其他协作者将无法再获取它。
+
+git-log-ref-remove-remote-tip = 删除远程分支「{ $name }」
+
+git-log-ref-remove-tag-tip = 删除标签「{ $name }」
+
+git-log-refresh-button = 刷新
+
+git-log-reset-soft-confirm = 要将「{ $branch }」软重置到 { $commit } 吗？
+
+git-log-reset-soft-confirm-button = 软重置
+
+git-log-reset-soft-confirm-detail = 所有受影响的更改将保留在工作区与暂存区中。
+
+git-log-row-branch = +分支
+
+git-log-row-branch-tip = 从此提交创建新分支
+
+git-log-row-copy-hash = 复制提交号到剪贴板
+
+git-log-row-hard = 硬重置
+
+git-log-row-hard-tip = 硬重置到此提交（不可逆，未提交更改将丢失）
+
+git-log-row-more = 更多
+
+git-log-row-more-tip = 拣选、比较、合并、变基等
+
+git-log-row-soft = 软重置
+
+git-log-row-soft-tip = 软重置到此提交（更改保留在工作区/暂存区）
+
+git-log-row-tag = +标签
+
+git-log-row-tag-tip = 在此提交创建新标签
+
+git-log-search-button = 搜索
+
+git-log-selected-for-compare = 已选择 { $commit } 作为比较基准
+
+git-log-since-button = 筛选
+
+git-log-since-label = 起始时间
+
+git-log-since-placeholder = 2024-01-01、3 weeks ago、last monday
+
+git-log-since-title = 按时间筛选
+
+git-op-stash-take-file = 取出储藏里的「{ $name }」
+
+git-permalink-copied = 已复制 Git 永久链接
+
+git-permalink-no-remote = 仓库未配置 origin 远程地址
+
+git-permalink-not-in-repo = 当前文件不在 Git 仓库中
+
+git-pull-rebase-button = 拉取并变基 (pull --rebase)
+
+git-pull-rebase-button-short = Pull --rebase
+
+git-pull-rebase-tip = 执行 git pull --rebase，将本地提交变基到上游最新提交
+
+git-pull-rebase-tip-conflict = 请先解决当前冲突或中止正在进行的操作
+
+git-pull-rebase-tip-no-remote = 尚未配置远程仓库，无法拉取
+
+git-pull-rebase-tip-upstream = 从 { $upstream } 拉取并变基（git pull --rebase）
+
+git-push-confirm-publish = 要发布到 { $remote } 吗？
+
+git-push-confirm-publish-detail = 「{ $branch }」将推送到 { $target }，并设为上游分支。
+
+git-push-confirm-push = 要推送到 { $upstream } 吗？
+
+git-push-confirm-push-detail = { $count } 个提交将推送到 { $target }。
+
+git-rollback-nothing-checked = 请先勾选要回滚的文件
+
+git-stash-more-files = 还有 { $count } 个文件
+
+git-stash-no-files = 此储藏中无可显示的更改
+
+git-stash-take-deletion-confirm = 储藏里删掉了「{ $name }」，要一并删掉工作区里的它吗？
+
+git-stash-take-deletion-confirm-button = 删除
+
+git-stash-take-deletion-confirm-detail = 工作区里的这个文件会被删掉，删除进入暂存区；它尚未提交的改动会丢失。储藏本身不变。
+
+git-stash-take-file-confirm = 要取出储藏里的「{ $name }」吗？
+
+git-stash-take-file-confirm-button = 取出
+
+git-stash-take-file-confirm-detail = 工作区里的这个文件会被储藏里的版本覆盖，它尚未提交的改动会丢失。储藏本身不变。

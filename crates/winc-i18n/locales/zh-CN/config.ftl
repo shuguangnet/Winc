@@ -46,7 +46,6 @@ config-bracket-guides-invalid = { $name } 的值只能是 false、true 或 "acti
 config-cursor-style-invalid = { $name } 的值只能是 line、block 或 underline，已忽略
 config-right-click-invalid = { $name } 的值只能是 menu 或 copyOrPaste，已忽略
 config-smooth-caret-invalid = { $name } 的值只能是 off、snappy 或 gliding，已忽略
-config-check-command-invalid = { $name } 不能为空，已忽略
 config-open-worktree-invalid = { $name } 的值只能是 ask、newWindow 或 currentWindow，已忽略
 config-pull-invalid = { $name } 的值只能是 config、merge 或 rebase，已忽略
 config-forge-invalid = { $name } 的值只能是 github、gitlab、bitbucket、gitea 或 forgejo，已忽略
@@ -337,3 +336,19 @@ config-lsp-command-item = { $name } 中的每一项应为命令字符串或命�
 config-lsp-edit-conflict = 「{ $field }」已在磁盘上更改，本次修改已放弃。请查看 config.json 后再编辑。
 config-project-user-only = 请在用户配置文件 config.json 中设置 { $key }。项目配置不能设置服务器的命令、参数或环境变量
 config-move-options = 移动服务器选项
+
+## Fork local additions (merged)
+
+config-check-command-invalid = { $name } 不能为空，已忽略
+
+config-invalid-json = 配置文件不是有效的 JSON，已使用默认设置
+
+config-label-arthas-url-expire = OSS 签名有效期（秒）
+
+config-project-invalid-json = 不是有效的 JSON 对象，已忽略
+
+config-root-not-object = 配置文件的顶层应为对象，已使用默认设置
+
+config-run-invalid-entry = 第 { $index } 项无效，已忽略：name 和 command 必须是非空字符串，args 必须是字符串数组，env 必须是值为字符串的对象
+
+config-run-invalid-json = 文件格式无效，应为包含 configurations 数组的 JSON 对象，已忽略

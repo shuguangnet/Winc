@@ -21,7 +21,7 @@ pub(super) struct Folders {
     pub toggled: HashSet<(bool, String)>,
 }
 
-pub(super) struct RepositoryRefs {
+pub(in crate::app) struct RepositoryRefs {
     branches: Vec<Branch>,
     tags: Vec<String>,
 }

@@ -173,22 +173,6 @@ impl QuestionView {
         }
     }
 
-    /// 返回「按作者筛选」对话框的内容：一个输入框，填作者名字或邮箱的一部分。
-    pub(super) fn log_author() -> Self {
-        Self {
-            title: t!("git-log-author-title").to_owned(),
-            message: None,
-            message_lines: 0,
-            values: Vec::new(),
-            inputs: vec![QuestionInput {
-                label: t!("git-log-author-label"),
-                placeholder: t!("git-log-author-placeholder"),
-            }],
-            confirm: t!("git-log-author-button"),
-            remember: "",
-        }
-    }
-
     /// 返回「按时间筛选」对话框的内容：一个输入框，填 `git log --since` 认识的时间。
     pub(super) fn log_since() -> Self {
         Self {

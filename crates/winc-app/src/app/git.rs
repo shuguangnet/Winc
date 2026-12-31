@@ -11,14 +11,13 @@ pub(super) mod changes;
 pub(crate) mod clone;
 pub(crate) mod combined;
 pub(super) mod commit;
-pub(crate) use commit::stash_body;
 mod diffs;
 mod discovery;
 pub(super) mod fetch;
 pub(crate) mod form;
+pub(crate) mod graph;
 mod image;
 mod line_counts;
-pub(crate) mod graph;
 pub(crate) mod location_picker;
 pub(crate) mod log;
 pub(crate) mod merge;
@@ -1227,9 +1226,13 @@ impl App {
                     if refs_updated && self.git.log_reload_due.is_none() {
                         self.sync_log_trunks();
                     }
-                    // 提交视图里的提交图跟着 `HEAD` 走：还没读过、或者读的还是别的 `HEAD` 时读一次。
+                    // 提交视图里的提交图跟着 `HEAD`、分支和上游走：还没读过、读的还是别的
+                    // `HEAD`，或分支引用移动时读一次。
                     let head = self.git.status.as_ref().and_then(|s| s.oid.as_deref());
-                    if head_moved || (self.commit_shown() && self.git.graph.stale(head)) {
+                    if head_moved
+                        || refs_moved
+                        || (self.commit_shown() && self.git.graph.stale(head))
+                    {
                         self.reload_graph();
                     }
                 }

@@ -287,7 +287,9 @@ impl App {
         if self.may_be_file(&path) {
             self.open_path(&path);
             self.set_focus(Focus::Editor);
-        } else if let (Some(root), Some(oid)) = (self.git.root.clone(), self.git.graph.expanded.clone()) {
+        } else if let (Some(root), Some(oid)) =
+            (self.git.root.clone(), self.git.graph.expanded.clone())
+        {
             self.show_log_commit(root, &oid, false);
         }
         self.request_redraw();

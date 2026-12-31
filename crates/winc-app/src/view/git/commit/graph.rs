@@ -221,7 +221,7 @@ pub(super) fn draw_graph(
             let right = row_rect.right() - 8.0;
             let subject_in = &commit.subject;
             let badge_room = (right - text_x - SUBJECT_MIN - BADGE_GAP).min(BADGE_ROOM);
-            let refs = badges(&p, commit, true);
+            let refs = badges(p, commit, true);
             let drawn = (!refs.is_empty() && badge_room >= BADGE_MIN)
                 .then(|| {
                     let fitted = fit_badges(app, frame, &refs, badge_room);
@@ -232,7 +232,8 @@ pub(super) fn draw_graph(
             let (subject_room, author) = match &drawn {
                 Some((_, width)) => ((right - width - BADGE_GAP - text_x).max(0.0), None),
                 None => {
-                    let author_w = frame.measure(Font::ui(size), &commit.author)
+                    let author_w = frame
+                        .measure(Font::ui(size), &commit.author)
                         .min(AUTHOR_MAX);
                     let author_x = (right - author_w).max(text_x + AUTHOR_GAP);
                     (
@@ -266,7 +267,6 @@ pub(super) fn draw_graph(
         if graph.expanded.as_deref() == Some(commit.oid.as_str()) {
             top = draw_graph_files(app, frame, top, text_x, rows_area, clip, hits);
         }
-
     }
     // 最后一行下面的空白处也能按住拖动；排在行后面，行本身仍然优先。
     if rows_area.h > 0.0 {
@@ -313,7 +313,7 @@ fn draw_graph_files(
             let text = truncate_end(frame, &text, size, room);
             let letter = file.change.letter().to_string();
             let letter_w = frame.measure(Font::ui(size), &letter);
-            let ink = crate::view::workspace::sidebar::git_color(&p, file.change);
+            let ink = crate::view::workspace::sidebar::git_color(p, file.change);
             label(frame, app, size, (text_x, row_rect), &letter, ink, clip);
             label(
                 frame,
@@ -376,7 +376,7 @@ fn draw_tools(
         let x = left + i as f32 * (TOOL + TOOL_GAP);
         let rect = Rect::new(x, top, TOOL, TOOL);
         let hovered = enabled && app.pointer.hover == Hover::Commit(target);
-        draw_button(frame, &p, rect, clip, hovered, false);
+        draw_button(frame, p, rect, clip, hovered, false);
         let color = match (enabled, hovered) {
             (false, _) => p.text_dim,
             (true, true) => p.text,
@@ -442,7 +442,7 @@ fn draw_compare(
     }
     let hovered = app.pointer.hover == Hover::Commit(CommitTarget::GraphCompare);
     let open = app.overlays.menu_button == Some(MenuButton::GraphCompare);
-    draw_button(frame, &p, rect, clip, hovered, open);
+    draw_button(frame, p, rect, clip, hovered, open);
     let color = if hovered { p.text } else { p.text_muted };
     let center = rect.y + rect.h / 2.0;
     icons::compare(frame, (rect.x + COMPARE_PAD + 6.0, center), color, clip);

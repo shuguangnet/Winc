@@ -7,8 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
-use ropey::Rope;
 use crate::app::editor::definition::{Place, PlacesKind};
+use ropey::Rope;
 use winc_editor::diff_view::{DiffSide, DiffView, FilePair};
 use winc_editor::encoding::decode_unknown;
 use winc_editor::{Document, DocumentId, LARGE_FILE, display_name, looks_binary};

@@ -59,7 +59,11 @@ fn clicking_files_focuses_editor_for_input() {
                 let doc = app.editor.active().unwrap();
                 doc.text_range(0, doc.text().end_pos()).unwrap()
             };
-            assert_eq!(after, format!("edited\n{before}"), "{name}, preview={preview}");
+            assert_eq!(
+                after,
+                format!("edited\n{before}"),
+                "{name}, preview={preview}"
+            );
         }
     }
 

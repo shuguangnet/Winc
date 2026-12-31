@@ -577,8 +577,15 @@ impl App {
     }
 
     pub(in crate::app) fn tree_selected_dirs(&self) -> Vec<PathBuf> {
-        let Some(ws) = self.editor.workspace.as_ref() else { return Vec::new() };
-        ws.rows().iter().enumerate().filter(|&(i, entry)| entry.kind == EntryKind::Dir && ws.is_selected(i)).map(|(_, entry)| entry.path.clone()).collect()
+        let Some(ws) = self.editor.workspace.as_ref() else {
+            return Vec::new();
+        };
+        ws.rows()
+            .iter()
+            .enumerate()
+            .filter(|&(i, entry)| entry.kind == EntryKind::Dir && ws.is_selected(i))
+            .map(|(_, entry)| entry.path.clone())
+            .collect()
     }
 
     /// 返回文件树里选中的各项（去掉上级目录也选中了的，见 `Workspace::selection_roots`）；没有

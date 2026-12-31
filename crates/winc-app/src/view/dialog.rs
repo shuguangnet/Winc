@@ -172,8 +172,6 @@ fn draw_card(app: &mut App, frame: &mut Frame<'_>, layout: &DialogLayout) {
         | FormKind::RenameGroup(_)
         | FormKind::AddRepository
         | FormKind::RenameSymbol { .. }
-        | FormKind::LogPath
-        | FormKind::LogAuthor
         | FormKind::LogSince => {
             return draw_question(app, frame, layout);
         }

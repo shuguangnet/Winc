@@ -219,7 +219,11 @@ impl App {
                     q.since_days = (days > 0).then_some(days);
                     q.since = None;
                 }),
-                MenuCommand::LogSinceOther => self.show_form_dialog(crate::app::git::form::FormKind::LogSince, crate::field::TextField::default(), winc_layout::DialogPart::Branch),
+                MenuCommand::LogSinceOther => self.show_form_dialog(
+                    crate::app::git::form::FormKind::LogSince,
+                    crate::field::TextField::default(),
+                    winc_layout::DialogPart::Branch,
+                ),
                 _ => {}
             },
             MenuTarget::Editor(id) => self.run_editor_command(command, id),

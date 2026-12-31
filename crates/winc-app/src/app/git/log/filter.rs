@@ -94,6 +94,8 @@ impl App {
         let item = |days| MenuEntry::Item(MenuCommand::LogSince(days), true);
         let mut menu = vec![item(0), MenuEntry::Separator];
         menu.extend(LOG_SINCE_DAYS.map(item));
+        menu.push(MenuEntry::Separator);
+        menu.push(MenuEntry::Item(MenuCommand::LogSinceOther, true));
         menu
     }
 

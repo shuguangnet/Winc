@@ -70,7 +70,6 @@ impl App {
                     .expect("旧名字已在打开对话框时校验为合法标识符"),
             ),
             filtering: None,
-            language,
             from: doc.path.clone().unwrap_or_default(),
             at_caret: true,
             usages_of: None,
@@ -98,11 +97,27 @@ impl App {
             ..Query::default()
         };
         let (mut total, mut files, mut opened, mut failed) = (0usize, 0usize, 0usize, 0usize);
-        let mut disk_results = search.engine.sessions().replace_in_files(
-            &search.engine.results.iter().filter(|file| !file.matches.is_empty() && !file.lossy && self.document_at(&file.path).is_none()).map(|file| winc_editor::ReplaceTarget::new(file.path.clone(), file.matches.clone())).collect::<Vec<_>>(),
-            &query,
-            &new_name,
-        ).into_iter();
+        let mut disk_results = search
+            .engine
+            .sessions()
+            .replace_in_files(
+                &search
+                    .engine
+                    .results
+                    .iter()
+                    .filter(|file| {
+                        !file.matches.is_empty()
+                            && !file.lossy
+                            && self.document_at(&file.path).is_none()
+                    })
+                    .map(|file| {
+                        winc_editor::ReplaceTarget::new(file.path.clone(), file.matches.clone())
+                    })
+                    .collect::<Vec<_>>(),
+                &query,
+                &new_name,
+            )
+            .into_iter();
         for file in &search.engine.results {
             if file.matches.is_empty() {
                 continue;
@@ -117,7 +132,10 @@ impl App {
                     failed += 1;
                     0
                 }
-                None => match disk_results.next().unwrap_or(Err("missing replacement result".to_owned())) {
+                None => match disk_results
+                    .next()
+                    .unwrap_or(Err("missing replacement result".to_owned()))
+                {
                     Ok(n) => {
                         if n > 0 {
                             files += 1;

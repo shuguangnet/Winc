@@ -99,9 +99,11 @@ fn filter_log_file_rows(
                 dirs.push(row);
             }
             LogFileRow::File { index, depth } if hit(index) => {
-                kept.extend(dirs.drain(..).filter(|dir| {
-                    matches!(dir, LogFileRow::Dir { depth: d, .. } if *d < depth)
-                }));
+                kept.extend(
+                    dirs.drain(..).filter(
+                        |dir| matches!(dir, LogFileRow::Dir { depth: d, .. } if *d < depth),
+                    ),
+                );
                 kept.push(LogFileRow::File { index, depth });
             }
             LogFileRow::File { .. } => {}

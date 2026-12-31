@@ -890,6 +890,10 @@ impl App {
             MenuTarget::StashRow(i) => {
                 crate::app::git::branch::stash_ops(*i, self.git.branch.running.is_some())
             }
+            MenuTarget::StashList => {
+                let busy = self.git.branch.running.is_some();
+                crate::app::git::branch::stash_menu(&self.git.stashes, busy)
+            }
             MenuTarget::StashFile { deleted, .. } => crate::app::git::branch::stash_file_menu(
                 *deleted,
                 self.git.branch.running.is_some(),
@@ -1261,7 +1265,7 @@ impl App {
             MenuTarget::LogColumns => self.log_columns_menu(),
             MenuTarget::LogDate => Self::log_date_menu(),
             // 目录菜单不经过这里（`App::open_crumb_menu`）。
-            MenuTarget::Folder | MenuTarget::StashList => return,
+            MenuTarget::Folder => return,
             MenuTarget::Location(path, worktree) => self.location_row_menu(path, *worktree),
             MenuTarget::BranchOps(index) => crate::app::git::branch::branch_ops(
                 *index,

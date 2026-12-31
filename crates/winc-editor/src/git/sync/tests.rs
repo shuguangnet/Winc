@@ -589,6 +589,8 @@ fn other_branches_are_pulled_and_pushed_without_a_checkout() {
     sh(&work, &["push", "-q", "-f", "origin", "HEAD:side"]);
     assert!(git.fast_forward(&work, "side").is_err());
     assert_eq!(sh(&work, &["rev-parse", "side"]), local);
+}
+
 #[test]
 fn compare_lists_the_commits_on_each_side() {
     let Some(git) = real_git() else {

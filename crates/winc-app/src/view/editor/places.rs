@@ -375,7 +375,6 @@ pub(in crate::view) fn draw_title(
         PlacesKind::FolderDiff => (t!("editor-places-folderdiff"), ""),
         PlacesKind::Diagnostics => (t!("editor-places-diagnostics"), ""),
         PlacesKind::LocalHistory => (t!("editor-places-history"), ""),
-        PlacesKind::LocalHistory => (t!("editor-places-history"), ""),
     };
     let title = ellipsize(frame, title, app.fonts.ui, (clip.right() - x) * 0.5);
     x = ui_text(frame, app, x, bar, &title, p.text, clip);

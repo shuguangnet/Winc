@@ -141,6 +141,9 @@ impl App {
                 MenuLabel::plain(label.unwrap_or(""))
             }
             MenuCommand::OpenRecent(i) | MenuCommand::RemoveRecentFolder(i) => self.recent_label(i),
+            MenuCommand::GraphCompareBase(_) | MenuCommand::GraphCompareAuto => {
+                self.compare_menu_label(command)
+            }
             MenuCommand::OutlineItem(i) => match self.panels.outline.items.get(i) {
                 Some(symbol) => {
                     let indent = "  ".repeat(symbol.depth);
@@ -529,7 +532,7 @@ impl App {
                     Some(b) => (t!("menu-log-new-worktree-branch", branch = &b.name), b.name),
                     None => (
                         command.label().to_owned(),
-                        crate::app::git::log::short(&oid).into(),
+                        crate::app::git::log::short(oid).into(),
                     ),
                 };
                 MenuLabel {

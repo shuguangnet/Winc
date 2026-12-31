@@ -3,8 +3,8 @@
 use super::*;
 
 use crate::app::Drag;
-use winc_layout::scrollbar_thumb;
 use crate::app::git::graph::{GRAPH_HEADER, GRAPH_ROW, graph_rows};
+use winc_layout::scrollbar_thumb;
 
 #[test]
 fn the_commit_graph_lists_recent_commits_below_the_changes() {
@@ -564,8 +564,9 @@ fn the_graph_compares_the_branch_with_its_upstream() {
     let view = view.expect("打开比较页");
     let compare = view.compare.as_ref().expect("比较当前分支与基准");
     let current = app.git.branches.iter().find(|b| b.current).unwrap();
+    let sides = compare.branches.as_ref().expect("分支比较记下两方");
     assert_eq!(
-        (compare.from.as_str(), compare.to.as_str()),
+        (sides.current.as_str(), sides.label.as_str()),
         (current.name.as_str(), upstream.as_str())
     );
     let _ = std::fs::remove_dir_all(&remote);

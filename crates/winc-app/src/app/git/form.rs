@@ -55,10 +55,6 @@ pub(crate) enum FormKind {
     GoToRevision,
     /// 把 Git 日志中的提交 `commit` 与输入的提交号、分支名或标签名比较。
     CompareRevision { commit: String },
-    /// 按路径筛选 Git 日志：输入相对仓库根目录的路径或通配。
-    LogPath,
-    /// 按作者筛选 Git 日志：输入作者名字或邮箱的一部分。
-    LogAuthor,
     /// 按时间筛选 Git 日志：输入 `git log --since` 认识的时间。
     LogSince,
     /// 手动添加仓库：输入仓库中一个目录的路径，绝对路径或相对于打开的目录。
@@ -184,8 +180,6 @@ impl FormKind {
             FormKind::CompareRevision { commit } => Some(QuestionView::compare_revision(commit)),
             FormKind::AddRepository => Some(QuestionView::add_repository()),
             FormKind::RenameGroup(_) => Some(QuestionView::rename_group()),
-            FormKind::LogPath => Some(QuestionView::log_author()),
-            FormKind::LogAuthor => Some(QuestionView::log_author()),
             FormKind::LogSince => Some(QuestionView::log_since()),
             FormKind::Worktree
             | FormKind::Branch { .. }
@@ -712,16 +706,12 @@ impl App {
                 base_enabled: false,
                 dir: None,
             },
-            FormKind::LogPath | FormKind::LogAuthor | FormKind::LogSince => {
+            FormKind::LogSince => {
                 let text = dialog.name.text().trim();
                 FormPlan {
                     problem: None,
                     problem_in: None,
-                    confirm: match &dialog.kind {
-                        FormKind::LogAuthor => t!("git-log-author-button"),
-                        FormKind::LogSince => t!("git-log-since-button"),
-                        _ => t!("git-log-path-button"),
-                    },
+                    confirm: t!("git-log-since-button"),
                     enabled: !text.is_empty(),
                     base: String::new(),
                     base_enabled: false,
@@ -1021,41 +1011,14 @@ impl App {
             }
             return;
         }
-        // 日志的筛选条件：输入的路径、作者、时间分别加到当前的筛选上。
-        if matches!(
-            dialog.kind,
-            FormKind::LogPath | FormKind::LogAuthor | FormKind::LogSince
-        ) {
+        // 自定义的时间与「最近几天」只用一个：填了时间就不再按天数筛。
+        if matches!(dialog.kind, FormKind::LogSince) {
             let text = dialog.name.text().trim().to_owned();
-            let kind = dialog.kind.clone();
             self.close_form_dialog();
-            match kind {
-                // 路径写成相对仓库根目录的样子：开头的 `./`、`/` 和末尾的 `/` 去掉。
-                FormKind::LogPath => {
-                    let path = text.trim_start_matches("./").trim_matches('/').to_owned();
-                    if !path.is_empty() {
-                        self.change_log_query(|query| {
-                            if let Some(index) = query.paths.iter().position(|existing| existing == &path) {
-                                query.paths.remove(index);
-                            } else {
-                                query.paths.push(path.clone());
-                            }
-                        });
-                    }
-                }
-                // 输入的作者加到筛选里，已经有了就不重复加。
-                FormKind::LogAuthor => self.change_log_query(|q| {
-                    if !text.is_empty() && !q.authors.contains(&text) {
-                        q.authors.push(text.clone());
-                    }
-                }),
-                // 自定义的时间与「最近几天」只用一个：填了时间就不再按天数筛。
-                FormKind::LogSince => self.change_log_query(|q| {
-                    q.since = (!text.is_empty()).then(|| text.clone());
-                    q.since_days = None;
-                }),
-                _ => {}
-            }
+            self.change_log_query(|q| {
+                q.since = (!text.is_empty()).then_some(text);
+                q.since_days = None;
+            });
             return;
         }
         let kind = dialog.kind.clone();
@@ -1090,9 +1053,13 @@ impl App {
             | FormKind::RenameGroup(_)
             | FormKind::AddRepository
             | FormKind::RenameSymbol { .. }
-            | FormKind::LogPath
-            | FormKind::LogAuthor
             | FormKind::LogSince => {}
+            FormKind::Clone(_) => self.submit_clone(),
+            FormKind::Transfer(form) if form.is_multi_push() => {
+                let checked: Vec<PushRepoEntry> =
+                    form.repos.into_iter().filter(|repo| repo.checked).collect();
+                self.submit_push_repos(checked, dialog.copy, forced);
+            }
             FormKind::Transfer(form) => {
                 let remote = dialog.base.clone().unwrap_or_else(|| form.remote.clone());
                 let target = dialog.name.text().trim().to_owned();
@@ -1109,7 +1076,6 @@ impl App {
                 }
             }
             FormKind::Rebase(_) => self.submit_rebase(),
-            FormKind::Clone(_) => {},
             FormKind::Remote { editing } => self.submit_remote(editing),
             FormKind::Tag { at } => {
                 let name = dialog.name.text().to_owned();

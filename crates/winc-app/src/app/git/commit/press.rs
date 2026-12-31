@@ -368,6 +368,14 @@ impl App {
                 };
                 self.open_context_menu(MenuTarget::StashRow(i), menu_below(rect));
             }
+            CommitTarget::StashMore => {
+                let Some(&(rect, _)) =
+                    (self.hits.commit.iter()).find(|(_, t)| *t == CommitTarget::StashMore)
+                else {
+                    return;
+                };
+                self.open_context_menu(MenuTarget::StashList, (rect.x + 8.0, rect.bottom()));
+            }
             // 其余目标由 [`Self::press_commit`] 交给别的函数。
             _ => {}
         }

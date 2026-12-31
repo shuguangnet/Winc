@@ -690,8 +690,6 @@ impl App {
                     | Scrollbar::Debug(_)
                     | Scrollbar::Problems
                     | Scrollbar::Graph
-                    | Scrollbar::Outline
-                    | Scrollbar::LogBranches
             )
         };
         if let Some((bar, grab)) = self.scrollbar_at(x, y).filter(|(bar, _)| side(*bar))

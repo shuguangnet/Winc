@@ -21,6 +21,12 @@ impl App {
     /// 状态栏缩进、行尾、编码菜单中当前使用的那一项打勾；「排除的语言」菜单中已被排除的语言打勾；
     /// 格式化工具菜单中当前使用的那一项打勾。窗口内的菜单据此决定是否留出打勾的一列。
     pub(in crate::app) fn menu_check(&self, command: MenuCommand) -> Option<bool> {
+        if matches!(
+            command,
+            MenuCommand::GraphCompareAuto | MenuCommand::GraphCompareBase(_)
+        ) {
+            return Some(self.compare_menu_checked(command));
+        }
         let target = self.overlays.context_menu.as_ref().map(|menu| &menu.target);
         if let Some(MenuTarget::DebugLanguage(id)) = target {
             let selected = self.config.debug_languages.get(*id).map(String::as_str);

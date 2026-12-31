@@ -13,17 +13,6 @@ use super::*;
 use crate::app::git::log::LogConfirmed;
 use peek::PeekFiles;
 
-/// 储藏一组里露出各行的范围：标题下面到这一组的下沿，下面留出与上沿相同的空隙。
-pub(crate) fn stash_body(area: Rect) -> Rect {
-    let top = area.y + STASH_GAP + COMMIT_ROW;
-    Rect::new(
-        area.x,
-        top,
-        area.w,
-        (area.bottom() - top - STASH_GAP).max(0.0),
-    )
-}
-
 /// 储藏一组展开时最多露出几行（行）：再多就把上面的改动列表挤得太矮，改为在组内滚动。
 pub(crate) const STASH_ROWS: usize = 5;
 

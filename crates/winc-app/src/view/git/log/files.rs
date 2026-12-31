@@ -355,14 +355,7 @@ pub(in crate::view) fn draw_files_title(
     }
     if let Some(find) = find {
         let open = app.git.log.find_files;
-        draw_button(
-            frame,
-            p,
-            find,
-            area,
-            hovered == Some(TitlePart::Find),
-            open,
-        );
+        draw_button(frame, p, find, area, hovered == Some(TitlePart::Find), open);
         let ink = if open || hovered == Some(TitlePart::Find) {
             p.accent
         } else {

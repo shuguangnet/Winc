@@ -359,7 +359,10 @@ fn draw_branch_row(
             icons::ref_icon(frame, icons::RefMark::Tag, at, p.text_dim, line.clip);
             out
         }
-        BranchRow::Head | BranchRow::Create(_) | BranchRow::CurrentHead(_) | BranchRow::Revision(_) => BranchOut {
+        BranchRow::Head
+        | BranchRow::Create(_)
+        | BranchRow::CurrentHead(_)
+        | BranchRow::Revision(_) => BranchOut {
             spill: None,
             cut: false,
             star: None,

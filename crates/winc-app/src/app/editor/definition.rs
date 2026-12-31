@@ -19,8 +19,8 @@ use winc_i18n::t;
 use winc_syntax::{Language, Token};
 
 use super::*;
-use crate::app::lsp::LspSource;
 use crate::app::editor::rename::merge_rename_matches;
+use crate::app::lsp::LspSource;
 use winc_layout::SidebarView;
 
 /// 后台查找的位置。源文档、标签或所在窗格发生变化时，旧结果不再适用。
@@ -198,8 +198,6 @@ pub struct DefinitionSearch {
     pub(in crate::app) filter: Arc<Filter>,
     /// 第二阶段：后台线程剔除不算数的命中后送回的结果；为 `None` 时还在第一阶段。
     pub(in crate::app) filtering: Option<mpsc::Receiver<Vec<FileResult>>>,
-    /// 发起查找的文件的语言，用于对结果排序。
-    pub(in crate::app) language: &'static Language,
     /// 发起查找的文件。
     ///
     /// 该文件已查过，结果中排除；与该文件同一目录的结果排在前面。
@@ -490,7 +488,6 @@ impl App {
             name,
             filter: Arc::new(filter),
             filtering: None,
-            language: winc_editor::file_language(&from),
             from,
             at_caret,
             usages_of: None,
@@ -585,7 +582,6 @@ impl App {
             name,
             filter: Arc::new(filter),
             filtering: None,
-            language: doc.highlighter.language(),
             from: doc.path.clone().unwrap_or_default(),
             at_caret: true,
             usages_of: Some(line),

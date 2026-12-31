@@ -1,7 +1,7 @@
 //! 日志筛选的多选草稿。搜索与勾选只修改草稿，确认后一次更新查询。
 
-use super::*;
 use super::filter::AUTHOR_MENU_MAX;
+use super::*;
 use crate::app::input::palette::{needle, rate};
 
 /// Git 很快返回时直接展开完整列表，超过这段时间就先显示搜索框和读取提示。
@@ -405,8 +405,8 @@ impl App {
             .collect();
         matches.sort_unstable();
         picker.hits = matches.into_iter().map(|(_, _, i)| i).collect();
-        // 已存在的同名路径按字面匹配，其他路径和通配符允许直接添加。
-        if list.pill == LogPill::Path && !list.loading && !exact {
+        // 已存在的同名项按字面匹配，其他路径、通配符和作者允许直接添加。
+        if matches!(list.pill, LogPill::Author | LogPill::Path) && !list.loading && !exact {
             picker.hits.push(list.items.len());
             list.items.push(LogChoice::CustomPath(text.to_owned()));
         }

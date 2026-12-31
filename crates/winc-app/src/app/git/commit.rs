@@ -27,7 +27,7 @@ mod peek;
 pub(crate) use peek::PeekView;
 pub(crate) mod stash;
 use stash::STASH_GAP;
-pub(crate) use stash::{StashLine, stash_body};
+pub(crate) use stash::StashLine;
 pub(crate) use strip::ActionStrip;
 mod drawer;
 pub(crate) use drawer::*;

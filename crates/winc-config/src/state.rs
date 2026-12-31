@@ -1048,9 +1048,9 @@ impl State {
             let modes = self.preview_modes.iter();
             let modes = modes.map(|(kind, mode)| (kind.clone(), Json::String(mode.clone())));
             fields.push(("previewMode", Json::Object(modes.collect())));
-        if let Some(height) = self.graph_height {
-            fields.push(("graphHeight", Json::Number(f64::from(height))));
-        }
+            if let Some(height) = self.graph_height {
+                fields.push(("graphHeight", Json::Number(f64::from(height))));
+            }
         }
         if let Some(version) = &self.version {
             fields.push(("version", Json::String(version.clone())));

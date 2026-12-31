@@ -45,7 +45,7 @@ jobs:
   dispatch:
     name: Dispatch finalize on release ref
     if: >-
-      github.repository == 'DEEIX-AI/Winc'
+      github.repository == 'shuguangnet/Winc'
       && github.ref != 'refs/heads/main' && github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -73,7 +73,7 @@ jobs:
   prepare:
     name: Prepare shared inputs
     if: >-
-      github.repository == 'DEEIX-AI/Winc'
+      github.repository == 'shuguangnet/Winc'
       && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     uses: ./.github/workflows/release-prepare.yml
     with:

@@ -30,7 +30,7 @@ jobs:
     name: Start release on main
     # Only main of this repository is released: a manual run on another branch would build a
     # commit that has not been merged, and a fork has no signing secrets.
-    if: github.repository == 'DEEIX-AI/Winc' && github.ref == 'refs/heads/main'
+    if: github.repository == 'shuguangnet/Winc' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

@@ -3,6 +3,7 @@
 use super::*;
 
 use crate::app::Drag;
+use winc_layout::scrollbar_thumb;
 use crate::app::git::graph::{GRAPH_HEADER, GRAPH_ROW, graph_rows};
 
 #[test]
@@ -644,12 +645,11 @@ fn the_graph_buttons_run_fetch_pull_and_push() {
     // 点推送：与命令面板、分支菜单走同一个入口，没有远程时说明原因。
     app.press_commit(CommitTarget::GraphPush);
     assert!(
-        app.notice
-            .text
-            .as_deref()
+        app.notices
+            .text()
             .is_some_and(|n| n.contains("未配置远程仓库")),
         "{:?}",
-        app.notice.text
+        app.notices.text()
     );
 
     // 点对比控件弹出换基准的菜单：没有分支时只剩「在日志里比较」。

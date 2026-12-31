@@ -26,6 +26,47 @@ fn click_row_with(app: &mut App, index: usize, modifiers: ModifiersState) {
 }
 
 #[test]
+fn clicking_files_focuses_editor_for_input() {
+    use winit::event::Ime;
+
+    let dir = sample_folder("tree-open-input");
+    std::fs::write(dir.join(".env"), "FOO=bar\n").unwrap();
+    std::fs::write(dir.join("app.js"), "const a = 1;\n").unwrap();
+    let mut app = app_with(&dir, false);
+    paint(&mut app);
+    let dir = winc_config::files::canonicalize(&dir).unwrap();
+
+    // 文本文件不因扩展名或是否由预览标签打开而区别处理：单击后应立即接受输入。
+    for preview in [false, true] {
+        app.config.preview_on_click = Some(preview);
+        for name in [".env", "app.js", "a.txt"] {
+            paint(&mut app);
+            let row = row_of(&app, name);
+            click_row_with(&mut app, row, ModifiersState::empty());
+            assert_eq!(app.editor.active().unwrap().name(), name);
+            assert_eq!(app.focus, Focus::Editor, "{name}, preview={preview}");
+            assert!(app.takes_text(), "{name}, preview={preview}");
+            paint(&mut app);
+            let cursor = app.ime.cursor.expect("编辑区应提供输入法候选窗锚点");
+            assert!(app.layout.editor.contains(cursor.x, cursor.y));
+
+            let before = {
+                let doc = app.editor.active().unwrap();
+                doc.text_range(0, doc.text().end_pos()).unwrap()
+            };
+            app.on_ime(Ime::Commit("edited\n".into()));
+            let after = {
+                let doc = app.editor.active().unwrap();
+                doc.text_range(0, doc.text().end_pos()).unwrap()
+            };
+            assert_eq!(after, format!("edited\n{before}"), "{name}, preview={preview}");
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn copy_as_prompt_respects_ignore_rules_only_when_expanding_folders() {
     let dir = sample_folder("tree-copy-prompt-ignore");
     let selected = dir.join("src");

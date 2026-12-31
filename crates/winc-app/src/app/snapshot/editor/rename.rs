@@ -1,7 +1,7 @@
 //! 符号重命名的测试：定义与用法一起改名，已打开的文档可撤销，未打开的文件写回磁盘。
 
 use super::*;
-use crate::keymap::Action;
+use winc_keymap::Action;
 
 #[test]
 fn renaming_a_symbol_updates_open_and_closed_files() {

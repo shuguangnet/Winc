@@ -480,6 +480,11 @@ fn history_app(name: &str, days: i64, dark: bool) -> Option<(App, PathBuf)> {
     open_git_app(&dir, dark)
 }
 
+/// 已移植测试沿用的旧名称。
+fn history_repo(root: &Path, days: i64) {
+    build_log_history(root, days);
+}
+
 /// 提交时间从 `days` 天前起每次往后一天，作者轮换。
 fn build_log_history(root: &Path, days: i64) {
     let now = std::time::SystemTime::now()

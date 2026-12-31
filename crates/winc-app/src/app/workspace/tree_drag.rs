@@ -363,8 +363,7 @@ impl App {
         self.link.shared.request(request);
     }
 
-    /// 处理对 `path` 的单击：文件在编辑区打开，焦点保留在文件树，便于用方向键继续浏览；
-    /// 目录展开或收起。
+    /// 处理对 `path` 的单击：文件在编辑区打开并接受输入；目录展开或收起，焦点保留在文件树。
     ///
     /// 启用预览标签时文件在预览标签中打开（见 [`App::preview_path`]），`keep`（双击）时在普通
     /// 标签中打开。
@@ -386,7 +385,6 @@ impl App {
         } else {
             self.editor.choose_spelling(path);
             self.open_from_navigation(path, keep);
-            self.set_focus(Focus::Tree);
         }
     }
 
